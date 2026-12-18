@@ -1,0 +1,460 @@
+import ReaderCore
+import ReaderRendering
+import SwiftUI
+
+struct Options: Codable, Equatable {
+    var size = 16.0, spacing = 1.6, width = 800.0
+    // Older archives stored 800 even when the user never chose a width.
+    // Keep explicit custom widths and remember the last one across toggles.
+    var fitWidth: Bool?
+    var fullWidth: Bool {
+        get { fitWidth ?? (width == 800 || width == 0) }
+        set {
+            if width == 0 { width = 800 }
+            fitWidth = newValue
+        }
+    }
+    var theme = 0, language = 0
+    var font = ""
+    var wrap = false, preserve = false, hidden = false, remote = false
+}
+struct Place: Codable {
+    var ref: Reference
+    var anchor: ReaderCore.Anchor? = nil
+    var folds = Set<Int>()
+    var source = false
+    var percent: Int? = nil
+}
+
+// Keep bookmarks in the recent list and open sessions only. The reading
+// history needs no access grants and never stores a second copy of an anchor.
+private struct ReadingRecord: Codable {
+    var path: String
+    var source: Bool
+    var folds: Set<Int>
+    var percent: Int?
+}
+struct Session: Codable {
+    var places: [Place]
+    var active: Int
+    var folder: Reference?
+    var sidebar: Bool
+    // Blank tabs have no URL. Preserve just the selected start page so
+    // reopening a window does not implicitly open a background document.
+    var startPage: Int? = nil
+}
+enum LaunchMode: String, Codable {
+    case resume, start, noHistory
+}
+private struct Archive: Codable {
+    var schema = 1
+    var launchMode: LaunchMode?
+    var editor: ExternalEditor?
+    var recent = [Reference]()
+    var permissions = [Reference]()
+    var positions = [String: ReaderCore.Anchor]()
+    var windows = [Session]()
+    // Newest first. Older v1 archives contain just the positions dictionary.
+    var reading: [ReadingRecord]? = []
+    static let capacity = 300
+
+    mutating func applyLaunchMode() {
+        if (launchMode ?? .resume) != .resume { windows = [] }
+        if launchMode == .noHistory {
+            recent = []
+            reading = []
+            positions = [:]
+        }
+    }
+
+    // A bookmark can return /private/var/... for a file opened as /var/...
+    // Standardize the lookup key only. Keep the actual URL and grant intact.
+    static func key(_ url: URL) -> String {
+        url.standardizedFileURL.path
+    }
+
+    mutating func restoreOrder() {
+        var seen = Set<String>()
+        var order = [ReadingRecord]()
+        for item in reading ?? [] where order.count < Self.capacity {
+            if positions[item.path] != nil && seen.insert(item.path).inserted { order.append(item) }
+        }
+        if order.count < min(Self.capacity, positions.count) {
+            let legacy = recent.map { $0.url.path } + positions.keys.sorted()
+            for path in legacy where order.count < Self.capacity {
+                if positions[path] != nil && seen.insert(path).inserted {
+                    order.append(ReadingRecord(path: path, source: false, folds: [], percent: nil))
+                }
+            }
+        }
+        var normalized = [String: ReaderCore.Anchor]()
+        reading = order.compactMap { item in
+            guard let anchor = positions[item.path] else { return nil }
+            var record = item
+            record.path = Self.key(URL(fileURLWithPath: item.path, isDirectory: false))
+            guard normalized[record.path] == nil else { return nil }
+            normalized[record.path] = anchor
+            return record
+        }
+        positions = normalized
+    }
+}
+
+final class Library: ObservableObject {
+    static let shared = Library()
+    private let file: URL
+    private var canSave = true
+    private var data: Archive
+    private var saving: DispatchWorkItem?
+    private var saveDeadline = DispatchTime.now()
+    private let writes = DispatchQueue(label: "app.leafglide.session", qos: .utility)
+    enum PreferenceSave { case ready, saving, failed }
+    @Published private(set) var launchSave = PreferenceSave.ready
+    @Published private(set) var editorSave = PreferenceSave.ready
+    var canSavePreferences: Bool { canSave }
+    var launchMode: LaunchMode { data.launchMode ?? .resume }
+    var remembersReading: Bool { launchMode != .noHistory }
+    var restoring: [Session] { data.windows }
+    private(set) var recentRevision: UInt64 = 0
+    var recent: [Reference] { data.recent }
+    var editor: ExternalEditor? {
+        get { data.editor }
+        set {
+            objectWillChange.send()
+            data.editor = newValue
+            editorVersion = UUID()
+            editorChoice = nil
+            menuUpdate?()
+            persistEditor()
+        }
+    }
+    func persistEditor() {
+        guard canSave else { editorSave = .failed; return }
+        editorSave = .saving
+        flush(wait: false)
+    }
+    private(set) var editorVersion = UUID()
+    // A selection is provisional until the application has opened successfully.
+    // Do not persist this token or let it displace the last working editor.
+    var editorChoice: UUID?
+    var editorTitle: String {
+        guard let name = editor?.name else { return L("用编辑器打开…", "Open in editor…") }
+        return L("用 \(name) 打开", "Open in \(name)")
+    }
+    var grants = [Scope]()
+    var menuUpdate: (() -> Void)?
+    @Published var options: Options {
+        didSet {
+            if let bytes = try? JSONEncoder().encode(options) {
+                UserDefaults.standard.set(bytes, forKey: "reading")
+            }
+            if options.language != oldValue.language { menuUpdate?() }
+        }
+    }
+    var chinese: Bool {
+        options.language == 1
+            || (options.language == 0 && Locale.preferredLanguages.first?.hasPrefix("zh") == true)
+    }
+    // SwiftUI may keep an existing row mounted across theme switches.
+    // Resolve the accent when painted, even if no row data has changed.
+    private static let readingAccent = Color(nsColor: NSColor(name: nil) { appearance in
+        var style = ReadingStyle()
+        style.dark = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+        return style.greenAccent
+    })
+    var tint: Color { Self.readingAccent }
+    var dark: Bool {
+        options.theme == 2
+            || (options.theme == 0 && NSApp.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua)
+    }
+    var style: ReadingStyle {
+        var s = ReadingStyle()
+        s.size = options.size
+        s.spacing = options.spacing
+        s.width = options.fullWidth ? 0 : options.width
+        s.font = options.font
+        s.wrap = options.wrap
+        s.dark = dark
+        s.chinese = chinese
+        s.remote = options.remote
+        return s
+    }
+    init() {
+        let path = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("Leafglide", isDirectory: true)
+        try? FileManager.default.createDirectory(at: path, withIntermediateDirectories: true)
+        var name = "session-v1.json"
+        #if LEAF_BENCH
+            if let id = UUID(uuidString: ProcessInfo.processInfo.environment["LEAF_SESSION"] ?? "") {
+                name = "benchmark-" + id.uuidString + ".json"
+            } else {
+                canSave = false
+            }
+        #endif
+        file = path.appendingPathComponent(name)
+        data = Archive()
+        if canSave && FileManager.default.fileExists(atPath: file.path) {
+            do {
+                let restored = try JSONDecoder().decode(Archive.self, from: Data(contentsOf: file))
+                if restored.schema == 1 {
+                    data = restored
+                    data.applyLaunchMode()
+                    data.restoreOrder()
+                } else {
+                    // A downgrade must not overwrite a newer installation's state.
+                    canSave = false
+                }
+            } catch {
+                // Keep the original until a recovery copy has been written.
+                let backup = path.appendingPathComponent("session-recovery-\(UUID().uuidString).json")
+                do { try FileManager.default.copyItem(at: file, to: backup) } catch { canSave = false }
+            }
+        }
+        options =
+            (try? JSONDecoder().decode(
+                Options.self, from: UserDefaults.standard.data(forKey: "reading") ?? Data())) ?? Options()
+        for i in data.permissions.indices { grants.append(data.permissions[i].access()) }
+    }
+    func allow(_ url: URL) {
+        // Re-selecting a directory renews a stale or previously denied grant.
+        let lease = Scope(url)
+        if let i = grants.firstIndex(where: { $0.url == url }) {
+            grants.remove(at: i)
+            data.permissions.remove(at: i)
+        }
+        grants.append(lease)
+        data.permissions.append(Reference(url))
+        if grants.count > 30 {
+            grants.removeFirst()
+            data.permissions.removeFirst()
+        }
+        save(preferences: true)
+    }
+    func revoke() {
+        // The file tree holds a separate scope and is saved with the window.
+        // Release it too so relaunching cannot silently re-open a forgotten folder.
+        for desk in app.desks {
+            desk.forgetClosed()
+            desk.openingIntent = UUID()
+            guard desk.folder.ref != nil else { continue }
+            desk.folder.close()
+            desk.files = false
+        }
+        grants = []
+        data.permissions = []
+        ReadingView.clearCaches()
+        SnapshotCache.shared.clear()
+        flush(wait: false)
+        objectWillChange.send()
+    }
+    private func recentChanged() {
+        recentRevision &+= 1
+        for desk in app.desks { desk.jump?.refreshRecent() }
+        objectWillChange.send()
+        menuUpdate?()
+    }
+    func moved(_ old: URL, to ref: Reference) {
+        let previous = Archive.key(old), path = Archive.key(ref.url)
+        if previous != path, let anchor = data.positions.removeValue(forKey: previous) {
+            data.positions[path] = anchor
+            data.reading?.removeAll { $0.path == path }
+            if let i = data.reading?.firstIndex(where: { $0.path == previous }) {
+                data.reading?[i].path = path
+            }
+        }
+        // Do not restore a recent entry that was explicitly cleared.
+        if data.recent.contains(where: { $0.url == old }) {
+            if old != ref.url { data.recent.removeAll { $0.url == ref.url } }
+            if let i = data.recent.firstIndex(where: { $0.url == old }) { data.recent[i] = ref }
+            recentChanged()
+        }
+        save()
+    }
+    func note(_ ref: Reference) {
+        guard remembersReading else { return }
+        data.recent.removeAll { $0.url == ref.url }
+        data.recent.insert(ref, at: 0)
+        data.recent = Array(data.recent.prefix(30))
+        recentChanged()
+        save()
+    }
+    func remove(_ url: URL? = nil) {
+        for desk in app.desks { desk.forgetClosed(url) }
+        data.recent.removeAll { url == nil || $0.url == url }
+        recentChanged()
+        save()
+    }
+    func place(for ref: Reference) -> Place {
+        let path = Archive.key(ref.url)
+        guard let anchor = data.positions[path] else { return Place(ref: ref) }
+        let record = data.reading?.first { $0.path == path }
+        return Place(
+            ref: ref, anchor: anchor, folds: record?.folds ?? [], source: record?.source ?? false,
+            percent: record?.percent.flatMap { (0...100).contains($0) ? $0 : nil })
+    }
+    func remember(_ place: Place) {
+        guard remembersReading, place.anchor != nil else { return }
+        storePosition(place)
+        if app.desks.contains(where: { $0.active.url == nil }) { objectWillChange.send() }
+        save()
+    }
+    private func storePosition(_ place: Place) {
+        guard let anchor = place.anchor else { return }
+        let path = Archive.key(place.ref.url)
+        data.positions[path] = anchor
+        data.reading?.removeAll { $0.path == path }
+        data.reading?.insert(
+            ReadingRecord(path: path, source: place.source, folds: place.folds, percent: place.percent), at: 0)
+        if let count = data.reading?.count, count > Archive.capacity,
+            let oldest = data.reading?.removeLast() {
+            data.positions.removeValue(forKey: oldest.path)
+        }
+    }
+    func setLaunchMode(_ mode: LaunchMode) {
+        guard launchSave != .saving, mode != launchMode || launchSave == .failed else { return }
+        guard canSave else {
+            launchSave = .failed
+            return
+        }
+        launchSave = .saving
+        data.launchMode = mode
+        data.applyLaunchMode()
+        if !remembersReading {
+            for desk in app.desks { desk.forgetClosed() }
+            recentChanged()
+        }
+        // Serialize this change after any pending archive write. Do not wait
+        // for disk I/O on the main thread or report success before replacement.
+        flush(wait: false, reportLaunchSave: true)
+    }
+    func save(preferences: Bool = false) {
+        guard canSave, remembersReading || preferences else { return }
+        saveDeadline = .now() + .milliseconds(650)
+        if saving == nil { armSave() }
+    }
+    // A cancelled asyncAfter item stays in the queue until its deadline.
+    // Let only one pending item check how long the reader has been idle.
+    private func armSave() {
+        let item = DispatchWorkItem { [weak self] in
+            guard let self else { return }
+            self.saving = nil
+            if DispatchTime.now() < self.saveDeadline {
+                self.armSave()
+            } else {
+                self.flush(wait: false)
+            }
+        }
+        saving = item
+        DispatchQueue.main.asyncAfter(deadline: saveDeadline, execute: item)
+    }
+    func flush(wait: Bool = true, reportLaunchSave: Bool = false) {
+        guard canSave else { return }
+        saving?.cancel()
+        saving = nil
+        let top = app.current
+        let ordered = (top.map { [$0] } ?? []) + app.desks.filter { $0 !== top }
+        data.windows = launchMode == .resume ? ordered.compactMap { $0.session } : []
+        // On quit, a document may never have been switched away from.
+        // Keep it resumable even if the restored tab is closed before
+        // activation. The frontmost window wins for independent copies.
+        if remembersReading && (wait || launchMode == .start) {
+            for desk in ordered.reversed() {
+                if let place = desk.active.place, place.ref.url == desk.doc?.source.url {
+                    storePosition(place)
+                }
+            }
+        }
+        // Capture the value snapshot on the UI thread. Encode and atomically
+        // replace it in order. Termination drains any earlier deferred write.
+        // Only report writes containing the latest editor preference. A
+        // later history write can also recover a failed preference write.
+        let savingEditor = editorSave == .ready ? nil : editorVersion
+        let report: @MainActor @Sendable (Bool) -> Void = { [weak self] success in
+            if let savingEditor, self?.editorVersion == savingEditor {
+                let warn = self?.editorSave != .failed && !success && !reportLaunchSave
+                self?.editorSave = success ? .ready : .failed
+                if warn {
+                    app.current?.notify(L("未能保存编辑器设置，可在「通用」中重试",
+                        "Editor preference couldn’t be saved. Retry in General."), tone: .warning)
+                }
+            }
+            guard reportLaunchSave else { return }
+            self?.launchSave = success ? .ready : .failed
+            if !success {
+                app.current?.notify(L("启动设置未能写入，旧记录可能仍在磁盘上",
+                    "Startup settings could not be saved. Previous history may still be on disk."), tone: .warning)
+            }
+        }
+        let write: @Sendable () -> Void = { [archive = data, file] in
+            let success: Bool
+            do {
+                try JSONEncoder().encode(archive).write(to: file, options: .atomic)
+                success = true
+            } catch {
+                success = false
+                NSLog("Leafglide: session write failed")
+            }
+            if reportLaunchSave || savingEditor != nil { DispatchQueue.main.async { report(success) } }
+        }
+        if wait { writes.sync(execute: write) } else { writes.async(execute: write) }
+    }
+    #if LEAF_BENCH
+        func removeTemporarySession() throws {
+            guard canSave, file.lastPathComponent.hasPrefix("benchmark-") else { return }
+            canSave = false
+            saving?.cancel()
+            try writes.sync {
+                // A short run may finish before its first debounced save.
+                if FileManager.default.fileExists(atPath: file.path) {
+                    try FileManager.default.removeItem(at: file)
+                }
+            }
+        }
+    #endif
+
+}
+
+extension ReadingStyle {
+    var greenAccent: NSColor {
+        dark
+            ? NSColor(srgbRed: 0.37, green: 0.86, blue: 0.71, alpha: 1)
+            : NSColor(srgbRed: 0.025, green: 0.38, blue: 0.29, alpha: 1)
+    }
+}
+func L(_ zh: String, _ en: String) -> String { Library.shared.chinese ? zh : en }
+
+final class Tab: Identifiable {
+    weak var openedFrom: Tab?
+    var displayedRevision: UUID?
+    var displayedDigest: Data?
+    var hasDisplayed: Bool { displayedRevision != nil }
+    var resumeOnAccess = false
+    let id = UUID()
+    var place: Place?
+    var lease: Scope?
+    var url: URL? { place?.ref.url }
+    var name: String { url?.lastPathComponent ?? L("起始页", "Start") }
+    var query = "", exact = false, find = false, remote = false
+    var followState: FollowState = .off
+    var follow: Bool {
+        get { followState.following }
+        set { followState = newValue ? .active : .off }
+    }
+    var findResults = false
+    var usedFind = false
+    var match = 0
+    var matchAnchor: (url: URL, query: String, exact: Bool, anchor: ReaderCore.Anchor)?
+    var notes = FootnoteTrail()
+    var savedSelection: ReadingSelection?
+    var metadataOpen = false
+    var headerSelection: ReadingSelection?
+    private(set) var historyVersion: UInt = 0
+    var back = [Place]() { didSet { historyVersion &+= 1 } }
+    var forward = [Place]() { didSet { historyVersion &+= 1 } }
+    var folded = Set<String>()
+    init(_ place: Place? = nil) { self.place = place }
+    init(opening ref: Reference) {
+        place = Library.shared.place(for: ref)
+        resumeOnAccess = true
+    }
+}

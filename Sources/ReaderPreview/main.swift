@@ -1,0 +1,466 @@
+import AppKit
+import QuickLookUI
+import ReaderCore
+import os
+
+private final class PreviewPanel: NSView {
+    weak var text: PreviewTextView?
+    override func layout() {
+        super.layout()
+        text?.fitNotice()
+    }
+
+    override func draw(_ dirtyRect: NSRect) {
+        NSColor.windowBackgroundColor.setFill()
+        dirtyRect.fill()
+    }
+}
+
+@objc(LeafglidePreview)
+final class LeafglidePreview: NSViewController, QLPreviewingController {
+    private let text = PreviewTextView(usingTextLayoutManager: true)
+    let previewFile = PreviewFile(chinese: Locale.preferredLanguages.first?.hasPrefix("zh") == true)
+    private var retryURL: URL?
+    private let scroll = PreviewScrollView()
+    private(set) var stream: PreviewStream?
+    private var pendingRead: BlockOperation?
+    private var operation: BlockOperation?
+    private var reply: Reply?
+
+    /// Quick Look can create multiple controllers in one process. One slow
+    /// document must not block the first page of a newly selected small file.
+    /// Classify off the UI thread. Read file contents only when a lane starts.
+    private nonisolated static let classify = DispatchQueue(
+        label: "app.leafglide.preview.size", qos: .userInitiated)
+    private nonisolated static let small = lane()
+    private nonisolated static let regular = lane()
+    private nonisolated static func lane() -> OperationQueue {
+        let q = OperationQueue()
+        q.maxConcurrentOperationCount = 1
+        q.qualityOfService = .userInitiated
+        return q
+    }
+
+    @MainActor private final class Reply {
+        private var handler: ((Error?) -> Void)?
+        init(_ handler: @escaping (Error?) -> Void) { self.handler = handler }
+        func finish() {
+            let callback = handler
+            handler = nil
+            callback?(nil)
+        }
+    }
+
+    private func cancel() {
+        stream?.stop()
+        pendingRead?.cancel()
+        pendingRead = nil
+        retryURL = nil
+        previewFile.present(nil)
+        operation?.cancel()
+        operation = nil
+        if let reply {
+            self.reply = nil
+            DispatchQueue.main.async { reply.finish() }
+        }
+    }
+    private func configure(_ text: PreviewTextView) {
+        text.isEditable = false
+        text.isSelectable = true
+        text.enabledTextCheckingTypes = 0
+        text.isVerticallyResizable = true
+        text.isHorizontallyResizable = false
+        text.textContainerInset = NSSize(width: 26, height: 20)
+        text.autoresizingMask = .width
+        text.textContainer?.widthTracksTextView = true
+        text.frame = NSRect(origin: .zero, size: scroll.contentSize)
+    }
+    override func loadView() {
+        let initialSize = NSSize(width: 1060, height: 820)
+        scroll.frame = NSRect(origin: .zero, size: initialSize)
+        configure(text)
+        scroll.hasVerticalScroller = true
+        scroll.autohidesScrollers = true
+        scroll.documentView = text
+        let panel = PreviewPanel(frame: scroll.bounds)
+        panel.text = text
+        panel.autoresizingMask = [.width, .height]
+        scroll.translatesAutoresizingMaskIntoConstraints = false
+        panel.addSubview(scroll)
+        previewFile.onRetry = { [weak self] in
+            guard let self, let url = self.retryURL else { return }
+            self.preparePreviewOfFile(at: url) { _ in }
+        }
+        NSLayoutConstraint.activate([
+            scroll.bottomAnchor.constraint(equalTo: panel.bottomAnchor),
+            scroll.topAnchor.constraint(equalTo: panel.topAnchor),
+            scroll.leadingAnchor.constraint(equalTo: panel.leadingAnchor),
+            scroll.trailingAnchor.constraint(equalTo: panel.trailingAnchor),
+        ])
+        view = panel
+        if Bundle.main.bundleURL.pathExtension == "appex" {
+            preferredContentSize = initialSize
+        }
+    }
+    override func viewWillDisappear() {
+        cancel()
+        super.viewWillDisappear()
+    }
+    override func viewDidDisappear() {
+        super.viewDidDisappear()
+        // The host can keep this controller alive after the transition or
+        // start another preview during it. Only clear the retired document.
+        if operation == nil { resetDocument() }
+    }
+    private struct Prepared {
+        let layout: PreviewLayout
+        var stamp: Stamp?
+        var count = 0
+        var totalBytes = 0
+        var measured: NSSize?
+        var source = false
+        var notice: PreviewNotice?
+    }
+
+    private nonisolated static func prepare(
+        _ url: URL, page: Int?, matching: Stamp?, zh: Bool, op: BlockOperation, width: CGFloat
+    ) throws -> Prepared {
+        func check() -> Bool { op.isCancelled }
+        func render(_ source: Source, section: Bool = false) throws -> PreviewLayout {
+            guard source.lineOffsets.count <= 32_000 else { throw Failure.complexity }
+            // A slice can start in the middle of a table, without its
+            // Markdown delimiter row. Never fuse those rows into one paragraph.
+            let doc = try MarkdownAdapter.preview(source, preserveBreaks: section, cancelled: check)
+            return try format(doc, zh, op, width: width)
+        }
+        if page == nil {
+            do {
+                guard
+                    let source = try FileReader.readRevision(
+                        url, limit: 1 << 20, matching: nil, cancelled: check
+                    ).source
+                else { throw Failure.unstable }
+                return try Prepared(layout: render(source))
+            } catch Failure.tooLarge {
+                // Keep the single-document memory budget. Fetch one section.
+            } catch Failure.complexity {
+                // Retry locally before falling back to the original text.
+            }
+        }
+        let slice = try PreviewSlice.read(url, index: page ?? 0, matching: matching, cancelled: check)
+        do {
+            guard !slice.splitsLine else { throw Failure.complexity }
+            let source = try Source(slice.bytes, url: url)
+            guard source.lineOffsets.count <= 6000, source.lineLengthBound <= 16 << 10 else {
+                throw Failure.complexity
+            }
+            let layout = try render(source, section: true)
+            return Prepared(layout: layout, stamp: slice.stamp, count: slice.count, totalBytes: slice.totalBytes)
+        } catch Failure.complexity {
+            let style = NSMutableParagraphStyle()
+            style.lineSpacing = 3
+            style.lineBreakMode = .byCharWrapping
+            let string = NSAttributedString(
+                string: slice.raw,
+                attributes: [
+                    .font: NSFont.monospacedSystemFont(ofSize: 13, weight: .regular),
+                    .foregroundColor: NSColor.labelColor, .paragraphStyle: style,
+                ])
+            return try Prepared(
+                layout: PreviewLayout(string, cancelled: check), stamp: slice.stamp,
+                count: slice.count, totalBytes: slice.totalBytes, source: true)
+        }
+    }
+
+    func preparePreviewOfFile(at url: URL, completionHandler handler: @escaping (Error?) -> Void) {
+        _ = view
+        cancel()
+        resetDocument()
+        load(url, completion: handler)
+    }
+
+    private func resetDocument() {
+        if let stream {
+            stream.clear()
+            self.stream = nil
+            configure(text)
+            scroll.documentView = text
+        }
+        text.reset()
+    }
+
+    private func fetch(_ index: Int?, url: URL, stamp: Stamp, zh: Bool) {
+        pendingRead?.cancel()
+        pendingRead = nil
+        guard let index, let stream else { return }
+        let op = BlockOperation()
+        pendingRead = op
+        let width = max(1, scroll.contentSize.width - 62)
+        op.addExecutionBlock { [weak self, weak op, weak stream] in
+            guard let op, !op.isCancelled else { return }
+            let result = Self.result(url, page: index, matching: stamp, zh: zh, op: op, width: width)
+            DispatchQueue.main.async { [weak self, weak stream] in
+                guard let self, let stream, self.stream === stream, self.pendingRead === op, !op.isCancelled
+                else { return }
+                self.pendingRead = nil
+                if result.notice != nil {
+                    self.resetDocument()
+                    self.present(result, url: url, zh: zh)
+                } else {
+                    stream.insert(result.layout, at: index, measured: result.measured) {
+                        let next = PreviewTextView(usingTextLayoutManager: true)
+                        self.configure(next)
+                        return next
+                    }
+                }
+            }
+        }
+        Self.regular.addOperation(op)
+    }
+
+    private nonisolated static func result(
+        _ url: URL, page: Int?, matching: Stamp?, zh: Bool, op: BlockOperation, width: CGFloat
+    ) -> Prepared {
+        do {
+            var result = try prepare(url, page: page, matching: matching, zh: zh, op: op, width: width)
+            if result.count > 1, !op.isCancelled {
+                result.measured = autoreleasepool { result.layout.measure(contentWidth: width) }
+            }
+            return result
+        } catch {
+            let reason = PreviewNotice(error, chinese: zh)
+            return Prepared(layout: PreviewLayout(message: reason.display), notice: reason)
+        }
+    }
+
+    private func present(_ result: Prepared, url: URL, zh: Bool) {
+        retryURL = result.notice?.action == .retry ? url : nil
+        previewFile.present(
+            url, action: result.notice?.action ?? .reader, count: result.count, source: result.source)
+        view.layoutSubtreeIfNeeded()
+        if let stamp = result.stamp, result.count > 1 {
+            let flow = PreviewStream(scroll: scroll, count: result.count, totalBytes: result.totalBytes)
+            stream = flow
+            flow.request = { [weak self] in self?.fetch($0, url: url, stamp: stamp, zh: zh) }
+            flow.insert(result.layout, at: 0, measured: result.measured) { text }
+        } else {
+            text.present(result.layout, notice: result.notice, retry: previewFile.retry)
+            text.textLayoutManager?.ensureLayout(for: text.visibleRect)
+        }
+    }
+
+    private func load(_ url: URL, completion handler: @escaping (Error?) -> Void) {
+        let started = CACurrentMediaTime()
+        let token = OSSignpostID(log: trace)
+        os_signpost(.event, log: trace, name: "preview_requested", signpostID: token)
+        let reply = Reply(handler)
+        self.reply = reply
+        let op = BlockOperation()
+        operation = op
+        view.layoutSubtreeIfNeeded()
+        let width = text.contentWidth
+        let zh = Locale.preferredLanguages.first?.hasPrefix("zh") == true
+        op.completionBlock = { DispatchQueue.main.async { reply.finish() } }
+        op.addExecutionBlock { [weak self, weak op] in
+            guard let op, !op.isCancelled else { return }
+            let result = Self.result(url, page: nil, matching: nil, zh: zh, op: op, width: width)
+            DispatchQueue.main.async { [weak self] in
+                guard let self, !op.isCancelled, self.operation === op else { return }
+                self.present(result, url: url, zh: zh)
+                let ms = (CACurrentMediaTime() - started) * 1000
+                os_signpost(
+                    .event, log: trace, name: "preview_ready", signpostID: token,
+                    "ms=%{public}.3f fallback=%{public}d stream=%{public}d", ms,
+                    result.notice == nil ? 0 : 1, self.stream == nil ? 0 : 1)
+            }
+        }
+        Self.classify.async {
+            let size = op.isCancelled ? nil : try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize
+            let lane = (size ?? Int.max) <= 128 << 10 ? Self.small : Self.regular
+            lane.addOperation(op)
+        }
+    }
+    nonisolated static func format(
+        _ doc: Snapshot, _ zh: Bool, _ op: BlockOperation, width: CGFloat
+    ) throws -> PreviewLayout {
+        let out = NSMutableAttributedString()
+        var tables = [PreviewTable]()
+        let p = NSMutableParagraphStyle()
+        p.lineSpacing = 4
+        p.paragraphSpacing = 8
+        let accent = PreviewInk.accent
+        let codeStyle = p.mutableCopy() as! NSMutableParagraphStyle
+        codeStyle.lineSpacing = 2
+        codeStyle.paragraphSpacing = 2
+        codeStyle.firstLineHeadIndent = 10
+        codeStyle.headIndent = 10
+        let codeTint = PreviewInk.code
+        var images = PreviewImages(document: doc.source.url)
+        var thumbnails = [PreviewThumbnail]()
+        var lists = PreviewLists()
+        let script = NSFont.systemFont(ofSize: 11.5)
+        let quote = p.mutableCopy() as! NSMutableParagraphStyle
+        quote.firstLineHeadIndent = 12
+        quote.headIndent = 12
+        quote.paragraphSpacingBefore = 6
+        let warning = NSColor(name: nil) { appearance in
+            appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+                ? NSColor(srgbRed: 1, green: 0.74, blue: 0.43, alpha: 1)
+                : NSColor(srgbRed: 0.62, green: 0.26, blue: 0.05, alpha: 1)
+        }
+        // Optional accent runs cost two storage attributes per marker. Dense
+        // outlines keep their hierarchy and use one font run per paragraph.
+        let decorateMarkers = doc.blocks.count <= 1024
+        for b in doc.blocks {
+            if op.isCancelled { throw CancellationError() }
+            var font = NSFont.systemFont(ofSize: 15)
+            var color = NSColor.labelColor
+            var paragraph: NSParagraphStyle = p
+            var str = doc.body.substring(with: b.range)
+            switch b.kind {
+            case .heading(let level):
+                font = .systemFont(ofSize: max(16, CGFloat(30 - level * 3)), weight: .semibold)
+                let heading = p.mutableCopy() as! NSMutableParagraphStyle
+                heading.paragraphSpacingBefore = out.length == 0 ? 0 : (level <= 2 ? 12 : 6)
+                heading.paragraphSpacing = 7
+                paragraph = heading
+            case .code:
+                font = .monospacedSystemFont(ofSize: 13, weight: .regular)
+                paragraph = codeStyle
+            case .table:
+                font = .monospacedSystemFont(ofSize: 13, weight: .regular)
+            case .formula(let code):
+                str = "TeX · " + (zh ? "源码" : "Source") + "\n$$" + code + "$$"
+                font = .monospacedSystemFont(ofSize: 13, weight: .regular)
+            case .diagram(let code):
+                str = "Mermaid · " + (zh ? "源码" : "Source") + "\n" + code
+                font = .monospacedSystemFont(ofSize: 13, weight: .regular)
+            case .rule: str = "──────────────────"
+            case .quote(let label):
+                color = label == "WARNING" || label == "CAUTION" ? warning : accent
+                paragraph = quote
+            case .list(let depth):
+                var marker: String?
+                if let first = b.spans.first, case .marker = first.style {
+                    marker = doc.body.substring(with: first.range)
+                }
+                paragraph = lists.style(depth, marker: marker)
+                if !decorateMarkers { font = lists.markerFont }
+            case .summary:
+                font = .systemFont(ofSize: 15, weight: .semibold)
+                color = accent
+            default: break
+            }
+            var table: PreviewTable?
+            var wrapped: (text: String, style: NSParagraphStyle)?
+            if case .table(let grid) = b.kind {
+                var plan = PreviewTable(grid, range: NSRange(location: out.length, length: b.range.length + 1))
+                wrapped = plan.prepareWrapped(str, grid: grid, spans: b.spans, width: width)
+                table = plan
+            }
+            let row = NSMutableAttributedString(
+                string: wrapped?.text ?? (str + "\n"),
+                attributes: [.font: font, .foregroundColor: color, .paragraphStyle: wrapped?.style ?? paragraph])
+            if case .table(let grid) = b.kind, !grid.rows.isEmpty, let first = grid.rows.bounds(of: 0) {
+                let header = NSRange(location: first.location - b.range.location, length: first.length)
+                if header.location >= 0, NSMaxRange(header) <= row.length {
+                    row.addAttributes(
+                        [
+                            .font: NSFont.monospacedSystemFont(ofSize: 13, weight: .semibold),
+                            .backgroundColor: PreviewInk.table,
+                        ], range: header)
+                }
+            } else if case .code = b.kind {
+                row.addAttribute(
+                    .backgroundColor, value: codeTint, range: NSRange(location: 0, length: row.length - 1))
+            }
+            if case .list = b.kind, paragraph.headIndent != paragraph.firstLineHeadIndent,
+                let next = str.utf8.firstIndex(of: 10)
+            {
+                let start = str[..<next].utf16.count + 1
+                if start < row.length {
+                    let continuation = lists.paragraph(first: paragraph.headIndent, body: paragraph.headIndent)
+                    row.addAttribute(
+                        .paragraphStyle, value: continuation,
+                        range: NSRange(location: start, length: row.length - start))
+                }
+            }
+            var replacements = [(Span, PreviewImages.Item?)]()
+            for (number, span) in b.spans.enumerated() {
+                if number.isMultiple(of: 256) && op.isCancelled { throw CancellationError() }
+                var r = span.range
+                r.location -= b.range.location
+                guard r.location >= 0, NSMaxRange(r) <= row.length else { continue }
+                switch span.style {
+                case .math: replacements.append((span, nil))
+                case .image(let path):
+                    if op.isCancelled { throw CancellationError() }
+                    replacements.append((span, images.item(path)))
+                case .marker:
+                    if decorateMarkers {
+                        row.addAttributes([.foregroundColor: accent, .font: lists.markerFont], range: r)
+                    }
+                case .superscript, .subscriptText:
+                    let offset: CGFloat
+                    if case .superscript = span.style { offset = 5 } else { offset = -3 }
+                    row.addAttributes([.font: script, .baselineOffset: offset], range: r)
+                case .strong:
+                    row.addAttribute(.font, value: NSFont.boldSystemFont(ofSize: font.pointSize), range: r)
+                case .italic: row.addAttribute(.obliqueness, value: 0.15, range: r)
+                case .footnote(_, let definition):
+                    row.addAttribute(.foregroundColor, value: NSColor.linkColor, range: r)
+                    if !definition {
+                        row.addAttribute(.baselineOffset, value: font.pointSize * 0.35, range: r)
+                        row.addAttribute(.font, value: NSFont.systemFont(ofSize: font.pointSize * 0.75), range: r)
+                    }
+                case .link:
+                    row.addAttribute(.foregroundColor, value: accent, range: r)
+                case .strike: row.addAttribute(.strikethroughStyle, value: 1, range: r)
+                case .mono:
+                    row.addAttribute(.backgroundColor, value: codeTint, range: r)
+                    row.addAttribute(
+                        .font, value: NSFont.monospacedSystemFont(ofSize: 14, weight: .regular), range: r)
+                }
+            }
+            for (number, entry) in replacements.reversed().enumerated() {
+                let (span, image) = entry
+                if number.isMultiple(of: 256) && op.isCancelled { throw CancellationError() }
+                var r = span.range
+                r.location -= b.range.location
+                guard NSMaxRange(r) <= row.length else { continue }
+                switch span.style {
+                case .math(let code):
+                    if case .formula = b.kind { continue }
+                    row.replaceCharacters(in: r, with: "$" + code + "$")
+                case .image:
+                    guard let item = image else { continue }
+                    if case .thumbnail(let thumb) = item {
+                        let a = PreviewThumbnail()
+                        a.image = NSImage(cgImage: thumb, size: .zero)
+                        thumbnails.append(a)
+                        let scale = min(1, 540 / CGFloat(thumb.width))
+                        a.bounds = NSRect(
+                            x: 0, y: 0, width: CGFloat(thumb.width) * scale, height: CGFloat(thumb.height) * scale
+                        )
+                        row.replaceCharacters(in: r, with: NSAttributedString(attachment: a))
+                    } else {
+                        row.replaceCharacters(
+                            in: r, with: "[" + item.placeholder(zh) + "] " + doc.body.substring(with: span.range)
+                        )
+                    }
+                default: break
+                }
+            }
+            if var table {
+                table.range.length = row.length
+                tables.append(table)
+            }
+            out.append(row)
+        }
+        if out.length == 0 { out.append(NSAttributedString(string: zh ? "此文档为空" : "Empty document")) }
+        var layout = try PreviewLayout(out, cancelled: { op.isCancelled })
+        layout.thumbnails = thumbnails
+        try layout.format(tables: tables, width: width, cancelled: { op.isCancelled })
+        return layout
+    }
+}

@@ -1,0 +1,254 @@
+{
+  "C01": {
+    "bytes": 99777,
+    "sha256": "1cc7cc8efb3274030f254bc6d676320a7d99455a0a7d366fb8ac3d4ee1aecf6c",
+    "features": "mixed GFM, links, Swift, CJK",
+    "marker": "GLIDE-END",
+    "hits": 1,
+    "headings": 38,
+    "anchor": "end",
+    "resources": [
+      "guide.md"
+    ],
+    "mode": "reader",
+    "copySHA256": "85f7200efb81eb0eb81d9182744b74a3d909fd3741e9f1b44c0bed94e3a19246"
+  },
+  "C02": {
+    "bytes": 1047738,
+    "sha256": "9558b778845dcec9bc030615fbabb5fb1baeeb8e3ebaa828a6c49247813d867b",
+    "features": "mixed GFM, links, Swift, CJK",
+    "marker": "GLIDE-END",
+    "hits": 1,
+    "headings": 380,
+    "anchor": "end",
+    "resources": [
+      "guide.md"
+    ],
+    "mode": "reader",
+    "copySHA256": "87ce3e8b0326fbcbbfa83f3790d7c043f46529cc1b7487b1130ea33ab79b0d6f"
+  },
+  "C03": {
+    "bytes": 10483636,
+    "sha256": "e4ad075b90ee6f1acd030f3e19b02acda2bfe328223784f05d8a7e62bc3a09f7",
+    "features": "mixed GFM, links, Swift, CJK",
+    "marker": "GLIDE-END",
+    "hits": 1,
+    "headings": 3783,
+    "anchor": "end",
+    "resources": [
+      "guide.md"
+    ],
+    "mode": "reader",
+    "copySHA256": "0fd94175178f8a30f8918b0cbe3a5348a94d80cd570711abe21d2b8ca9f62d3d"
+  },
+  "guide": {
+    "bytes": 23,
+    "sha256": "e51c050eb12155e6f384f6f120cb9c45876aa790307a68ff8e4e74bc0d888cb4",
+    "features": "relative link target",
+    "marker": "GLIDE-END",
+    "hits": 0,
+    "headings": 1,
+    "anchor": null,
+    "resources": [],
+    "mode": "reader",
+    "copySHA256": "a215ed01cf114273cb0b43aacb2cae561893417ae99909f552f7aa048f715aeb"
+  },
+  "C04": {
+    "bytes": 1588898,
+    "sha256": "665e6a6bb2ccf40437cafdf726e07c9b8de1701806f4d7cb496382fee9c8314d",
+    "features": "100000 lines",
+    "marker": "GLIDE-END",
+    "hits": 1,
+    "headings": 0,
+    "anchor": null,
+    "resources": [],
+    "mode": "reader",
+    "copySHA256": "d23a855d0ba06f34c863cd3c707f1f61d9e0aa284e9174962a31d57a97ff0f8f"
+  },
+  "C05": {
+    "bytes": 3537163,
+    "sha256": "3674506c4baa9303539a2a73e4da587cb2a3657b837808afaabd9c57e9a7b3ff",
+    "features": "huge paragraphs",
+    "marker": "GLIDE-END",
+    "hits": 1,
+    "headings": 0,
+    "anchor": null,
+    "resources": [],
+    "mode": "reader",
+    "copySHA256": null
+  },
+  "C06": {
+    "bytes": 688992,
+    "sha256": "b4e2ef5dc602c77c42bf17364d6ca60f3006a5232487fcd3b10bc2b1d975d64a",
+    "features": "10000 x 10 GFM",
+    "marker": "GLIDE-END",
+    "hits": 1,
+    "headings": 0,
+    "anchor": null,
+    "resources": [],
+    "mode": "reader",
+    "copySHA256": "96a5eab4a7567edb9a7297b2dcfb1b2527f791d9d1d1239d02c867f4f185d918"
+  },
+  "C07": {
+    "bytes": 1020009,
+    "sha256": "4138f51541cb95f760e2fa2a47b714a3373f21103f398c6cb984b7d47d8bc672",
+    "features": "short blocks",
+    "marker": "GLIDE-END",
+    "hits": 1,
+    "headings": 0,
+    "anchor": null,
+    "resources": [],
+    "mode": "reader",
+    "copySHA256": null
+  },
+  "C08": {
+    "bytes": 70,
+    "sha256": "774a32f35ec6cf9c0f20c3e0e7d0b8fd83295419666bb10036565846fe410dd7",
+    "features": "Unicode CRLF",
+    "marker": "GLIDE-END",
+    "hits": 0,
+    "headings": 1,
+    "anchor": null,
+    "resources": [],
+    "mode": "reader",
+    "copySHA256": "74ac228f27891b2b73c54f91fd61836629a811046a3fa9056e2747b9948cd1d9"
+  },
+  "C09": {
+    "bytes": 232,
+    "sha256": "fd708488fe3168ca936fdf71528d91e20b533235de1271e3727b26ee8eba14a7",
+    "features": "references, HTML, footnotes, lists",
+    "marker": "GLIDE-END",
+    "hits": 1,
+    "headings": 2,
+    "anchor": "end",
+    "resources": [],
+    "mode": "reader",
+    "copySHA256": null
+  },
+  "中文 100%": {
+    "bytes": 15,
+    "sha256": "9455f6a285d2df8b90eb2c0b0a093472f61633477a2f3c7e9e8138ae000bec62",
+    "features": "relative URL",
+    "marker": "GLIDE-END",
+    "hits": 0,
+    "headings": 1,
+    "anchor": null,
+    "resources": [],
+    "mode": "reader",
+    "copySHA256": null
+  },
+  "C10": {
+    "bytes": 53,
+    "sha256": "6def0694e8f08cea8b91e7ba130cb25129f1ea2230e1abfe433c834425b7921f",
+    "features": "duplicate slug",
+    "marker": "GLIDE-END",
+    "hits": 0,
+    "headings": 2,
+    "anchor": null,
+    "resources": [
+      "中文 100%.md"
+    ],
+    "mode": "reader",
+    "copySHA256": null
+  },
+  "C11": {
+    "bytes": 82,
+    "sha256": "9947aef003d91d3cb29a1135298b2e3ca1cdcced7bf8f35b94b11e0fcc0c3b2e",
+    "features": "local, broken, HTTPS",
+    "marker": "GLIDE-END",
+    "hits": 0,
+    "headings": 0,
+    "anchor": null,
+    "resources": [
+      "good.png",
+      "bad.png",
+      "https://example.invalid/photo.png"
+    ],
+    "mode": "reader",
+    "copySHA256": null
+  },
+  "C12-N": {
+    "bytes": 644,
+    "sha256": "a524ceedb0a6c25b6d7704da23c35124b3aad3e615d1af9e8fd72b431e16c48d",
+    "features": "8 diagrams, 9 formulas",
+    "marker": "GLIDE-END",
+    "hits": 0,
+    "headings": 0,
+    "anchor": null,
+    "resources": [],
+    "mode": "reader",
+    "copySHA256": null
+  },
+  "C12-E": {
+    "bytes": 66073,
+    "sha256": "8cbed1a08cdef39cbef65c25e40a752e46c58dd06d606ff27bfd41e61d95f16b",
+    "features": "invalid, oversized",
+    "marker": "GLIDE-END",
+    "hits": 0,
+    "headings": 0,
+    "anchor": null,
+    "resources": [],
+    "mode": "reader",
+    "copySHA256": null
+  },
+  "C13-empty": {
+    "bytes": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "features": "empty",
+    "marker": "GLIDE-END",
+    "hits": 0,
+    "headings": 0,
+    "anchor": null,
+    "resources": [],
+    "mode": "reader",
+    "copySHA256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "C13-invalid": {
+    "bytes": 3,
+    "sha256": "1b287a476f18b576a8b998bf9766048031b262686a25944c7017c9568b63cb58",
+    "features": "encoding",
+    "marker": "GLIDE-END",
+    "hits": 0,
+    "headings": null,
+    "anchor": null,
+    "resources": [],
+    "mode": "reject",
+    "copySHA256": null
+  },
+  "C14": {
+    "bytes": 21,
+    "sha256": "793547d707dc826a714755c6ae8a2eee29fa653bb56bcc98fedce0047c97e9a7",
+    "features": "refresh seed",
+    "marker": "GLIDE-END",
+    "hits": 1,
+    "headings": 1,
+    "anchor": null,
+    "resources": [],
+    "mode": "reader",
+    "copySHA256": null
+  },
+  "C15-A": {
+    "bytes": 104857600,
+    "sha256": "5b05b298e974f3b9e40f0a1a8188f50984a4f18fb329e050324296632d3d9dfc",
+    "features": "100 MiB",
+    "marker": "GLIDE-END",
+    "hits": 0,
+    "headings": null,
+    "anchor": null,
+    "resources": [],
+    "mode": "reject",
+    "copySHA256": null
+  },
+  "C15-B": {
+    "bytes": 40006,
+    "sha256": "f96941a2044687a1f898c6cbbc6b8ab6c1778ca5215eb1472edde22a56b0579a",
+    "features": "deep nesting",
+    "marker": "GLIDE-END",
+    "hits": 0,
+    "headings": null,
+    "anchor": null,
+    "resources": [],
+    "mode": "reject",
+    "copySHA256": null
+  }
+}

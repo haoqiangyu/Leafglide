@@ -1,0 +1,119 @@
+{
+  "corpus": "C01-README",
+  "repo": "OpenBMB/MiniCPM-V",
+  "commits": {
+    "A": "74aa48ebeb6caa273842395feb95614ad85f81e9",
+    "B": "9ff592ccef5afb13c64d48b320f80e566fbf725c"
+  },
+  "mode": "native",
+  "remote": false,
+  "query": "yao2024minicpm",
+  "assets": {
+    "assets/discord.png": [
+      272,
+      "43a6549949cfd02dec4221b8e59f3ab582729da2dffa91cca116777b88b3edd2"
+    ],
+    "assets/minicpm_v_and_minicpm_o_title.png": [
+      82548,
+      "83fb9818e5adf550b268c8522f24b2363fef6735230e4cf7085aa012f9ebd1ba"
+    ],
+    "assets/wechat.png": [
+      245,
+      "a87cd2d05c4e08532941198cfedc987a5832f18a77569bcbec01e1b89d42efa2"
+    ],
+    "assets/feishu_logo.png": [
+      512,
+      "c203b3b67cca3220f647befa1ea8523533aff679fca4c96ce9d8b400f9c62a77"
+    ]
+  },
+  "samples": {
+    "AE": {
+      "path": "README.md",
+      "bytes": 92314,
+      "sha256": "848fb80376cdb2fcf4884ec2afdf12ef202a13aeb67d8ecea5677f2cb0818be5",
+      "copyBytes": 77231,
+      "copySHA256": "e3c5ec0c328cb90e00bdb88bde8d6ac60d471743667878d5f94947bc005c6901",
+      "headings": 47,
+      "fences": 22,
+      "tables": 2,
+      "code": 22,
+      "listItems": 107,
+      "imageSpans": 36,
+      "blocks": 291,
+      "internalLinks": 29,
+      "arrived": 24,
+      "icons": 2,
+      "oldComments": 26,
+      "oldCopy": "1637849977ea1a63d374d0dba1eb799d436f0074dd9c4792cb31196021dff839",
+      "oldArrived": 22,
+      "destinationsSHA256": "bf660472773d6ef7b6ccaf7f951a5caa764cbb81c5678057e32ac466ae06d61b",
+      "literalTables": 10
+    },
+    "AZ": {
+      "path": "README_zh.md",
+      "bytes": 86581,
+      "sha256": "53371ea9be9ebf4ba88bf3de3a65f570c741476940c5e0138a0ceae6dea82fba",
+      "copyBytes": 71790,
+      "copySHA256": "3d7c3351f4cdec09c69c76dba17aed602198a5a4fae3026467b9f465a3eb152d",
+      "headings": 44,
+      "fences": 21,
+      "tables": 2,
+      "code": 21,
+      "listItems": 101,
+      "imageSpans": 34,
+      "blocks": 268,
+      "internalLinks": 29,
+      "arrived": 22,
+      "icons": 0,
+      "oldComments": 24,
+      "oldCopy": "034e6f67e86f662224c8f80a84351dd69195ca12b18e1743b7af2187fb2f497c",
+      "oldArrived": 20,
+      "destinationsSHA256": "55da1327fa71836225dafaedbad062ad2c2d4ce7466d386e29dcf972a4693707",
+      "literalTables": 10
+    },
+    "BE": {
+      "path": "README.md",
+      "bytes": 123100,
+      "sha256": "b8276dae2cb3f28ba6a3fd873df04bca7784e63742d3569f5cb71bce75af9810",
+      "copyBytes": 100734,
+      "copySHA256": "d1eb2549815f8b6f07b6206181a042e0fd53ba44bf3d76da09068900bc92addf",
+      "headings": 70,
+      "fences": 27,
+      "tables": 13,
+      "code": 39,
+      "listItems": 135,
+      "imageSpans": 36,
+      "blocks": 419,
+      "internalLinks": 23,
+      "arrived": 18,
+      "icons": 2,
+      "oldComments": 61,
+      "oldCopy": "7a3d6511b2587ab84124447c7cce126e1e2f78a48c65687b39b6515d26ba6da9",
+      "oldArrived": 16,
+      "destinationsSHA256": "9b5c34beb07cb1d8a28f689a7eed9c9dbad41e6cb648d3faa2392408400e0363",
+      "literalTables": 16
+    },
+    "BZ": {
+      "path": "README_zh.md",
+      "bytes": 121071,
+      "sha256": "8903ee4d8d5e3134b81eb0eb5fe68893b2d786003317cd9e64a29ecd19c16c40",
+      "copyBytes": 98167,
+      "copySHA256": "d5c8e061580b1f0a007cdd485bd0197c5e9ef1866e5ab816e6e4bd48346d7aad",
+      "headings": 70,
+      "fences": 27,
+      "tables": 13,
+      "code": 39,
+      "listItems": 134,
+      "imageSpans": 36,
+      "blocks": 417,
+      "internalLinks": 23,
+      "arrived": 10,
+      "icons": 2,
+      "oldComments": 61,
+      "oldCopy": "2cdaf4042201509af0af56975ff67f432f87d619c063b240bb77fe99cd7063f8",
+      "oldArrived": 8,
+      "destinationsSHA256": "4c2ec452ab3b4669036ad6b8e93533b47322c13f37b76303afb55d8d293040f3",
+      "literalTables": 16
+    }
+  }
+}

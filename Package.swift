@@ -1,0 +1,31 @@
+// swift-tools-version: 5.10
+import PackageDescription
+
+let package = Package(
+    name: "Leafglide", platforms: [.macOS(.v14)],
+    products: [.executable(name: "Leafglide", targets: ["Leafglide"])],
+    dependencies: [
+        .package(url: "https://github.com/swiftlang/swift-markdown.git", exact: "0.9.0"),
+        .package(url: "https://github.com/swiftlang/swift-cmark.git", exact: "0.9.0"),
+        .package(url: "https://github.com/mgriebling/SwiftMath.git", exact: "1.8.0"),
+        .package(url: "https://github.com/jpsim/Yams.git", exact: "6.4.1"),
+    ],
+    targets: [
+        .target(
+            name: "ReaderCore",
+            dependencies: [
+                .product(name: "Markdown", package: "swift-markdown"),
+                .product(name: "cmark-gfm", package: "swift-cmark"),
+                .product(name: "Yams", package: "Yams"),
+            ]),
+        .target(name: "ReaderRendering", dependencies: ["ReaderCore", "SwiftMath"]),
+        .executableTarget(name: "Leafglide", dependencies: ["ReaderRendering", "ReaderCore"]),
+        .executableTarget(
+            name: "ReaderPreview", dependencies: ["ReaderCore"],
+            linkerSettings: [
+                .unsafeFlags(["-Xlinker", "-e", "-Xlinker", "_NSExtensionMain", "-application-extension"])
+            ]),
+        .executableTarget(name: "LeafglideParser", dependencies: ["ReaderCore"]),
+        .executableTarget(name: "Measure", dependencies: ["ReaderCore"]),
+        .testTarget(name: "ReaderTests", dependencies: ["ReaderCore", "ReaderRendering", "ReaderPreview"]),
+    ])

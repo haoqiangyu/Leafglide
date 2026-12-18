@@ -1,0 +1,147 @@
+{
+  "C02": {
+    "bytes": 1047738,
+    "sha256": "9558b778845dcec9bc030615fbabb5fb1baeeb8e3ebaa828a6c49247813d867b",
+    "terms": [
+      "GLIDE-END",
+      "measurements",
+      "长文",
+      "文档"
+    ],
+    "counts": [
+      1,
+      5670,
+      5670,
+      1512
+    ],
+    "mode": "body"
+  },
+  "C03": {
+    "bytes": 10483636,
+    "sha256": "e4ad075b90ee6f1acd030f3e19b02acda2bfe328223784f05d8a7e62bc3a09f7",
+    "terms": [
+      "GLIDE-END",
+      "measurements",
+      "长文",
+      "文档"
+    ],
+    "counts": [
+      1,
+      56715,
+      56715,
+      15124
+    ],
+    "mode": "body"
+  },
+  "C04": {
+    "bytes": 1588898,
+    "sha256": "665e6a6bb2ccf40437cafdf726e07c9b8de1701806f4d7cb496382fee9c8314d",
+    "terms": [
+      "GLIDE-END",
+      "line("
+    ],
+    "counts": [
+      1,
+      99999
+    ],
+    "mode": "body"
+  },
+  "S02": {
+    "bytes": 2362589,
+    "sha256": "37b58ca657ccbc889f8418b82191a22416c60d75235e1bf13d6a7e6bbb5311ce",
+    "terms": [
+      "É",
+      "👩",
+      "שלום"
+    ],
+    "counts": [
+      63000,
+      31500,
+      31500
+    ],
+    "mode": "body"
+  },
+  "S20": {
+    "bytes": 486019,
+    "sha256": "cb51dcc9ad650d75bbcf00a7ed558a438806112f542cee09a16ecbec28c97ebd",
+    "terms": [
+      "重复标题",
+      "GLIDE-END"
+    ],
+    "counts": [
+      18000,
+      1
+    ],
+    "mode": "body"
+  },
+  "Q01": {
+    "bytes": 10485761,
+    "sha256": "4951c65d2fea146589899943e6776003355084b7110a434e91350d0ebe645fdf",
+    "terms": [
+      "A",
+      "aa",
+      "aaa",
+      "cx",
+      "GLIDE-END"
+    ],
+    "counts": [
+      7340025,
+      3145725,
+      2097150,
+      1048575,
+      1
+    ],
+    "mode": "body"
+  },
+  "Q02": {
+    "bytes": 1122315,
+    "sha256": "52b548ee6ef1ad13a9203a083566576e775e9b86bff374a409b4bed834a9c2fe",
+    "terms": [
+      "A",
+      "aa",
+      "É",
+      "👩",
+      "GLIDE-END"
+    ],
+    "counts": [
+      974848,
+      483328,
+      8192,
+      8192,
+      1
+    ],
+    "mode": "body"
+  },
+  "Q03": {
+    "bytes": 4718603,
+    "sha256": "871cf1bf10ee69b77c1e5b51ed26a73d4747a33864bd313c3660ddfdb6794b3d",
+    "terms": [
+      "中文",
+      "文中",
+      "中",
+      "GLIDE-END"
+    ],
+    "counts": [
+      524288,
+      524288,
+      786432,
+      1
+    ],
+    "mode": "body"
+  },
+  "Q04": {
+    "bytes": 753675,
+    "sha256": "270722107dca1e6bbbe42815850d4d3dbb719cada2c3da1e85ef5322c49b433b",
+    "terms": [
+      "strasse",
+      "É",
+      "GLIDE-END"
+    ],
+    "counts": [
+      65536,
+      65536,
+      1
+    ],
+    "mode": "body"
+  }
+}

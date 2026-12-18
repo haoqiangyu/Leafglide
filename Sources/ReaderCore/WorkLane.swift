@@ -1,0 +1,57 @@
+import Foundation
+
+/// UI-owned operations enter the system queue only when a worker is free.
+/// The owner keeps the request alive (a window, visible run or resource
+/// subscription). Replacing a request releases its captured document even if
+/// every worker is still occupied. All admission and bookkeeping is on main.
+public final class WorkLane {
+    private struct Request {
+        weak var operation: BlockOperation?
+        let onAdmission: (() -> Void)?
+        var live: Bool { operation?.isCancelled == false }
+    }
+    private let queue = OperationQueue()
+    private let limit: Int
+    private var running = 0
+    private var pending = [Request]()
+
+    public init(limit: Int, qos: QualityOfService = .userInitiated) {
+        precondition(limit > 0)
+        self.limit = limit
+        queue.maxConcurrentOperationCount = limit
+        queue.qualityOfService = qos
+    }
+    public var count: Int {
+        precondition(Thread.isMainThread)
+        return running + pending.count
+    }
+    /// Runs onAdmission on main just before enqueueing a live request.
+    /// Use weak captures so a pending hook cannot keep its owner alive.
+    public func submit(_ operation: BlockOperation, onAdmission: (() -> Void)? = nil) {
+        precondition(Thread.isMainThread && operation.completionBlock == nil)
+        pending.removeAll { !$0.live }
+        guard !operation.isCancelled else { return }
+        if running < limit {
+            admit(operation, onAdmission)
+        } else {
+            pending.append(Request(operation: operation, onAdmission: onAdmission))
+        }
+    }
+    private func admit(_ operation: BlockOperation, _ onAdmission: (() -> Void)?) {
+        running += 1
+        operation.completionBlock = { [weak self] in
+            DispatchQueue.main.async { [weak self] in self?.advance() }
+        }
+        onAdmission?()
+        queue.addOperation(operation)
+    }
+    private func advance() {
+        running -= 1
+        while !pending.isEmpty {
+            let request = pending.removeFirst()
+            guard let next = request.operation, !next.isCancelled else { continue }
+            admit(next, request.onAdmission)
+            break
+        }
+    }
+}

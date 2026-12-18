@@ -1,0 +1,218 @@
+# Welcome to Leafglide
+
+Open a Markdown file to start reading. Leafglide remembers your place on this Mac.
+
+## Open a file
+
+Choose Open in the toolbar or drag a document or folder into this window. Press **⌘O** to select one or more files. Choose Files in the sidebar to browse a project.
+
+> [!TIP]
+When you collapse a section in the outline, its heading stays highlighted while you read its subsections. Expand it to see the current subsection.
+
+Press **⌥⌘J** to focus the current section in the outline. Browse with ↑ and ↓. Press ← to collapse a section or move to its parent, and → to expand it or move to its first child. Return or Space jumps to your selection. Esc returns to the text without moving your reading position.
+
+Press **⌘J** and type part of a heading. Long headings show the matching words in context. Check the section path and line number to tell identical headings apart. Select a result with ↑ or ↓ and press Return. Enter `:12` to open line 12 in source view. Press Esc to cancel or ⌘[ to return after a jump.
+
+Press **⌘Y** to search this tab’s navigation history. Enter a file name, folder, heading or passage, then select a location and press Return. Right-click the Back or Forward arrow to see just that direction.
+
+When searching headings, tabs or recent files, press ↓ and Return immediately after typing to open the second match. If only one item matches, it stays selected. Editing the query cancels any pending jump.
+
+Press Esc to return to the outline, search field or file list you were using before opening navigation. The search field keeps your text selection. If both Find and a file filter are open, Esc in the Files sidebar clears the file filter first.
+
+A brief highlight marks your destination, including the start of an empty source line. With Reduce Motion enabled in macOS, the highlight stays still for about a second. Reading, refreshing, preparing tabs and copying also use static icons.
+
+> Press ⌘[ to return after a jump. Try opening [Reading settings](#reading-settings).
+
+## Switch tabs
+
+Open or drop several files together to create tabs in the order macOS lists them. The last file opens first. Leafglide reads the other files when you select their tabs. You can cancel while the tabs are being prepared.
+
+Drop Markdown files, TXT files or folders into the window. For longer transfers, the progress bar shows how many items have been processed. If an item is unsupported, unreadable or times out, the other documents still open. Each window shows one folder. If you select several, the last one opens. Switching tabs while a drop is in progress keeps the new files in background tabs.
+
+Click the down arrow at the right end of the tab bar to see all tabs. Use **⇧⌘]** and **⇧⌘[** to move between them. For files with the same name, the second line shows the folders that distinguish them. Hover over a name to see the full path.
+
+Press **⌥⌘O** or click the magnifying glass next to Recently opened to search recent files. Type words from the folder and file name together, such as `design budget`. Use ↑ or ↓ to select, Return to resume and Esc to cancel. Search is unavailable when history is off or the list is empty.
+
+Press **⌘P** to search this window’s open tabs. Type words from both the folder and file name, such as `design budget`. Use ↑ or ↓ to select, Return to switch and Esc to cancel. The down arrow opens the search field when more than seven tabs are open.
+
+Press **⇧⌘T** to reopen a closed document. Each window remembers up to ten closed documents, including your reading position, view mode and any short search still open. Clearing Open Recent or closing the window clears this temporary list.
+
+The percentage on the start page shows your last position. A Source label means the file will reopen in Markdown source. To start at the top of the rendered document, right-click the file and choose **Read from Beginning**. Press **⌘[** to return to your previous spot. Clearing the list keeps your reading positions.
+
+Open Recent returns to an existing window for that file. To keep two places in the same document, choose File → Open in New Window.
+
+## Startup and history
+
+Press **⌘,** and choose **Startup & history**. A file you open from Finder takes priority.
+
+- **Restore windows and tabs** is the default. If you quit on the start page, Leafglide returns there. Background tabs load when selected.
+- **Show the start page** keeps recent files and reading positions. Pick a document when you’re ready to resume.
+- **Don’t save reading history** asks for confirmation. It clears recent files, saved positions and sessions from Leafglide’s current archive, and clears recently closed tabs in all windows. Reopening with ⇧⌘T is disabled. Open files stay available. If you turn history back on, Leafglide saves positions for documents still open.
+
+These choices leave your files, folder permissions, editor preference and macOS Recent Items unchanged. To tidy up the start page and keep reading positions, choose Clear list.
+
+## Find files in a folder
+
+Press **⇧⌘O** to open a folder. Press **⌥⌘F** to search filenames across its subfolders. The second line shows the path, and the book icon marks the document you’re reading. Leafglide reads file contents only when you open a document.
+
+Exact filename matches appear first. Use **↑ ↓** to choose a result and Return to open it. Choosing a folder expands its path in the tree. Press Esc to clear the search, then Esc again to return to the document.
+
+The list shows up to 10,000 items. Type the full filename, including the extension, to bring exact matches to the top. Stop a scan to return to the previous results. If some subfolders need a manual refresh, click the refresh button beside the folder name. Choose **… → Close folder** to release this window’s file tree and keep its tabs open.
+
+## Shortcuts
+
+| Action | Shortcut |
+|:---|:---|
+| Previous / next heading | ⌥⌘[ / ⌥⌘] |
+| Back / forward | ⌘[ / ⌘] |
+| Search navigation history | ⌘Y |
+| Focus document outline | ⌥⌘J |
+| Go to heading or source line | ⌘J |
+| Find | ⌘F |
+| Find selected text | ⌘E |
+| Find results sidebar | ⇧⌘F |
+| Find file by name | ⌥⌘F |
+| Open in editor | ⇧⌘E |
+| Review recent changes | ⌥⌘R |
+| Follow new content | ⌥⌘L |
+| Find next | ⌘G |
+| Toggle source | ⌘/ |
+| Reading settings | ⌘, |
+
+## Search the document
+
+Select a word and press **⌘E** or choose Find selected text from the context menu. If you select the second of three occurrences, Find shows 2 / 3. Press ⌘G for the next match or ⇧⌘G for the previous one. Selecting text in front matter and using this command switches to Source.
+
+After typing a query, press ⌘[ to return to where you started. Press ⌘F again to select the current query for replacement.
+
+Press ⇧⌘F or click the list button next to Find to see each match in context. In Text, results show the section heading or table row. The header counts as row 1. In Source, results show line numbers.
+
+Click a result to jump to it. Press ⌘[ to go back. With the list focused, use ↑ and ↓ to move between matches and Return to focus the document. For more than 500 matches, use the page arrows or type a result number at the bottom and press Return. Press ⇧⌘F again to hide the list and keep Find open. Press Esc to close Find.
+
+The label next to Find shows whether you’re searching Text or Source. Text includes offscreen paragraphs, tables and code. Press ⌘/ to search link destinations and Markdown syntax in Source. Click Aa to match case.
+
+Find in Text matches image alt text. Copying an image without alt text gives you its filename. Once a standalone image loads, its placeholder filename disappears. Small icons next to text stay on the same line. Switch to Source to search filenames and image addresses.
+
+Search for “Equation” to locate inline and display math, or “diagram” or “Mermaid” to locate Mermaid diagrams. The Chinese interface uses “公式” and “图表”. Switch to Source to find variables and node names. Copying a selected equation or diagram gives you its TeX or Mermaid source.
+
+When you switch with ⌘/, Find follows the current occurrence or the closest match if it’s hidden. Counts can differ between views. Selections of any length carry over when the text and positions match exactly.
+
+When another editor saves the file, Find tries to keep the same occurrence selected. Switching back to an unchanged tab restores your text selection. Text and front matter have separate selections. If both contain a selection when the file changes, press Escape in each area or collapse front matter and clear the text selection to see the latest version.
+
+If a file changes while you drag, the toolbar shows “Document updated”. After you release the mouse, you can still copy the original text. Show selection and Refresh now appear below the document. If you see “Reading latest version…” after another save, you can still copy the selection. Refresh now becomes available when the latest version is ready. Press Escape to clear the selection and read the latest version.
+
+When a selection includes markup or other text unique to one view, switch back to recover and copy it. Press Escape or select new text to discard the saved selection. If a file update is waiting, click Show selection to return to the original position. Press ⌘R to reload from disk immediately.
+
+While the counter reads “1 / …”, you can read the first match. Press ⌘G or ⇧⌘G to move forward or back, then Esc to return to reading.
+
+## Reading settings
+
+Use the type controls in the toolbar to change the font, line height, page width and theme. Press ⌘+ to zoom in or ⌘0 to reset the size. The text follows the window width by default. To limit the reading width, turn off “Use full reading width” and adjust the slider. Source always uses the available width.
+
+## Copy and edit
+
+Click in the text to set a starting point. Hold Shift and press ↑ or ↓ to select by line. On a short line the selection stops at the end, then returns to the original horizontal position on a longer line. Use Shift with ← or → to set a new position before continuing up or down.
+
+Double-click to select a word or triple-click to select a paragraph. Hold the last click and drag to extend the selection by whole words or paragraphs. Drag back across the starting point to keep the original word or paragraph selected.
+
+Press ⌥⇧← or ⌥⇧→ to extend or shrink the selection by one word. The starting paragraph determines the direction. At the start of a right-to-left paragraph, press ⌥⇧← to select the first word.
+
+Press ⌘A and ⌘C in the reading area to copy all text. Choose Copy original Markdown in the Edit menu to keep the markup.
+
+```swift
+let book = "Leafglide"
+print("Hello, \(book)!")
+```
+
+Documents are read-only. Press **⇧⌘E** to choose an external editor. Check “Remember this editor in Leafglide” to open it directly with the same shortcut next time. Leafglide refreshes after you save and tries to keep your place. If the passage was deleted or several passages are identical, the restored position may be approximate.
+
+For a one-time change, use File → Choose another editor and leave the checkbox clear. Select File → Forget saved editor to return to the picker each time. These choices leave Finder’s default application unchanged.
+
+You can also choose an app in Reading settings → General → External editor or select Ask every time. Setting a preference won’t open a document. If the preference fails to save, choose Retry in General.
+
+If the editor fails to open, click Choose another. You can cancel while Leafglide locates the app. Once macOS receives the request, Stop waiting lets you continue reading. The editor may still open later.
+
+Press **⌥⌘L** or choose **Follow new content** from **More actions** to jump to the end and read along as the document grows. Scrolling up, choosing a heading or search result, following a footnote or going back within the document pauses following.
+
+The bottom bar shows **Updated while paused** when the file changes. Click **Resume at end** or press **⌥⌘L** to continue. Close the bar to stop following. This setting applies only to the current document in this tab.
+
+Rapid saves are grouped. Appended text appears in batches. If an editor keeps rewriting earlier text, the next complete version may appear when writing pauses. Selecting or copying text keeps the current version in place.
+
+## Review external changes
+
+After an external save, click Changes next to the filename or press **⌥⌘R**. Minus signs mark the previous text and plus signs mark the new text. Choose Show in source to visit an edit, then press ⌘[ to return. For a deletion, you can jump to the removal point in the new file.
+
+With a selection active, you can compare versions before refreshing. Choose Keep selection to continue copying or Refresh now to clear the selection and display the new version. If the file changes again, choose Show latest.
+
+Only the most recent update in the active tab is summarized. Switching tabs or closing the document clears the comparison. Nearby edits can be grouped into up to 12 ranges with a short excerpt for each.
+
+## Read footnotes
+
+Click a superscript number to visit a footnote. Click the number at the start of the note to return to the reference you followed. Repeated references share a number. Each tab remembers the last 100 distinct notes you visited. If you scroll directly to a note without a saved return position, its number takes you to the first reference. After a save, you can still return to the original reference if Leafglide can verify its line is unchanged, even when the note number changes.
+
+## Diagrams and formulas
+
+Click a diagram to enlarge it. Choose View source above the diagram to inspect the original text. If rendering fails, the preview explains why. Choose Retry after a timeout or pause. You can still view or copy the full source for oversized, restricted or unsupported diagrams.
+
+When several inline formulas fail to render, match their circled numbers to the TeX below. View source takes you to the first formula in this group. Right-click a number and choose View formula source to go directly to that formula. Copying the group includes the full TeX without the numbers.
+
+Click a formula to copy its TeX. Right-click a formula and choose Zoom formula to inspect a long expression. Right-click the surrounding text and choose Copy formulas in paragraph to get all expressions in the paragraph in source order, one per line, including offscreen formulas. In a table, use Copy formulas in cell for just that cell.
+
+## Collapsed sections and HTML
+
+Click a summary to show or hide a section. Find expands the sections containing a match. Select All includes collapsed text when you copy. Switch to source view to inspect tags and image URLs.
+
+Links in project documentation can lead straight to an API entry or table cell. Leafglide expands any sections hiding the destination. Press **⌘[** to go back or **⌘]** to go forward. If the target is missing, choose **Find in document** in the message to search for its name. Dismiss the message to keep your current search.
+
+To read a reference alongside your original document, **⌘-click** a link within the document or to another local Markdown file. The destination opens in a new tab on the right. Press **⌘W** to return to your selection and search results. Web links still open in your browser.
+
+Right-click a link and choose **Copy Link Text** for its visible label or **Copy Link Address** to keep the relative path and fragment.
+
+Switch to source view to find or copy HTML comments. Comments in code examples remain visible in the text view.
+
+Scripts, styles, and HTML tables appear as source text. Nesting more than 80 levels of collapsible sections triggers a complexity warning. Use an external editor to reduce nesting or split the document into smaller files.
+
+## Long lines and wide tables
+
+Code appears first, then syntax colors are added for Swift, Rust, Python, JavaScript, TypeScript, JSON, Bash and Go. Blocks over 256 KiB or 10,000 lines and unrecognized languages stay plain. You can still search, select and copy the entire block.
+
+Very long lines wrap visually in code and source view. Copying keeps the original indentation and line breaks. The table header shows the number of data rows and columns. Scroll sideways with a trackpad, click the header arrows, or press ⌥← / ⌥→ in the reader. Find reveals the matching cell. Open the Copy table menu. Choose Copy for spreadsheets (TSV) to paste into Excel or Numbers, or Copy as Markdown table for use in another Markdown document.
+
+## Accessibility navigation
+
+Use Full document in the reading area to select text, including paragraphs outside the window. In the VoiceOver rotor, browse headings, links, images and tables. Depending on the document, you can also browse Table rows, Code blocks, Equations and Diagrams. Type in the rotor to narrow the results.
+
+In a table, use accessibility actions to move between rows and columns or copy a cell or row. Cell help includes the row, column and column heading. Equations offer Copy TeX. Diagrams offer View source and Copy diagram source. In read-only source mode, navigate by source line or press ⌘F.
+
+## Enlarge or retry images
+
+Click an image or diagram to open the current preview. A sharper version replaces it when ready. Double-click to see detail and double-click again to fit. Drag or use the arrow keys to pan. Press Esc to close the preview.
+
+Use ⌘+ and ⌘− to zoom, ⌘9 to fit and ⌘0 to return to 100%. Large images are downsampled for display, so 100% refers to the preview size. Zooming the image leaves the document text size unchanged.
+
+If an image is missing, check the filename and message. Restore or repair the file, then click **Retry**. Use **View source** to check the reference. You can locate a local SVG in Finder. Remote images require HTTPS and are off by default.
+
+## Moved files and folder access
+
+- If a file disappears or becomes unreadable, choose **Copy source** to copy the full Markdown from the last readable version. Returning to the tab checks the disk first. A copy may still be available in memory if the read fails. Copy important text promptly. Closing the tab, clearing the cache or running low on memory can discard that version.
+- If a file moves, you can still copy the displayed text. Choose **Locate…** and select the file at its new location. After a successful read, the same tab restores your reading position and watches the new file. Canceling or choosing an unreadable file leaves the original tab intact.
+- For a relative link or image, use **Allow folder…** or **Allow folder access…** and choose only the directory containing the required items. Retry the link if needed.
+- **Forget folder grants** under Reading settings → General closes folder trees in all windows and forgets their directories. Open documents and individual file grants remain available. You can clear the recent list separately.
+
+## Quick Look in Finder
+
+Choose Leafglide → Default app and Quick Look in the menu bar. You can also find it on the start screen or at the bottom of Reading settings. Choose Use Leafglide or click the app name to pick another available app. Extensions in the same row change together. This leaves .txt files alone.
+
+Choose Quick Look settings and enable Leafglide under Quick Look. Choose Try Quick Look to preview the included guide with the system viewer. Press Escape to go back. Trying the preview leaves your default app and recent files unchanged.
+
+Select a file in Finder and press Space. Click Open with Leafglide at the top right to keep reading. If another application is the default, choose File → Open With → Leafglide in Finder. Quick Look shows the source for diagrams and equations.
+
+Scroll through large files or drag the vertical scrollbar to jump. For files over 1 MiB and complex documents, Quick Look loads content on demand and estimates scroll positions. Very long lines and complex content may appear as source. Tables, code and references can look different across loading boundaries. The full reader still has a 32 MiB limit.
+
+If the file is unavailable, restore the original file or its read permission, then click Retry. You can also press Return when the preview text has keyboard focus. Switching files or closing the preview cancels the previous request.
+
+In a narrow window, Quick Look reduces the space between columns. If a row still needs to wrap, vertical lines (`│`) separate the cells and continuation lines are indented. When you copy the cells into a spreadsheet, their values stay separated by tabs.
+
+Quick Look shows up to five local thumbnails when access is available. Remote images, missing files and images over budget keep their alternative text and a brief explanation. When long lines are split for display, copying uses plain text and omits the extra line breaks.
+
+If Space shows raw text or a different preview, launch Leafglide once, then search for Quick Look in System Settings and check whether the Leafglide extension is enabled. macOS may select another Markdown preview extension. Finder’s Open With setting is independent of that choice.

@@ -1,0 +1,104 @@
+{
+  "C12-N": {
+    "sha256": "a524ceedb0a6c25b6d7704da23c35124b3aad3e615d1af9e8fd72b431e16c48d",
+    "graphs": {
+      "flowchart": {
+        "bytes": 33,
+        "sha256": "c9f8ab9babf931690ab2dba77390d3359429f3877b96480c996597e468c6bba8",
+        "nodes": 2,
+        "edges": 1
+      },
+      "sequenceDiagram": {
+        "bytes": 34,
+        "sha256": "78fdcfa733cadf25a266fac0a3232460049629a7da85d9fb2df7fef59ebf5625",
+        "participants": 2,
+        "messages": 1
+      },
+      "classDiagram": {
+        "bytes": 33,
+        "sha256": "765042ae903a8e9a601976f394cba7fa18767e24eaf0a22510b2fa6deff28b3d",
+        "classes": 2,
+        "relations": 1
+      },
+      "stateDiagram-v2": {
+        "bytes": 31,
+        "sha256": "cbdbf15430567e5d3af59d20f56f6a584096b8dd93285fdbbde3ab452f70459a",
+        "states": 1,
+        "transitions": 1
+      },
+      "erDiagram": {
+        "bytes": 35,
+        "sha256": "c09ad1c4a4306bee855bb0acb802ecda2508a40895c74c27927c66bbd360304c",
+        "entities": 2,
+        "relations": 1
+      },
+      "gantt": {
+        "bytes": 49,
+        "sha256": "49d0852ebd181ff36c4f6c09b245dec298a4ea94c57f5c15a7a27eae24ec4f1f",
+        "tasks": 1
+      },
+      "pie": {
+        "bytes": 26,
+        "sha256": "56167900048f0594c366b415ff0759157009b3efefd444dd963ae00cb65c470f",
+        "slices": 2
+      },
+      "mindmap": {
+        "bytes": 43,
+        "sha256": "8dea2e843bcfec2c97a051ff6d44efb7b8b172687f92100d54ff19d2d0bce2b4",
+        "nodes": 3
+      }
+    },
+    "formulas": 9
+  },
+  "C12-L": {
+    "sha256": "43486cbc8b98d69047a44f7d80922742188b8b741a8d9306980b4efd462466e4",
+    "graphs": {
+      "flowchart": {
+        "bytes": 1261,
+        "sha256": "1b20ee1d94b313e41b681eaf69c7ceab375a70920f4d7de0a2062843a0bdf4a4",
+        "nodes": 40,
+        "edges": 39
+      },
+      "sequenceDiagram": {
+        "bytes": 704,
+        "sha256": "324f02d2535edbb69c0ecfdc13b7b4244e58894ab4d13c68a75724f624a56ba6",
+        "participants": 6,
+        "messages": 32
+      },
+      "classDiagram": {
+        "bytes": 659,
+        "sha256": "e065700bba8b4e1808e3341e3fe913db6b897e775141b40307ba27ab887749f1",
+        "classes": 16,
+        "relations": 15
+      },
+      "stateDiagram-v2": {
+        "bytes": 429,
+        "sha256": "d766236158dbc97ab725e2744687831a803b81a87f43b5fdd868ea29c38e71c8",
+        "states": 22,
+        "transitions": 22
+      },
+      "erDiagram": {
+        "bytes": 466,
+        "sha256": "9e61ccc8a76a33dde43333d50ed35f8d6110ec55696772fefbf87044654dbeb5",
+        "entities": 16,
+        "relations": 15
+      },
+      "gantt": {
+        "bytes": 896,
+        "sha256": "f7c763f413e02d1def573bd06c25856ca1472124d317c171db3da469ab99c632",
+        "tasks": 24
+      },
+      "pie": {
+        "bytes": 145,
+        "sha256": "0c878ae386973a8d3cd5319172cadabe4caa5de75e6117bc091ea3e6f91d53d0",
+        "slices": 10
+      },
+      "mindmap": {
+        "bytes": 606,
+        "sha256": "2a1c48520ed2085e80fbaf0c91ca06e95d6ccad759d40806ce6957e20f35c023",
+        "nodes": 37
+      }
+    },
+    "formulas": 9
+  }
+}

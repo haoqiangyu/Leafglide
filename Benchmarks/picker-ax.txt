@@ -1,0 +1,14 @@
+PICKER [true, true, true, true]
+PANEL_CONTENT false true true false false true true
+OPEN_PANEL true true false true
+VERIFIED_DOCUMENTS 1 false
+TABLE_COPY 2 SCROLLBAR 1
+AX_SELECTION 1 0
+AX_OPEN 0
+PICKER [true, true, true, true]
+PANEL_CONTENT false true true false false true true
+OPEN_PANEL true true false true
+VERIFIED_DOCUMENTS 2 true
+TABLE_COPY 2 SCROLLBAR 1
+AX_SELECTION 2 0
+AX_OPEN 0
