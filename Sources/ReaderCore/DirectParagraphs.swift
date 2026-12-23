@@ -128,9 +128,7 @@ private struct DirectTree {
                     }
                 }
             case CMARK_NODE_BLOCK_QUOTE:
-                for p in children(node) {
-                    guard cmark_node_get_type(p) == CMARK_NODE_PARAGRAPH, try checkInline(p) else { return nil }
-                }
+                guard try checkQuote(node) else { return nil }
             case CMARK_NODE_LIST:
                 guard try checkList(node, depth: 1) else { return nil }
             default:
@@ -158,18 +156,29 @@ private struct DirectTree {
         return total
     }
 
+    private func checkQuote(_ block: Node) throws -> Bool {
+        for p in children(block) {
+            if builder.cancelled() { throw CancellationError() }
+            guard cmark_node_get_type(p) == CMARK_NODE_PARAGRAPH, try checkInline(p) else { return false }
+        }
+        return true
+    }
+
     // Match Builder.walkList's depth, numbering, and first-child marker.
-    // Leave empty items and mixed block types to swift-markdown.
+    // A quote may contain paragraphs only. Reject other blocks before writing.
     private func checkList(_ list: Node, depth: Int) throws -> Bool {
         guard depth <= 80 else { return false }
         for item in children(list) {
             if builder.cancelled() { throw CancellationError() }
             guard cmark_node_get_type(item) == CMARK_NODE_ITEM, let first = cmark_node_first_child(item),
-                cmark_node_get_type(first) == CMARK_NODE_PARAGRAPH else { return false }
+                cmark_node_get_type(first) == CMARK_NODE_PARAGRAPH || cmark_node_get_type(first) == CMARK_NODE_BLOCK_QUOTE
+            else { return false }
             for child in children(item) {
                 switch cmark_node_get_type(child) {
                 case CMARK_NODE_PARAGRAPH:
                     guard try checkInline(child) else { return false }
+                case CMARK_NODE_BLOCK_QUOTE:
+                    guard try checkQuote(child) else { return false }
                 case CMARK_NODE_LIST:
                     guard try checkList(child, depth: depth + 1) else { return false }
                 default: return false
@@ -191,10 +200,10 @@ private struct DirectTree {
                 prefix = ordered ? "\(start + index). " : "• "
             }
             for child in children(item) {
-                if cmark_node_get_type(child) == CMARK_NODE_LIST {
-                    try writeList(child, depth: depth + 1)
-                } else {
-                    try paragraph(child, kind: .list(depth), prefix: prefix)
+                switch cmark_node_get_type(child) {
+                case CMARK_NODE_LIST: try writeList(child, depth: depth + 1)
+                case CMARK_NODE_BLOCK_QUOTE: try quote(child, prefix: prefix)
+                default: try paragraph(child, kind: .list(depth), prefix: prefix)
                 }
                 prefix = ""
             }
@@ -248,7 +257,7 @@ private struct DirectTree {
         return result
     }
 
-    private func quote(_ block: Node) throws {
+    private func quote(_ block: Node, prefix: String = "") throws {
         var alert = ""
         if let first = cmark_node_first_child(block), let child = cmark_node_first_child(first) {
             if cmark_node_get_type(child) != CMARK_NODE_TEXT || cmark_node_get_literal(child).pointee == 91 {
@@ -257,7 +266,9 @@ private struct DirectTree {
         }
         for p in children(block) {
             if !alert.isEmpty { builder.alertMarker = "[!" + alert + "]" }
-            try paragraph(p, kind: .quote(alert))
+            // As in Builder.walk, a quote in first position passes its
+            // marker to each paragraph. A later quote has no list marker.
+            try paragraph(p, kind: .quote(alert), prefix: prefix)
             builder.alertMarker = nil
         }
     }

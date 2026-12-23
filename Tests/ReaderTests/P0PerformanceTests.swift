@@ -60,7 +60,7 @@ final class P0PerformanceTests: XCTestCase {
     }
 
     func testLateFallbackLeavesPreviousSectionsIntact() throws {
-        for tail in ["- outer\n  > nested quote", "> # Heading", "> text\n>\n> - list"] {
+        for tail in ["- outer\n  > # nested heading", "- outer\n  > > deeper", "> # Heading", "> text\n>\n> - list"] {
             let source = try input(paragraphs + tail)
             let plan = try Protection(source)
             let parts = try XCTUnwrap(plan.sections())
@@ -78,6 +78,65 @@ final class P0PerformanceTests: XCTestCase {
             try assertEquivalent(source)
         }
         try assertEquivalent(input(paragraphs + "<b>html</b>"))
+    }
+
+    func testListQuotesPreserveMarkersAndMappings() throws {
+        let rows = """
+        7. > first **quoted**
+           >
+           > second
+        8. ordinary
+           > [!TIP]
+           > [read](guide.md) 👩🏽‍💻
+        9. last
+
+        - [x] done
+          > nested
+          > next
+        - [ ] next
+          - > *inside* `code`
+        """
+        let item = try input(rows)
+        let plan = try Protection(item)
+        let builder = Builder(item, plan, false, { false })
+        XCTAssertNotNil(try builder.appendDirectSection(plan, part: nil, initialCount: 0))
+        XCTAssertTrue(builder.body.hasPrefix("7. first quoted\n7. second\n8. ordinary\nTIP"))
+        XCTAssertTrue(builder.body.contains("9. last\n☑ done\nnested next\n☐ next\n• inside code"))
+        let many = try input(String(repeating: rows + "\n\n", count: 250))
+        for preserve in [false, true] {
+            try assertEquivalent(many, preserve: preserve)
+            try assertEquivalent(input(paragraphs + rows), preserve: preserve)
+        }
+        let limited = Builder(item, plan, false, { false })
+        limited.blockLimit = 3
+        XCTAssertThrowsError(try limited.appendDirectSection(plan, part: nil, initialCount: 0)) {
+            guard case Failure.complexity = $0 else { return XCTFail("Lost block limit") }
+        }
+    }
+
+    func testQuotedListItemsMatchReferenceAtEveryPosition() throws {
+        // Call the direct writer explicitly so the small-file threshold and
+        // section fallback cannot mask differences in these small examples.
+        for prefix in ["- > ", "0) > ", "12. > ", "- [ ] item\n  > ", "- [x] done\n  - > "] {
+            let indent = String(repeating: " ", count: prefix.split(separator: "\n").last!.utf8.count - 2)
+            for text in ["", "[!TIP]", "**[!NOTE]** text", "中文 [链接](a) 👩🏽‍💻", "![*title*](p.png)"] {
+                let quote = prefix + text + "\n" + indent + "> soft  \n" + indent + "> break\n"
+                    + indent + ">\n" + indent + "> `code` &amp; ~~removed~~\n"
+                for newline in ["\n", "\r\n"] {
+                    let item = try input(quote.replacingOccurrences(of: "\n", with: newline))
+                    let plan = try Protection(item)
+                    for preserve in [false, true] {
+                        let builder = Builder(item, plan, preserve, { false })
+                        XCTAssertNotNil(try builder.appendDirectSection(plan, part: nil, initialCount: 0))
+                        let direct = builder.result(indexAnchors: true)
+                        let old = try MarkdownAdapter.parse(
+                            item, preserveBreaks: preserve, compact: true, directParagraphs: false)
+                        XCTAssertTrue(try packet(old) == packet(direct), quote)
+                        XCTAssertTrue(old.copy().utf8.elementsEqual(direct.copy().utf8), quote)
+                    }
+                }
+            }
+        }
     }
 
     func testIndentedFenceKeepsUnsplitFallback() throws {
