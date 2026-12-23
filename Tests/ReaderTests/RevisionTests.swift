@@ -137,6 +137,23 @@ final class RevisionTests: XCTestCase {
         RunLoop.current.run(until: Date().addingTimeInterval(0.45))
         XCTAssertEqual(updates, 1)
     }
+    func testReplacementFollowedByInPlaceEditWaitsForCompletion() throws {
+        let seen = expectation(description: "Read the completed edit")
+        let watch = FileWatch(file) { url in
+            XCTAssertEqual(try? FileReader.read(url).text, "complete")
+            seen.fulfill()
+        }
+        defer { watch.stop() }
+        try Data("replacement".utf8).write(to: file, options: .atomic)
+        watch.presentedItemDidChange()
+        try Data("partial".utf8).write(to: file)
+        watch.presentedItemDidChange()
+        RunLoop.current.run(until: Date().addingTimeInterval(0.15))
+        try Data("complete".utf8).write(to: file)
+        watch.presentedItemDidChange()
+        wait(for: [seen], timeout: 1.4)
+    }
+
     func testEqualSizePreservedMTime() throws {
         let stamp: [FileAttributeKey: Any] = [.modificationDate: Date(timeIntervalSince1970: 1_600_000_000)]
         try FileManager.default.setAttributes(stamp, ofItemAtPath: file.path)

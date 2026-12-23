@@ -445,7 +445,14 @@ public final class FileWatch: NSObject, NSFilePresenter {
         if !directory {
             let stamp = Stamp(url)
             guard stamp != observed else { return }
+            let previous = observed
             observed = stamp
+            // Compare consecutive observations, not just the last *delivered*
+            // version. A rewrite after a rename must get the full quiet period.
+            let replacement = previous?.regular == true && stamp?.regular == true
+                && previous?.device == stamp?.device && previous?.id != stamp?.id && (stamp?.size ?? 0) > 0
+            notify(replaced: replacement)
+            return
         }
         notify()
     }
@@ -463,11 +470,18 @@ public final class FileWatch: NSObject, NSFilePresenter {
         else { return nil }
         return candidate
     }
-    private func notify() {
+    private func notify(replaced: Bool = false) {
         guard active else { return }
         debounce?.cancel()
         let now = DispatchTime.now()
         var fire = now + 0.2 * Double(1 + retry)
+        // A replacement on the same volume has a new identity. Keep in-place
+        // writes (including truncate + fill), moves, and retries on the longer
+        // delay. At 110 ms a 10 Hz writer still coalesces consecutive edits.
+        let replacement = replaced && !directory && !forceCheck && retry == 0 && !itemWasRemoved
+            && last?.regular == true
+            && last?.device == observed?.device && last?.id != observed?.id
+        if replacement { fire = now + 0.11 }
         // Keep a trailing 200 ms quiet period for ordinary saves. A writer
         // that never pauses also gets a bounded cadence, without a polling
         // timer. Never force a read of a transient truncate or missing path.
@@ -483,8 +497,15 @@ public final class FileWatch: NSObject, NSFilePresenter {
         }
         let item = DispatchWorkItem { [weak self] in
             guard let self, self.active, var url = self.presentedItemURL else { return }
-            self.deadline = nil
             var current = Stamp(url)
+            // A second write may have beaten its event to the main queue.
+            // Preserve the continuous writer deadline when re-arming.
+            if replacement, current != self.observed, self.deadline.map({ DispatchTime.now() < $0 }) ?? true {
+                self.observed = current
+                self.notify()
+                return
+            }
+            self.deadline = nil
             if current == nil, let moved = self.relocated(url) {
                 url = moved
                 self.presentedItemURL = url
