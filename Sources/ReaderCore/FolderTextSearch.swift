@@ -3,6 +3,13 @@ import Foundation
 /// Search the same text that the reader displays. Retain only snippets and
 /// offsets; a preview must validate its revision before using those offsets.
 public enum FolderTextSearch {
+    // Candidate only. Keep serial scans until the memory and UI budgets pass.
+    #if LEAF_PARALLEL_SEARCH
+        private static let defaultLanes = 2
+    #else
+        private static let defaultLanes = 1
+    #endif
+
     public struct Hit {
         public let range: NSRange
         public let excerpt: FindExcerpt
@@ -45,29 +52,71 @@ public enum FolderTextSearch {
         _ scope: Scope, query: String, exact: Bool, preserve: Bool, language: ReaderLanguage,
         limit: Int = Tree.rowLimit, cancelled: @escaping () -> Bool, deliver: (Batch) -> Void
     ) throws {
+        try scan(scope, query: query, exact: exact, preserve: preserve, language: language,
+                 limit: limit, lanes: defaultLanes, cancelled: cancelled, deliver: deliver)
+    }
+
+    // The caller owns enumeration, coordinated reads, cancellation and all
+    // callbacks. Workers only parse and search immutable small inputs.
+    private typealias Match = (Snapshot, SearchHits)
+    private final class Pending: Operation, @unchecked Sendable {
+        let input: Source
+        let skippedBefore: Int
+        let run: (Source, @escaping () -> Bool) throws -> Match?
+        private let done = DispatchSemaphore(value: 0)
+        private var result: Result<Match?, Error>?
+
+        init(_ input: Source, skipped: Int, run: @escaping (Source, @escaping () -> Bool) throws -> Match?) {
+            self.input = input
+            skippedBefore = skipped
+            self.run = run
+        }
+        override func main() {
+            result = autoreleasepool { Result { try run(input, { self.isCancelled }) } }
+            done.signal()
+        }
+        func value(cancelled: () -> Bool) throws -> Match? {
+            while done.wait(timeout: .now() + .milliseconds(5)) == .timedOut {
+                if cancelled() { throw CancellationError() }
+            }
+            if cancelled() { throw CancellationError() }
+            return try result!.get()
+        }
+    }
+
+    static func scan(
+        _ scope: Scope, query: String, exact: Bool, preserve: Bool, language: ReaderLanguage,
+        limit: Int = Tree.rowLimit, lanes: Int, cancelled: @escaping () -> Bool, deliver: (Batch) -> Void
+    ) throws {
         guard !query.isEmpty, limit > 0 else { return }
         var batch = Batch()
         var remaining = limit
         var lastDelivery: TimeInterval = 0
         let worker = ParserService.bundledWorker
-        func parse(_ url: URL) throws -> Snapshot {
+        func read(_ url: URL) throws -> Source {
             guard let source = try FileReader.readRevision(url, matching: nil, cancelled: cancelled).source else {
                 throw Failure.unstable
             }
-            if source.prefersWorker, let worker {
-                return try ParserService.parse(source, preserveBreaks: preserve, executable: worker, cancelled: cancelled)
-            }
-            return try MarkdownAdapter.parse(
-                source, preserveBreaks: preserve, compact: true, indexAnchors: false, cancelled: cancelled)
+            return source
         }
-        func visit(_ url: URL, load: () throws -> Snapshot) throws -> Bool {
+        func find(_ snapshot: Snapshot, _ stop: @escaping () -> Bool) throws -> Match? {
+            let matches = ReadingCoordinates(snapshot, source: false).matches(
+                query: query, language: language, exactCase: exact, cancelled: stop)
+            if stop() { throw CancellationError() }
+            return matches.isEmpty ? nil : (snapshot, matches)
+        }
+        func search(_ source: Source, _ stop: @escaping () -> Bool) throws -> Match? {
+            if source.prefersWorker, let worker {
+                return try find(ParserService.parse(source, preserveBreaks: preserve, executable: worker,
+                                                    cancelled: stop), stop)
+            }
+            return try find(MarkdownAdapter.parse(source, preserveBreaks: preserve, compact: true,
+                                                  indexAnchors: false, cancelled: stop), stop)
+        }
+        func visit(_ url: URL, load: () throws -> Match?) throws -> Bool {
             do {
-                let snapshot = try load()
+                guard let (snapshot, matches) = try load() else { return true }
                 let coordinates = ReadingCoordinates(snapshot, source: false)
-                let matches = coordinates.matches(
-                    query: query, language: language, exactCase: exact, cancelled: cancelled)
-                if cancelled() { throw CancellationError() }
-                guard !matches.isEmpty else { return true }
                 var hits = [Hit]()
                 for range in matches.prefix(remaining) {
                     if cancelled() { throw CancellationError() }
@@ -96,19 +145,70 @@ public enum FolderTextSearch {
         }
         switch scope {
         case .folder(let root, let hidden):
-            try Tree.walkDocuments(root, hidden: hidden, cancelled: cancelled, skipped: { batch.skipped += 1 }) { url in
-                try visit(url) { try parse(url) }
+            let width = min(4, max(1, lanes))
+            if width == 1 {
+                try Tree.walkDocuments(root, hidden: hidden, cancelled: cancelled, skipped: { batch.skipped += 1 }) { url in
+                    try visit(url) { try search(read(url), cancelled) }
+                }
+                break
             }
+            let queue = OperationQueue()
+            queue.qualityOfService = .utility
+            queue.maxConcurrentOperationCount = width
+            var pending = [Pending]()
+            var skipped = 0
+            defer {
+                // Do not let speculative work outlive the folder access lease.
+                queue.cancelAllOperations()
+                queue.waitUntilAllOperationsAreFinished()
+            }
+            func consume() throws -> Bool {
+                let job = pending.removeFirst()
+                batch.skipped += job.skippedBefore
+                return try visit(job.input.url) { try job.value(cancelled: cancelled) }
+            }
+            func drain() throws -> Bool {
+                while !pending.isEmpty {
+                    if try !consume() { return false }
+                }
+                batch.skipped += skipped
+                skipped = 0
+                return true
+            }
+            try Tree.walkDocuments(root, hidden: hidden, cancelled: cancelled, skipped: { skipped += 1 }) { url in
+                // Avoid reading a known large file while small trees are live.
+                let small = (Stamp(url)?.size ?? .max) < 512 << 10
+                if !small || remaining <= 1 {
+                    guard try drain() else { return false }
+                    return try visit(url) { try search(read(url), cancelled) }
+                }
+                let source: Source
+                do { source = try read(url) }
+                catch is CancellationError { throw CancellationError() }
+                catch { skipped += 1; return true }
+                // Recheck the coordinated version in case it grew since stat.
+                if source.size >= 512 << 10 || source.prefersWorker {
+                    guard try drain() else { return false }
+                    return try visit(url) { try search(source, cancelled) }
+                }
+                let job = Pending(source, skipped: skipped, run: search)
+                skipped = 0
+                pending.append(job)
+                queue.addOperation(job)
+                if pending.count == width { return try consume() }
+                return true
+            }
+            if !batch.truncated { _ = try drain() }
         case .documents(let documents):
             // A tab grants access only to its own file. Never enumerate its parent.
             for document in documents {
                 if cancelled() { throw CancellationError() }
                 let more = try autoreleasepool {
                     try visit(document.reference.url) {
-                        if let snapshot = document.snapshot { return snapshot }
+                        if let snapshot = document.snapshot { return try find(snapshot, cancelled) }
                         var ref = document.reference
                         let lease = ref.access()
-                        return try withExtendedLifetime(lease) { try parse(ref.url) }
+                        return try withExtendedLifetime(lease) { try search(read(ref.url), cancelled) }
                     }
                 }
                 if !more { break }

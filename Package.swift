@@ -16,6 +16,7 @@ let package = Package(
             dependencies: [
                 .product(name: "Markdown", package: "swift-markdown"),
                 .product(name: "cmark-gfm", package: "swift-cmark"),
+                .product(name: "cmark-gfm-extensions", package: "swift-cmark"),
                 .product(name: "Yams", package: "Yams"),
             ]),
         .target(name: "ReaderRendering", dependencies: ["ReaderCore", "SwiftMath"]),

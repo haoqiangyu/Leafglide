@@ -21,9 +21,16 @@ public enum MarkdownAdapter {
                   blockLimit: 12_000, cancelled: cancelled)
     }
 
+    // The alternate backend is opt-in until packaged window measurements pass.
+    #if LEAF_DIRECT_CMARK
+        static let useDirectParagraphs = true
+    #else
+        static let useDirectParagraphs = false
+    #endif
+
     static func parse(
         _ source: Source, preserveBreaks: Bool = false, compact: Bool, indexAnchors: Bool = true,
-        blockLimit: Int? = nil, beforeMarkdown: (() -> Void)? = nil,
+        blockLimit: Int? = nil, directParagraphs: Bool = useDirectParagraphs, beforeMarkdown: (() -> Void)? = nil,
         cancelled: @escaping () -> Bool = { false }
     ) throws -> Snapshot {
         var p = try Protection(source, cancelled: cancelled)
@@ -51,6 +58,11 @@ public enum MarkdownAdapter {
             return snapshot
         }
         if compact, let parts = try p.continuousBlocks(cancelled: cancelled) ?? p.sections(cancelled: cancelled) {
+            if directParagraphs, blockLimit == nil,
+                let direct = try Builder.directParagraphs(parts, plan: p, source: source,
+                                                          preserveBreaks: preserveBreaks, cancelled: cancelled) {
+                return try finish(direct)
+            }
             if let builder = try buildSections(parts, p, source, preserveBreaks, blockLimit, cancelled) {
                 return try finish(builder)
             }
@@ -164,7 +176,7 @@ public enum MarkdownAdapter {
     }
 }
 
-private final class Builder {
+final class Builder {
     let source: Source, breaks: Bool, cancelled: () -> Bool
     var protected: Protection
     var blockLimit = 250_000
@@ -225,7 +237,10 @@ private final class Builder {
             indexAnchors: indexAnchors, namedAnchors: namedAnchors)
     }
     func range(_ node: Markup) -> Range<Int> {
-        guard let r = node.range else { return 0..<0 }
+        byteRange(node.range)
+    }
+    private func byteRange(_ location: SourceRange?) -> Range<Int> {
+        guard let r = location else { return 0..<0 }
         let start = min(source.text.utf8.count, protected.offset(r.lowerBound))
         return start..<max(start, min(source.text.utf8.count, protected.offset(r.upperBound)))
     }
@@ -269,6 +284,9 @@ private final class Builder {
         displayFormula = nil
     }
     func end(_ node: Markup, _ kind: Kind, bytes: Range<Int>? = nil) {
+        end(kind, bytes: bytes ?? range(node))
+    }
+    func end(_ kind: Kind, bytes: Range<Int>) {
         let r = NSRange(location: first, length: count - first)
         // Stable across launches, unlike Swift Hasher.
         var hash: UInt64 = 14_695_981_039_346_656_037
@@ -280,7 +298,7 @@ private final class Builder {
         }
         blocks.append(
             Block(
-                range: r, source: bytes ?? range(node), kind: final, spans: spans, folds: folds,
+                range: r, source: bytes, kind: final, spans: spans, folds: folds,
                 mappings: mappings,
                 fingerprint: hash, spanGroups: Block.spanGroups(spans)))
     }
@@ -740,87 +758,108 @@ private final class Builder {
             if node is SoftBreak || node is LineBreak { add("\n", .mono) } else { add(raw(node), .mono) }
             return
         }
-        let start = count
-        switch node {
-        case let t as Markdown.Text:
-            let bytes = range(t)
-            if !protected.decodedLines.isEmpty, let line = t.range?.lowerBound.line,
-                let entry = protected.decodedLine(line)
-            {
-                mappedText(entry.text, bytes: bytes)
-            } else if let alert = alertMarker, t.string.hasPrefix(alert) {
-                add(String(alert.dropFirst(2).dropLast()), .strong)
-                let end = min(bytes.lowerBound + alert.utf8.count, bytes.upperBound)
-                if keepPositions {
-                    mappings.append(
-                        Mapping(
-                            bytes: bytes.lowerBound..<end, logical: NSRange(location: start, length: count - start)))
-                }
-                mappedText(String(t.string.dropFirst(alert.count)), bytes: end..<bytes.upperBound)
-            } else if t.range != nil {
-                mappedText(t.string, bytes: bytes)
+        var visitor = InlineVisitor(builder: self)
+        node.accept(&visitor)
+    }
+
+    // Dispatch once through Markup instead of repeatedly casting every
+    // inline container before and after walking its children.
+    private struct InlineVisitor: MarkupVisitor {
+        let builder: Builder
+
+        func defaultVisit(_ node: Markup) {
+            for child in node.children { builder.inline(child) }
+        }
+        func visitText(_ text: Markdown.Text) { builder.inlineText(text) }
+        func visitLineBreak(_ node: LineBreak) { builder.add("\n") }
+        func visitSoftBreak(_ node: SoftBreak) {
+            if builder.count == builder.first && builder.hasAnchor { return }
+            if builder.breaks {
+                builder.add("\n")
+            } else if let u = builder.body.unicodeScalars.last, (0x3000...0x9FFF).contains(u.value) {
+                return
             } else {
-                text(t.string)
-            }
-            alertMarker = nil
-        case is SoftBreak:
-            if count == first && hasAnchor { break }
-            if breaks {
-                add("\n")
-            } else if let u = body.unicodeScalars.last, (0x3000...0x9FFF).contains(u.value) {
-                break
-            } else {
-                add(" ")
-            }
-        case is LineBreak: add("\n")
-        case let code as InlineCode:
-            add(protected.unprotect(code.code), .mono)
-            if keepPositions {
-                let r = range(code)
-                let pad = max(0, (r.count - code.code.utf8.count) / 2)
-                mappings.append(
-                    Mapping(
-                        bytes: r.lowerBound + pad..<r.upperBound - pad,
-                        logical: NSRange(location: start, length: count - start)))
-            }
-        case let img as Markdown.Image:
-            let alt = protected.unprotect(img.plainText)
-            let path = protected.unprotect(img.source ?? "")
-            addImage(path: path, alt: alt)
-            if keepPositions, !alt.isEmpty, img.childCount > 0, let first = img.child(at: 0),
-                let last = img.child(at: img.childCount - 1)
-            {
-                let lower = range(first).lowerBound
-                let end = range(last).upperBound
-                if end > lower {
-                    mappings.append(
-                        Mapping(bytes: lower..<end, logical: NSRange(location: start, length: count - start)))
-                }
-            }
-        case let html as InlineHTML:
-            if EmbeddedHTML.isComment(html.rawHTML) {
-                hasComment = true
-                break
-            }
-            let tag = EmbeddedHTML(html.rawHTML)
-            if EmbeddedHTML.inert.contains(tag.name) && !tag.source.hasSuffix("/>") { literalTag = tag.name }
-            htmlTag(tag)
-        default:
-            let wasLink = inLink
-            if node is Link { inLink = true }
-            for child in node.children { inline(child) }
-            switch node {
-            case is Strong: mark(start, .strong)
-            case is Emphasis: mark(start, .italic)
-            case is Strikethrough: mark(start, .strike)
-            case let a as Link:
-                if !wasLink && !hasHTMLLink {
-                    mark(start, .link(protected.unprotect(a.destination ?? "")))
-                }
-                inLink = wasLink
-            default: break
+                builder.add(" ")
             }
         }
+        func visitStrong(_ node: Strong) { styled(node, .strong) }
+        func visitEmphasis(_ node: Emphasis) { styled(node, .italic) }
+        func visitStrikethrough(_ node: Strikethrough) { styled(node, .strike) }
+        private func styled(_ node: Markup, _ style: Style) {
+            let start = builder.count
+            defaultVisit(node)
+            builder.mark(start, style)
+        }
+        func visitLink(_ link: Link) {
+            let start = builder.count
+            let wasLink = builder.inLink
+            builder.inLink = true
+            defaultVisit(link)
+            if !wasLink && !builder.hasHTMLLink {
+                builder.mark(start, .link(builder.protected.unprotect(link.destination ?? "")))
+            }
+            builder.inLink = wasLink
+        }
+        func visitInlineCode(_ code: InlineCode) {
+            let start = builder.count
+            let value = code.code
+            builder.add(builder.protected.unprotect(value), .mono)
+            if builder.keepPositions {
+                let r = builder.range(code)
+                let pad = max(0, (r.count - value.utf8.count) / 2)
+                builder.mappings.append(
+                    Mapping(bytes: r.lowerBound + pad..<r.upperBound - pad,
+                            logical: NSRange(location: start, length: builder.count - start)))
+            }
+        }
+        func visitImage(_ img: Markdown.Image) {
+            let start = builder.count
+            let alt = builder.protected.unprotect(img.plainText)
+            builder.addImage(path: builder.protected.unprotect(img.source ?? ""), alt: alt)
+            if builder.keepPositions, !alt.isEmpty, img.childCount > 0, let first = img.child(at: 0),
+                let last = img.child(at: img.childCount - 1)
+            {
+                let lower = builder.range(first).lowerBound
+                let end = builder.range(last).upperBound
+                if end > lower {
+                    builder.mappings.append(
+                        Mapping(bytes: lower..<end, logical: NSRange(location: start, length: builder.count - start)))
+                }
+            }
+        }
+        func visitInlineHTML(_ html: InlineHTML) {
+            if EmbeddedHTML.isComment(html.rawHTML) {
+                builder.hasComment = true
+                return
+            }
+            let tag = EmbeddedHTML(html.rawHTML)
+            if EmbeddedHTML.inert.contains(tag.name) && !tag.source.hasSuffix("/>") { builder.literalTag = tag.name }
+            builder.htmlTag(tag)
+        }
+    }
+
+    private func inlineText(_ t: Markdown.Text) {
+        let start = count
+        let location = t.range
+        let bytes = byteRange(location)
+        if !protected.decodedLines.isEmpty, let line = location?.lowerBound.line,
+            let entry = protected.decodedLine(line)
+        {
+            mappedText(entry.text, bytes: bytes)
+        } else if let alert = alertMarker, t.string.hasPrefix(alert) {
+            add(String(alert.dropFirst(2).dropLast()), .strong)
+            let end = min(bytes.lowerBound + alert.utf8.count, bytes.upperBound)
+            if keepPositions {
+                mappings.append(
+                    Mapping(bytes: bytes.lowerBound..<end, logical: NSRange(location: start, length: count - start)))
+            }
+            mappedText(String(t.string.dropFirst(alert.count)), bytes: end..<bytes.upperBound)
+        } else if location != nil {
+            mappedText(t.string, bytes: bytes)
+        } else {
+            text(t.string)
+        }
+        alertMarker = nil
     }
     private func anchor(_ tag: EmbeddedHTML) {
         func register(_ raw: String?, named: Bool) {
