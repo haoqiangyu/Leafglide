@@ -58,8 +58,8 @@ def summarize(name):
         rows = [dict(sample=b['sample'], delay=b['mode'], write=('replace','inplace')[i%2], ms=r[0], drift=r[1])
                 for b in data for i, r in enumerate(b['rows'])]
         table(name, rows, ['sample', 'delay', 'write'], ['ms'], ['drift'])
-    elif name == 'search':
-        table(name, [dict(mode=b['mode'], **r) for b in data for r in b['rows']], ['mode'], ['firstMs', 'countMs'], ['peakMiB'])
+    elif name in ('search', 'search-control'):
+        table(name, [dict(mode=b['mode'], **r) for b in data for r in b['rows']], ['mode'], ['firstMs', 'countMs', 'previousMs'], ['peakMiB'])
     elif name == 'folder':
         table(name, data, ['sample', 'query', 'version', 'lanes'], ['total', 'first', 'cpuMs'], ['peakMiB'])
     elif name == 'stress':

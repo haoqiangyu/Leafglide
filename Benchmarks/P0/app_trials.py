@@ -60,3 +60,10 @@ elif sys.argv[2] == 'nav-control':
     for v in 'ADDAADDA':
         data = run('jump', v, 'C03', 25, 'NAV', LEAF_NAV='1', PROBE_SWIFT=str(int(v=='A')))
         assert all(r['textKit2'] and r['visible'] and r['stable'] and r['outlined'] and r['anchor'] for r in data['rows'])
+elif sys.argv[2] == 'search-control':
+    expected = json.loads(Path('Fixtures/search.json').read_text())['C03']['counts']
+    for v in 'ADDA':
+        data = run(v, v, 'C03', 13, 'FIND', LEAF_FIND='1')
+        assert data['released'] and [r['count'] for r in data['rows']] == expected * 13
+        assert all(r['textKit2'] and r['sameRevision'] and r['wrapped'] and r['firstVisible']
+                   and r['lastVisible'] for r in data['rows'])
