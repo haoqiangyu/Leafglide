@@ -5,6 +5,32 @@ import Foundation
 /// subscription). Replacing a request releases its captured document even if
 /// every worker is still occupied. All admission and bookkeeping is on main.
 public final class WorkLane {
+    /// The timer and explicit confirmation race on the main queue. Only the
+    /// first submission can enqueue the operation, even while the lane is full.
+    public final class Delayed {
+        private weak var operation: BlockOperation?
+        private let lane: WorkLane
+
+        fileprivate init(_ operation: BlockOperation, lane: WorkLane) {
+            self.operation = operation
+            self.lane = lane
+        }
+
+        public func submitNow() {
+            precondition(Thread.isMainThread)
+            guard let op = operation else { return }
+            operation = nil
+            if !op.isCancelled { lane.submit(op) }
+        }
+    }
+
+    public func schedule(_ operation: BlockOperation, after delay: TimeInterval) -> Delayed {
+        precondition(Thread.isMainThread)
+        let pending = Delayed(operation, lane: self)
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay) { pending.submitNow() }
+        return pending
+    }
+
     private struct Request {
         weak var operation: BlockOperation?
         let onAdmission: (() -> Void)?

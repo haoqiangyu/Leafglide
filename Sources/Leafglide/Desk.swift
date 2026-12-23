@@ -129,6 +129,7 @@ final class Desk: NSObject, ObservableObject, NSWindowDelegate {
     @Published var hits: SearchHits = [] { didSet { resultsVersion &+= 1 } }
     @Published var match = 0
     @Published var searching = false
+    private var pendingSearch: WorkLane.Delayed?
     private var queuedSteps = 0
     private var searchNavigation: UInt = 0
     private var previewAnchor: ReaderCore.Anchor?
@@ -1502,9 +1503,7 @@ final class Desk: NSObject, ObservableObject, NSWindowDelegate {
                 #endif
             }
         }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.045) { [weak op] in
-            if let op, !op.isCancelled { Desk.searchQueue.submit(op) }
-        }
+        pendingSearch = Desk.searchQueue.schedule(op, after: 0.045)
     }
     private func displayMatches(navigate: Bool, preview: Bool) {
         // Keep one return point for successive edits, including early results
@@ -1566,11 +1565,15 @@ final class Desk: NSObject, ObservableObject, NSWindowDelegate {
                 searchNavigation = reader.navigationVersion
             }
             queuedSteps += n
+            pendingSearch?.submitNow()
             return
         }
         guard !hits.isEmpty else {
             showFind(true)
-            if searching { queuedSteps = n }
+            if searching {
+                queuedSteps = n
+                pendingSearch?.submitNow()
+            }
             return
         }
         let target = (match + n % hits.count + hits.count) % hits.count

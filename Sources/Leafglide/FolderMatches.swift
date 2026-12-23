@@ -24,6 +24,7 @@ final class FolderMatches: ObservableObject {
     }
     private static let queue = WorkLane(limit: 1, qos: .utility)
     private var job: BlockOperation?
+    private var delayed: WorkLane.Delayed?
     private var names = [String: Int]()
     private(set) var documentTabs = [URL: UUID]()
     private(set) var parents = [URL: String]()
@@ -167,10 +168,10 @@ final class FolderMatches: ObservableObject {
                 self.version &+= 1
             }
         }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.14) { [weak op] in
-            if let op, !op.isCancelled { Self.queue.submit(op) }
-        }
+        delayed = Self.queue.schedule(op, after: 0.14)
     }
+
+    func submitNow() { delayed?.submitNow() }
 
     private func selectable(_ row: Row) -> Bool {
         row.hit != nil || groups[row.group].nameMatch || collapsed.contains(row.group)
@@ -236,6 +237,7 @@ extension Desk {
             openFolderMatch(row, generation: matches.generation)
         } else if matches.loading {
             matches.submit = { [weak self] in self?.submitFolderMatch() }
+            matches.submitNow()
         }
     }
 

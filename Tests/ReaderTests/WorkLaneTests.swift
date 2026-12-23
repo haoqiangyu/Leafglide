@@ -5,6 +5,25 @@ import XCTest
 
 final class WorkLaneTests: XCTestCase {
     private final class Payload: Sendable {}
+    @MainActor func testEarlySubmitHappensOnlyOnceAndRespectsCancellation() async throws {
+        let lane = WorkLane(limit: 1)
+        let done = expectation(description: "One search")
+        done.assertForOverFulfill = true
+        let stale = BlockOperation { XCTFail("Superseded search") }
+        let old = lane.schedule(stale, after: 0.03)
+        stale.cancel()
+        old.submitNow()
+        let operation = BlockOperation { done.fulfill() }
+        let pending = lane.schedule(operation, after: 0.03)
+        XCTAssertEqual(lane.count, 0)
+        pending.submitNow()
+        pending.submitNow()
+        XCTAssertEqual(lane.count, 1)
+        await fulfillment(of: [done], timeout: 2)
+        try await Task.sleep(nanoseconds: 60_000_000)
+        withExtendedLifetime((operation, stale)) {}
+    }
+
     @MainActor func testRapidReplacementRetainsOnlyLastPendingCapture() async throws {
         let lane = WorkLane(limit: 1)
         let gate = DispatchSemaphore(value: 0)
