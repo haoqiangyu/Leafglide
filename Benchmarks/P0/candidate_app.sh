@@ -1,0 +1,33 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+out="$(cd "$1" && pwd)"
+dir="$out/appsrc"
+cp Sources/ReaderCore/*.swift "$dir/Sources/ReaderCore/"
+cp Sources/Leafglide/{Desk,FolderMatches}.swift "$dir/Sources/Leafglide/"
+cp Sources/Leafglide/{LocalFileBenchmark,SearchBenchmark}.swift "$dir/Sources/Leafglide/"
+cd "$dir"
+python3 - <<'PY'
+from pathlib import Path
+p=Path('Sources/Leafglide/LocalFileBenchmark.swift')
+s=p.read_text().replace('later(stress == nil ? 1.0 : (stress == "S07" ? 1.5 : 0.5))', '''later(Double(ProcessInfo.processInfo.environment["LEAF_SCROLL_WAIT"] ?? "220")! / 1000)''')
+assert 'LEAF_SCROLL_WAIT' in s
+p.write_text(s)
+p=Path('Sources/ReaderCore/FileAccess.swift')
+s=p.read_text().replace('if replacement { fire = now + 0.11 }','''if replacement {
+            let delay = Double(ProcessInfo.processInfo.environment["LEAF_REPLACE_MS"] ?? "110") ?? 110
+            fire = now + delay / 1000
+        }''')
+assert 'LEAF_REPLACE_MS' in s
+p.write_text(s)
+p=Path('Sources/Leafglide/Desk.swift')
+p.write_text(p.read_text().replace('private var pendingSearch: WorkLane.Delayed?', 'var pendingSearch: WorkLane.Delayed?'))
+p=Path('Sources/Leafglide/SearchBenchmark.swift')
+p.write_text(p.read_text().replace('                    type(term)\n','''                    type(term)
+                    if ProcessInfo.processInfo.environment["LEAF_SUBMIT"] == "1" {
+                        desk.pendingSearch?.submitNow()
+                        desk.pendingSearch?.submitNow()
+                    }
+'''))
+PY
+LEAF_BENCH=1 LEAF_OUTPUT_DIR="$out/app-D" SIGN_IDENTITY=- bash Scripts/build.sh

@@ -36,5 +36,6 @@ Benchmarks/*
 !Benchmarks/TokenProbe.swift
 !Benchmarks/build_token_probe.sh
 !Benchmarks/group_usage.c
+!Benchmarks/tab_memory.py
 !Benchmarks/P0/
 /tmp/

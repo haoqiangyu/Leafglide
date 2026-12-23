@@ -1,0 +1,62 @@
+"""Run inside the isolated signed A and D bundles only. No real user files."""
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from foreground import require_foreground
+
+root = Path(sys.argv[1])
+require_foreground()
+
+
+def run(v, mode, sample, rounds, tag, **values):
+    app = root / f'app-{v}/LeafglideBench.app/Contents/MacOS/Leafglide'
+    lock = b'"CGSSessionScreenIsLocked"=Yes' in subprocess.check_output(['ioreg', '-n', 'Root', '-d1'])
+    env = dict(os.environ, LEAF_FIXTURES=sample, LEAF_ROUNDS=str(rounds), **values)
+    proc = subprocess.run([app], env=env, capture_output=True, text=True, timeout=110)
+    if proc.returncode:
+        raise RuntimeError((v, mode, sample, values, proc.returncode, proc.stdout[-260:], proc.stderr[-260:]))
+    data, = [json.loads(line[len(tag)+1:]) for line in proc.stdout.splitlines() if line.startswith(tag+' ')]
+    print(json.dumps(dict(data, version=v, mode=mode, sample=sample, locked=lock)), flush=True)
+    return data
+
+
+if sys.argv[2] == 'search':
+    fixture = 'C03'
+    expected = json.loads(Path('Fixtures/search.json').read_text())[fixture]['counts']
+    for mode in ['normal', 'confirm', 'confirm', 'normal']:
+        data = run('D', mode, fixture, 4, 'FIND', LEAF_FIND='1', LEAF_SUBMIT=str(int(mode == 'confirm')))
+        assert data['released'] and [r['count'] for r in data['rows']] == expected * 4
+        assert all(r['textKit2'] and r['sameRevision'] and r['wrapped'] and r['firstVisible']
+                   and r['lastVisible'] for r in data['rows'])
+elif sys.argv[2] == 'refresh':
+    for sample in ['C01', 'C03']:
+        for delay in ['200', '80', '120']:
+            data = run('D', delay, sample, 12, 'REFRESH', LEAF_REFRESH='1', LEAF_REPLACE_MS=delay)
+            assert data['released'] and data['same'] == 4 and data['parses'] == data['commits'] == 13
+            assert data['reads'] == 17 and all(r[1] <= 24 for r in data['rows'])
+elif sys.argv[2] == 'tail':
+    for delay in ['200', '110', '110', '200']:
+        data = run('D', delay, 'C03', 30, 'REFRESH', LEAF_REFRESH='1', LEAF_REPLACE_MS=delay)
+        assert data['released'] and data['same'] == 4 and data['parses'] == data['commits'] == 31
+        assert data['reads'] == 35 and all(r[1] <= 24 for r in data['rows'])
+elif sys.argv[2] == 'stream':
+    for case in sys.argv[3:] or ['C01-append', 'C01-rewrite', 'C03-atomic', 'C03-append', 'C03-selection']:
+        sample, mode = case.split('-')
+        data = run('D', mode, sample, 100, 'STREAM_OK', LEAF_STREAM=mode)
+        versions = [r[0] for r in data['events']]
+        assert versions == sorted(set(versions)) and versions[-1] == len(data['saves']) == 100
+elif sys.argv[2] == 'ime':
+    data = run('D', 'ime', 'C03', 1, 'FIND', LEAF_FIND='1', LEAF_FIND_INPUT='1', LEAF_SUBMIT='1')
+    assert data['flow'] and data['released']
+elif sys.argv[2] == 'navigation':
+    for version in 'ADDA':
+        data = run(version, 'navigation', 'C03', 15, 'NAV', LEAF_NAV='1')
+        assert all(r['textKit2'] and r['visible'] and r['stable'] and r['outlined'] for r in data['rows'])
+elif sys.argv[2] == 'nav-control':
+    for v in 'ADDAADDA':
+        data = run('jump', v, 'C03', 25, 'NAV', LEAF_NAV='1', PROBE_SWIFT=str(int(v=='A')))
+        assert all(r['textKit2'] and r['visible'] and r['stable'] and r['outlined'] and r['anchor'] for r in data['rows'])
