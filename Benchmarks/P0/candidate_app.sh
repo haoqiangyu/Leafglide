@@ -13,6 +13,20 @@ else
     cp Sources/Leafglide/{Desk,FolderMatches,RefreshBenchmark}.swift "$dir/Sources/Leafglide/"
     cp Sources/Leafglide/{LocalFileBenchmark,SearchBenchmark}.swift "$dir/Sources/Leafglide/"
 fi
+if [[ "${LEAF_QUOTE_TRIAL:-}" == before || "${LEAF_QUOTE_TRIAL:-}" == after ]]; then
+    variant=Q
+    if [[ "$LEAF_QUOTE_TRIAL" == before ]]; then
+        variant=P
+        git show 903223d:Sources/ReaderCore/DirectParagraphs.swift > "$dir/Sources/ReaderCore/DirectParagraphs.swift"
+    fi
+    cp "$out/tail-quote-after.md" "$dir/Fixtures/generated/SQuoted.md"
+    cp "$out/tail-quote-reject.md" "$dir/Fixtures/generated/SRejected.md"
+    python3 - "$out/tail-quote-many.md" "$dir/Fixtures/generated/SQuoteList.md" <<'PYTHON'
+from pathlib import Path
+import sys
+Path(sys.argv[2]).write_bytes(Path(sys.argv[1]).read_bytes() * 9 + b"\n\n## End\n\nGLIDE-END")
+PYTHON
+fi
 cd "$dir"
 python3 - <<'PY'
 from pathlib import Path

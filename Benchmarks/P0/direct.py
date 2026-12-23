@@ -13,6 +13,9 @@ def build(root, variant):
     dest.mkdir(exist_ok=True)
     for source in src.glob('*.swift'):
         shutil.copy(source, dest)
+    if variant == 'before-quote':
+        path = 'Sources/ReaderCore/DirectParagraphs.swift'
+        (dest / 'DirectParagraphs.swift').write_bytes(subprocess.check_output(['git', 'show', '903223d:'+path]))
     if variant in ('before-alert', 'before-nested'):
         for file in ('DirectParagraphs.swift', 'MarkdownAdapter.swift'):
             (dest / file).write_bytes(subprocess.check_output(['git', 'show', f'478b263:Sources/ReaderCore/{file}']))
@@ -59,7 +62,7 @@ case "core", "open", "check":''')
         s = s.replace('            if let builder = try buildSections', '            if blockLimit == nil, let merged = try pipeline(parts, p, source, preserveBreaks, cancelled) { return try finish(merged) }\n            if let builder = try buildSections')
     f.write_text(s)
     flags = ['-DLEAF_DIRECT_CMARK'] if variant in ('old', 'new') else []
-    if variant == 'shipping':
+    if variant in ('shipping', 'before-quote'):
         flags.append('-DLEAF_CHECK_REFRESH')
     if variant in ('new', 'parallel', 'pipeline', 'extras'):
         flags.append('-DLEAF_DIRECT_MIXED')
@@ -75,5 +78,5 @@ case "core", "open", "check":''')
 
 if __name__ == '__main__':
     for v in sys.argv[2:]:
-        assert v in ('old', 'swift', 'new', 'shipping', 'before-alert', 'before-nested', 'parallel', 'pipeline', 'extras')
+        assert v in ('old', 'swift', 'new', 'shipping', 'before-quote', 'before-alert', 'before-nested', 'parallel', 'pipeline', 'extras')
         build(Path(sys.argv[1]), v)

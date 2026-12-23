@@ -22,7 +22,7 @@ def run(v, mode, sample, rounds, tag, **values):
     lock = b'"CGSSessionScreenIsLocked"=Yes' in subprocess.check_output(['ioreg', '-n', 'Root', '-d1'])
     env = dict(os.environ, LEAF_FIXTURES=sample, LEAF_ROUNDS=str(rounds), **values)
     stats = {}
-    if sys.argv[2] == 'refresh-control':
+    if sys.argv[2] in ('refresh-control', 'append-control'):
         with tempfile.TemporaryFile() as output:
             with subprocess.Popen([app], env=env, stdout=output, stderr=subprocess.STDOUT) as child:
                 stats = sample_group(child, usage, 110)
@@ -37,6 +37,11 @@ def run(v, mode, sample, rounds, tag, **values):
     print(json.dumps(dict(data, version=v, mode=mode, sample=sample, locked=lock, **stats)), flush=True)
     return data
 
+
+if sys.argv[2] in ('refresh-control', 'append-control'):
+    dylib = root / 'group.dylib'
+    subprocess.run(['xcrun', 'clang', '-O2', '-dynamiclib', 'Benchmarks/group_usage.c', '-o', dylib], check=True)
+    usage = c.CDLL(str(dylib)).read_usage
 
 if sys.argv[2] == 'search':
     fixture = 'C03'
@@ -53,15 +58,22 @@ elif sys.argv[2] == 'refresh':
             assert data['released'] and data['same'] == 4 and data['parses'] == data['commits'] == 13
             assert data['reads'] == 17 and all(r[1] <= 24 for r in data['rows'])
 elif sys.argv[2] == 'refresh-control':
-    dylib = root / 'group.dylib'
-    subprocess.run(['xcrun', 'clang', '-O2', '-dynamiclib', 'Benchmarks/group_usage.c', '-o', dylib], check=True)
-    usage = c.CDLL(str(dylib)).read_usage
     for enabled, delay in [('0', '200'), ('0', '110'), ('1', '110'), ('1', '110'), ('0', '110'), ('0', '200')]:
         data = run('R', enabled+'-'+delay, 'C03', 30, 'REFRESH', LEAF_REFRESH='1',
                    LEAF_REPLACE_MS=delay, LEAF_RUN_REFRESH=enabled, LEAF_REFRESH_JUMP='1')
         assert data['released'] and data['same'] == 4 and data['parses'] == data['commits'] == 31
         assert data['reads'] == 35 and all(r[1] <= 24 for r in data['rows'])
         assert len(data['jumps']) == len(data['rows']) == 30
+elif sys.argv[2] == 'append-control':
+    # 30 saves at 10 Hz cross the 2 s continuous writer deadline once.
+    # Use a fresh copy and measure the trailing delivery once per process.
+    for enabled in '0110' * 15:
+        data = run('R', 'direct' if enabled == '1' else 'reference', 'C03', 30, 'STREAM_OK',
+                   LEAF_STREAM='append', LEAF_RUN_REFRESH=enabled)
+        versions = [r[0] for r in data['events']]
+        assert versions == sorted(set(versions)) and versions[-1] == len(data['saves']) == 30
+        assert len(versions) == data['parses'] == 2
+        assert all(elapsed >= data['saves'][version-1] for version, elapsed, _ in data['events'])
 elif sys.argv[2] == 'tail':
     for delay in ['200', '110', '110', '200']:
         data = run('D', delay, 'C03', 30, 'REFRESH', LEAF_REFRESH='1', LEAF_REPLACE_MS=delay)

@@ -43,16 +43,18 @@ def summarize(name):
                                            ('beforeParse', 'inputSent', 'workerReady'), ('decodeAndExit', 'received', 'model')]:
                     if start in times and stop in times:
                         stages[label] = times[stop] - times[start]
-                if name.startswith('window-refresh'):
+                if name.startswith(('window-refresh', 'window-quotes')):
                     stages.update(parseToModel=times['model'] - times['validated'],
                                   afterLayout=times['window'] - times['layout'],
                                   throughJump=r['coreWindowMs'] + r['searchMs'] + r['jumpMs'])
+                if name.startswith('window-quotes') and 'workerEncoded' in times:
+                    stages['treeToPacket'] = times['workerEncoded'] - times['workerReady']
                 rows.append(dict(version=batch['version'], start=int(r['iteration']==0), **r, **stages))
         table(name+' 窗口', rows, ['fixture', 'version', 'start'], ['coreWindowMs', 'jumpMs', 'input', 'receive',
                                                     'beforeParse', 'decodeAndExit'], ['parserPeakMiB'])
-        if name.startswith('window-refresh'):
+        if name.startswith(('window-refresh', 'window-quotes')):
             table(name+' 窗口分段', rows, ['fixture', 'version', 'start'],
-                  ['parseToModel', 'afterLayout', 'throughJump'])
+                  ['parseToModel', 'afterLayout', 'throughJump'] + (['treeToPacket'] if name.startswith('window-quotes') else []))
     elif name in ('navigation','nav-control'):
         rows = [dict(version=b['mode' if name=='nav-control' else 'version'], **r) for b in data for r in b['rows']]
         table(name, rows, ['version','op'], ['ms','readyMs'])
@@ -61,6 +63,10 @@ def summarize(name):
     elif name == 'reopen':
         rows = [dict(version=b['version'], **r) for b in data for r in b['cycles']]
         table(name, rows, ['version', 'parses'], ['ready', 'gap'], ['live'])
+    elif name == 'append-control':
+        rows = [dict(b, finalMs=1000*(b['events'][-1][1] - b['saves'][-1]),
+                     firstMs=1000*(b['events'][0][1] - b['saves'][b['events'][0][0]-1])) for b in data]
+        table(name, rows, ['mode'], ['finalMs', 'firstMs', 'cpuSeconds'], ['parses', 'groupMiB'])
     elif name.startswith('refresh'):
         rows = [dict(sample=b['sample'], delay=b['mode'], write=('replace','inplace')[i%2], ms=r[0], drift=r[1])
                 for b in data for i, r in enumerate(b['rows'])]
