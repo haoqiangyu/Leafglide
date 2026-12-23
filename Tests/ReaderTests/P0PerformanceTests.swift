@@ -19,7 +19,14 @@ final class P0PerformanceTests: XCTestCase {
     private func assertEquivalent(_ source: Source, preserve: Bool = false) throws {
         let original = try MarkdownAdapter.parse(source, preserveBreaks: preserve, compact: true, directParagraphs: false)
         let candidate = try MarkdownAdapter.parse(source, preserveBreaks: preserve, compact: true, directParagraphs: true)
-        XCTAssertTrue(try packet(original) == packet(candidate))
+        // Packet encoding iterates a randomly seeded Dictionary. Check all
+        // keys and values first, then share its order for the byte comparison.
+        XCTAssertEqual(original.primaryTargets, candidate.primaryTargets)
+        let normalized = Snapshot(source: candidate.source, body: candidate.body, blocks: candidate.blocks,
+                                  headings: candidate.headings, metadata: candidate.metadata,
+                                  targets: original.primaryTargets, objects: candidate.objects,
+                                  imageFallbacks: candidate.imageFallbacks, namedAnchors: candidate.namedAnchors)
+        XCTAssertTrue(try packet(original) == packet(normalized))
         XCTAssertTrue(original.copy().utf8.elementsEqual(candidate.copy().utf8))
     }
 
@@ -30,29 +37,107 @@ final class P0PerformanceTests: XCTestCase {
         let plan = try Protection(source)
         let parts = try XCTUnwrap(plan.sections())
         XCTAssertGreaterThan(parts.count, 1)
-        let direct = try Builder.directParagraphs(parts, plan: plan, source: source, preserveBreaks: false, cancelled: { false })
-        XCTAssertEqual(direct?.blocks.count, 4600)
+        let direct = Builder(source, plan, false, { false })
+        for part in parts {
+            let n = try direct.appendDirectSection(plan.slice(part), part: part, initialCount: direct.blocks.count)
+            XCTAssertNotNil(n)
+        }
+        XCTAssertEqual(direct.blocks.count, 4600)
         for preserve in [true, false] { try assertEquivalent(source, preserve: preserve) }
         var checks = 0
-        XCTAssertThrowsError(try Builder.directParagraphs(parts, plan: plan, source: source, preserveBreaks: false) {
+        let cancelled = Builder(source, plan, false) {
             checks += 1
             return checks > 1000
-        }) { XCTAssertTrue($0 is CancellationError) }
+        }
+        XCTAssertThrowsError(try cancelled.appendDirectSection(plan.slice(parts[0]), part: parts[0], initialCount: 0)) {
+            XCTAssertTrue($0 is CancellationError)
+        }
+        XCTAssertTrue(cancelled.blocks.isEmpty)
         XCTAssertThrowsError(try MarkdownAdapter.parse(source, preserveBreaks: false, compact: true,
                                                       blockLimit: 20, directParagraphs: true)) {
             guard case Failure.complexity = $0 else { return XCTFail("Lost block limit") }
         }
     }
 
-    func testUnsupportedTailDiscardsPartialOutput() throws {
-        for tail in ["end `code`", "~~removed~~", "- [x] done", "a | b\n:-| -:\nx | y", "<b>html</b>"] {
+    func testLateFallbackLeavesPreviousSectionsIntact() throws {
+        for tail in ["- outer\n  > nested quote", "> [!TIP]\n> warning", "![*styled*](a.png)"] {
             let source = try input(paragraphs + tail)
             let plan = try Protection(source)
-            if let parts = try plan.sections() {
-                XCTAssertNil(try Builder.directParagraphs(parts, plan: plan, source: source,
-                                                          preserveBreaks: false, cancelled: { false }))
+            let parts = try XCTUnwrap(plan.sections())
+            XCTAssertGreaterThan(parts.count, 1)
+            let direct = Builder(source, plan, false, { false })
+            for part in parts.dropLast() {
+                XCTAssertNotNil(try direct.appendDirectSection(plan.slice(part), part: part, initialCount: direct.blocks.count))
             }
+            let last = try XCTUnwrap(parts.last)
+            let before = direct.body
+            let count = direct.blocks.count
+            XCTAssertNil(try direct.appendDirectSection(plan.slice(last), part: last, initialCount: count))
+            XCTAssertEqual(before, direct.body)
+            XCTAssertEqual(count, direct.blocks.count)
             try assertEquivalent(source)
+        }
+        try assertEquivalent(input(paragraphs + "<b>html</b>"))
+    }
+
+    func testDirectMixedBlocksAndProtectedOffsets() throws {
+        let inputText = """
+        # 标题
+
+        A *word* **bold** ~~removed~~ `code` 👩🏽‍💻 `` a`b `` [site](guide.md) ![alt](p.png) ![](x)
+        中文
+        下一行
+
+        9. first
+        1. next
+
+        - [x] task
+          3. nested
+          1. **next**
+
+             a second paragraph
+        - [ ] task
+
+        > quote
+        >
+        > [link](a)
+
+        name|value
+        :--|--:
+        **a**|中
+
+        ```swift extra
+        let x = 1
+        ```
+
+        ---
+
+        $x+y$ [^a] foo
+
+        [^a]: hello
+
+        """
+        let source = try input(String(repeating: inputText + "\n", count: 180))
+        let plan = try Protection(source)
+        XCTAssertTrue(plan.canReadDirectly)
+        let builder = Builder(source, plan, false, { false })
+        XCTAssertNotNil(try builder.appendDirectSection(plan, part: nil, initialCount: 0))
+        XCTAssertEqual(builder.headings.count, 180)
+        for preserve in [false, true] { try assertEquivalent(source, preserve: preserve) }
+    }
+
+    func testDirectFallbackForComplexInlineOrLimit() throws {
+        for tail in ["- outer\n  - nested", "end `code`", "~~removed~~", "- [x] done", "a | b\n:-| -:\nx | y"] {
+            let source = try input(paragraphs + tail)
+            let plan = try Protection(source)
+            let builder = Builder(source, plan, false, { false })
+            XCTAssertNotNil(try builder.appendDirectSection(plan, part: nil, initialCount: 0))
+            try assertEquivalent(source)
+            let limited = Builder(source, plan, false, { false })
+            limited.blockLimit = 1
+            XCTAssertThrowsError(try limited.appendDirectSection(plan, part: nil, initialCount: 0)) {
+                guard case Failure.complexity = $0 else { return XCTFail("Lost block limit") }
+            }
         }
     }
 

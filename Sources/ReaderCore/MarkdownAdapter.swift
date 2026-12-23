@@ -21,11 +21,11 @@ public enum MarkdownAdapter {
                   blockLimit: 12_000, cancelled: cancelled)
     }
 
-    // The alternate backend is opt-in until packaged window measurements pass.
-    #if LEAF_DIRECT_CMARK
-        static let useDirectParagraphs = true
-    #else
+    // The compatibility build provides a full swift-markdown reference.
+    #if LEAF_SWIFT_MARKDOWN
         static let useDirectParagraphs = false
+    #else
+        static let useDirectParagraphs = true
     #endif
 
     static func parse(
@@ -58,12 +58,8 @@ public enum MarkdownAdapter {
             return snapshot
         }
         if compact, let parts = try p.continuousBlocks(cancelled: cancelled) ?? p.sections(cancelled: cancelled) {
-            if directParagraphs, blockLimit == nil,
-                let direct = try Builder.directParagraphs(parts, plan: p, source: source,
-                                                          preserveBreaks: preserveBreaks, cancelled: cancelled) {
-                return try finish(direct)
-            }
-            if let builder = try buildSections(parts, p, source, preserveBreaks, blockLimit, cancelled) {
+            if let builder = try buildSections(parts, p, source, preserveBreaks, blockLimit,
+                                                directParagraphs && blockLimit == nil, cancelled) {
                 return try finish(builder)
             }
             return try parse(
@@ -73,6 +69,15 @@ public enum MarkdownAdapter {
         // A plan may find no safe split. Honour cancellation during the
         // scan before entering the non-interruptible single-tree parser.
         if cancelled() { throw CancellationError() }
+        if compact, directParagraphs, blockLimit == nil, source.size >= 32 << 10, p.canReadDirectly {
+            // A different visible footnote order requires the original two-pass
+            // traversal. Drop the speculative builder before constructing it.
+            let direct = Builder(source, p, preserveBreaks, cancelled)
+            if try direct.appendDirectSection(p, part: nil, initialCount: p.restoredCount) != nil,
+                direct.visibleNotes() == nil {
+                return try finish(direct)
+            }
+        }
         let doc = Document(parsing: p.text, options: [.disableSmartOpts])
         if cancelled() { throw CancellationError() }
         if !p.confirmed(in: doc) || !p.confirmedLiterals(in: doc) || !p.confirmedParagraphs(in: doc) {
@@ -104,7 +109,7 @@ public enum MarkdownAdapter {
     }
     private static func buildSections(
         _ parts: [Protection.Section], _ plan: Protection, _ source: Source, _ preserveBreaks: Bool,
-        _ blockLimit: Int?, _ cancelled: @escaping () -> Bool
+        _ blockLimit: Int?, _ direct: Bool, _ cancelled: @escaping () -> Bool
     ) throws -> Builder? {
         // Keep one builder for global heading IDs, block offsets and limits.
         // Only the per-section syntax tree and its temporary input expire.
@@ -120,6 +125,13 @@ public enum MarkdownAdapter {
             if cancelled() { throw CancellationError() }
             let valid = try autoreleasepool {
                 var section = plan.slice(part)
+                // Commit only a verified section. A miss leaves the builder
+                // untouched, so the normal path only reparses this section.
+                if direct, section.notes.isEmpty, case .blocks = part.continuation, part.references == nil, section.canReadDirectly,
+                    let added = try builder.appendDirectSection(section, part: part, initialCount: initialCount) {
+                    initialCount += added
+                    return true
+                }
                 // At EOF cmark drops the last line break and trims preceding
                 // spaces. Supply a disposable next line to preserve both hard
                 // and soft breaks, including their original inline ranges.
@@ -256,7 +268,7 @@ final class Builder {
         count += text.utf16.count
         if let style { mark(start, style) }
     }
-    private func addImage(path: String, alt: String) {
+    func addImage(path: String, alt: String) {
         guard alt.isEmpty else { return add(alt, .image(path)) }
         let start = count
         add(EmbeddedHTML.imageLabel(path), .image(path))
@@ -302,6 +314,150 @@ final class Builder {
                 mappings: mappings,
                 fingerprint: hash, spanGroups: Block.spanGroups(spans)))
     }
+    func endHeading(level: Int, bytes: Range<Int>) {
+        let visible = String(decoding: body.utf8.dropFirst(firstByte), as: UTF8.self)
+        let title = hasComment ? visible.trimmingCharacters(in: .whitespacesAndNewlines) : visible
+        let slug = HeadingSlug(title)
+        var id = slug.id
+        var link = id
+        if targets[id] != nil {
+            var n = suffix[slug.id, default: 0]
+            repeat {
+                n += 1
+                let extra = "-\(n)"
+                id = slug.id + extra
+                link = slug.linkID(extra, internalID: id)
+            } while targets[id] != nil || (link != id && targets[link] != nil)
+            suffix[slug.id] = n
+            if link != id { targets[link] = first }
+        }
+        headings.append(Heading(id: id, title: title, level: level, block: blocks.count))
+        targets[id] = first
+        end(.heading(level), bytes: bytes)
+    }
+
+    func endCodeBlock(info: String, code: String, bytes: Range<Int>) throws {
+        // Only the first word of the info string labels the block.
+        // Keep very long labels out of views, rotor names and IPC.
+        let word = info.drop(while: { $0.isWhitespace }).prefix(while: { !$0.isWhitespace })
+        let decoded = protected.unprotect(String(word.prefix(49)))
+        let lang = decoded.count > 48 ? String(decoded.prefix(48)) + "…" : decoded
+        let content = protected.unprotect(code)
+        if lang.lowercased() == "mermaid" {
+            add("Mermaid")
+            objects.append((NSRange(location: first, length: count - first), content))
+            end(.diagram(content), bytes: bytes)
+        } else {
+            add(content)
+            if keepPositions { try mapCode(content, bytes) }
+            end(.code(lang), bytes: bytes)
+        }
+    }
+
+    func writeTable<Rows: Sequence>(
+        align: [Int], middle: PlainTable?, bytes: Range<Int>, head: Rows.Element, items: Rows, bodyCount: Int,
+        render: (Rows.Element, inout GridRows, inout [Int]) throws -> Void
+    ) throws {
+        var rows = GridRows()
+        let rowCount = 1 + bodyCount + (middle?.count ?? 0)
+        rows.reserve(rows: rowCount, columns: align.count)
+        if keepPositions { mappings.reserveCapacity(min(250000, rowCount * align.count)) }
+        var widths = Array(repeating: 0, count: align.count)
+        try render(head, &rows, &widths)
+        func restore(_ group: PlainTable.Run) throws {
+            var text = source.text
+            try text.withUTF8 { bytes in
+                // Restore contiguous plain UTF-8 in chunks. Cell ranges are still
+                // measured in UTF-16, including astral scalars. Flush before any
+                // potential auto-link so the regular literal parser handles it.
+                var buffer = [UInt8]()
+                buffer.reserveCapacity(
+                    min(
+                        65536,
+                        source.lineBytes[group.lines.upperBound] - source.lineBytes[group.lines.lowerBound]))
+                func flush() {
+                    guard !buffer.isEmpty else { return }
+                    body.append(String(decoding: buffer, as: UTF8.self))
+                    buffer.removeAll(keepingCapacity: true)
+                }
+                for n in group.lines {
+                    if cancelled() { throw CancellationError() }
+                    buffer.append(10)
+                    count += 1
+                    var column = 0
+                    var cursor = source.lineBytes[n]
+                    var stop = source.lineBytes[n + 1] - 1
+                    if stop > cursor && bytes[stop - 1] == 13 { stop -= 1 }
+                    if bytes[cursor] == 124 { cursor += 1 }
+                    if stop > cursor && bytes[stop - 1] == 124 { stop -= 1 }
+                    guard stop >= cursor else { throw Failure.complexity }
+                    for pipe in cursor...stop where pipe == stop || bytes[pipe] == 124 {
+                        guard column < widths.count else { throw Failure.complexity }
+                        if column != 0 {
+                            buffer.append(9)
+                            count += 1
+                        }
+                        var end = pipe
+                        while cursor < end && bytes[cursor] == 32 { cursor += 1 }
+                        while cursor < end && bytes[end - 1] == 32 { end -= 1 }
+                        let start = count
+                        if end > cursor {
+                            var units = 0
+                            var link = false
+                            for j in cursor..<end {
+                                let value = bytes[j]
+                                if value < 128 || value >= 192 { units += value >= 240 ? 2 : 1 }
+                                if value == 58 || value == 64 || value == 119 { link = true }
+                            }
+                            if link || end - cursor > 65536 {
+                                flush()
+                                literal(String(decoding: bytes[cursor..<end], as: UTF8.self))
+                            } else {
+                                buffer.append(contentsOf: bytes[cursor..<end])
+                                count += units
+                                if buffer.count >= 65536 { flush() }
+                            }
+                            if keepPositions {
+                                mappings.append(
+                                    Mapping(
+                                        bytes: cursor..<end,
+                                        logical: NSRange(location: start, length: count - start)))
+                            }
+                        }
+                        widths[column] = max(widths[column], count - start)
+                        column += 1
+                        rows.appendCell(start, count - start)
+                        cursor = pipe + 1
+                    }
+                    guard column == widths.count else { throw Failure.complexity }
+                    rows.endRow()
+                }
+                flush()
+            }
+        }
+        var run = 0
+        for (index, item) in items.enumerated() {
+            if let middle, run < middle.runs.count, middle.runs[run].before == index {
+                try restore(middle.runs[run])
+                run += 1
+            }
+            if cancelled() { throw CancellationError() }
+            try render(item, &rows, &widths)
+        }
+        var tableBytes = bytes
+        if let middle, run < middle.runs.count {
+            let last = middle.runs[run]
+            guard run + 1 == middle.runs.count, last.before == middle.retained,
+                middle.originalEnd >= tableBytes.upperBound, middle.originalEnd <= source.text.utf8.count
+            else { throw Failure.complexity }
+            try restore(last)
+            tableBytes = tableBytes.lowerBound..<middle.originalEnd
+        }
+        end(
+            .table(Grid(rows: rows, align: align, widths: widths, source: source.text, bytes: tableBytes)),
+            bytes: tableBytes)
+    }
+
     func walk(_ node: Markup, depth: Int = 0, prefix: String = "", quote: String? = nil) throws {
         if cancelled() { throw CancellationError() }
         if depth > 80 || blocks.count > blockLimit { throw Failure.complexity }
@@ -320,43 +476,10 @@ final class Builder {
         case let h as Markdown.Heading:
             begin()
             inline(h)
-            let visible = String(decoding: body.utf8.dropFirst(firstByte), as: UTF8.self)
-            let title = hasComment ? visible.trimmingCharacters(in: .whitespacesAndNewlines) : visible
-            let slug = HeadingSlug(title)
-            var id = slug.id
-            var link = id
-            if targets[id] != nil {
-                var n = suffix[slug.id, default: 0]
-                repeat {
-                    n += 1
-                    let extra = "-\(n)"
-                    id = slug.id + extra
-                    link = slug.linkID(extra, internalID: id)
-                } while targets[id] != nil || (link != id && targets[link] != nil)
-                suffix[slug.id] = n
-                if link != id { targets[link] = first }
-            }
-            headings.append(Heading(id: id, title: title, level: h.level, block: blocks.count))
-            targets[id] = first
-            end(h, .heading(h.level))
+            endHeading(level: h.level, bytes: range(h))
         case let code as CodeBlock:
             begin()
-            // Only the first word of the info string labels the block.
-            // Keep very long labels out of views, rotor names and IPC.
-            let info = code.language ?? ""
-            let word = info.drop(while: { $0.isWhitespace }).prefix(while: { !$0.isWhitespace })
-            let decoded = protected.unprotect(String(word.prefix(49)))
-            let lang = decoded.count > 48 ? String(decoded.prefix(48)) + "…" : decoded
-            let content = protected.unprotect(code.code)
-            if lang.lowercased() == "mermaid" {
-                add("Mermaid")
-                objects.append((NSRange(location: first, length: count - first), content))
-                end(code, .diagram(content))
-            } else {
-                add(content)
-                if keepPositions { try mapCode(content, range(code)) }
-                end(code, .code(lang))
-            }
+            try endCodeBlock(info: code.language ?? "", code: code.code, bytes: range(code))
         case is ThematicBreak:
             begin()
             add("\n")
@@ -364,13 +487,7 @@ final class Builder {
         case let table as Table:
             begin()
             let align = table.columnAlignments.map { $0 == .center ? 1 : $0 == .right ? 2 : 0 }
-            var rows = GridRows()
-            let middle = table.range.flatMap { protected.plainTable(at: $0.lowerBound.line) }
-            let rowCount = 1 + table.body.childCount + (middle?.count ?? 0)
-            rows.reserve(rows: rowCount, columns: align.count)
-            if keepPositions { mappings.reserveCapacity(min(250000, rowCount * align.count)) }
-            var widths = Array(repeating: 0, count: align.count)
-            func row(_ row: Markup) {
+            func row(_ row: Markup, _ rows: inout GridRows, _ widths: inout [Int]) {
                 if !rows.isEmpty { add("\n") }
                 for (i, cell) in row.children.enumerated() {
                     if i > 0 { add("\t") }
@@ -381,100 +498,9 @@ final class Builder {
                 }
                 rows.endRow()
             }
-            row(table.head)
-            func restore(_ group: PlainTable.Run) throws {
-                var text = source.text
-                try text.withUTF8 { bytes in
-                    // Restore contiguous plain UTF-8 in chunks. Cell ranges are still
-                    // measured in UTF-16, including astral scalars. Flush before any
-                    // potential auto-link so the regular literal parser handles it.
-                    var buffer = [UInt8]()
-                    buffer.reserveCapacity(
-                        min(
-                            65536,
-                            source.lineBytes[group.lines.upperBound] - source.lineBytes[group.lines.lowerBound]))
-                    func flush() {
-                        guard !buffer.isEmpty else { return }
-                        body.append(String(decoding: buffer, as: UTF8.self))
-                        buffer.removeAll(keepingCapacity: true)
-                    }
-                    for n in group.lines {
-                        if cancelled() { throw CancellationError() }
-                        buffer.append(10)
-                        count += 1
-                        var column = 0
-                        var cursor = source.lineBytes[n]
-                        var stop = source.lineBytes[n + 1] - 1
-                        if stop > cursor && bytes[stop - 1] == 13 { stop -= 1 }
-                        if bytes[cursor] == 124 { cursor += 1 }
-                        if stop > cursor && bytes[stop - 1] == 124 { stop -= 1 }
-                        guard stop >= cursor else { throw Failure.complexity }
-                        for pipe in cursor...stop where pipe == stop || bytes[pipe] == 124 {
-                            guard column < widths.count else { throw Failure.complexity }
-                            if column != 0 {
-                                buffer.append(9)
-                                count += 1
-                            }
-                            var end = pipe
-                            while cursor < end && bytes[cursor] == 32 { cursor += 1 }
-                            while cursor < end && bytes[end - 1] == 32 { end -= 1 }
-                            let start = count
-                            if end > cursor {
-                                var units = 0
-                                var link = false
-                                for j in cursor..<end {
-                                    let value = bytes[j]
-                                    if value < 128 || value >= 192 { units += value >= 240 ? 2 : 1 }
-                                    if value == 58 || value == 64 || value == 119 { link = true }
-                                }
-                                if link || end - cursor > 65536 {
-                                    flush()
-                                    literal(String(decoding: bytes[cursor..<end], as: UTF8.self))
-                                } else {
-                                    buffer.append(contentsOf: bytes[cursor..<end])
-                                    count += units
-                                    if buffer.count >= 65536 { flush() }
-                                }
-                                if keepPositions {
-                                    mappings.append(
-                                        Mapping(
-                                            bytes: cursor..<end,
-                                            logical: NSRange(location: start, length: count - start)))
-                                }
-                            }
-                            widths[column] = max(widths[column], count - start)
-                            column += 1
-                            rows.appendCell(start, count - start)
-                            cursor = pipe + 1
-                        }
-                        guard column == widths.count else { throw Failure.complexity }
-                        rows.endRow()
-                    }
-                    flush()
-                }
-            }
-            var run = 0
-            for (index, item) in table.body.children.enumerated() {
-                if let middle, run < middle.runs.count, middle.runs[run].before == index {
-                    try restore(middle.runs[run])
-                    run += 1
-                }
-                if cancelled() { throw CancellationError() }
-                row(item)
-            }
-            var tableBytes = range(table)
-            if let middle, run < middle.runs.count {
-                let last = middle.runs[run]
-                guard run + 1 == middle.runs.count, last.before == middle.retained,
-                    middle.originalEnd >= tableBytes.upperBound, middle.originalEnd <= source.text.utf8.count
-                else { throw Failure.complexity }
-                try restore(last)
-                tableBytes = tableBytes.lowerBound..<middle.originalEnd
-            }
-            end(
-                table,
-                .table(Grid(rows: rows, align: align, widths: widths, source: source.text, bytes: tableBytes)),
-                bytes: tableBytes)
+            try writeTable(align: align, middle: table.range.flatMap { protected.plainTable(at: $0.lowerBound.line) },
+                           bytes: range(table), head: table.head as Markup, items: table.body.children,
+                           bodyCount: table.body.childCount, render: row)
         case is OrderedList, is UnorderedList:
             _ = try walkList(node, order: (node as? OrderedList)?.startIndex, depth: depth, quote: quote)
         case is BlockQuote:
@@ -500,7 +526,7 @@ final class Builder {
             if !protected.paragraphs.isEmpty, let line = node.range?.lowerBound.line,
                 let lines = protected.paragraphs[line]
             {
-                try restoreParagraphs(lines, after: node)
+                try restoreParagraphs(lines)
             }
         case let fragment as HTMLBlock: try htmlBlock(fragment)
         default:
@@ -541,7 +567,7 @@ final class Builder {
         return true
     }
 
-    private func restoreParagraphs(_ lines: Range<Int>, after node: Markup) throws {
+    func restoreParagraphs(_ lines: Range<Int>) throws {
         var text = source.text
         try text.withUTF8 { bytes in
             for row in stride(from: lines.lowerBound, to: lines.upperBound, by: 2) {
@@ -556,7 +582,7 @@ final class Builder {
                     let logical = NSRange(location: first, length: count - first)
                     mappings.append(Mapping(bytes: start..<limit, logical: logical))
                 }
-                end(node, .paragraph, bytes: start..<limit)
+                end(.paragraph, bytes: start..<limit)
             }
         }
     }
@@ -749,6 +775,23 @@ final class Builder {
             }
         }
     }
+    func softBreak() {
+        if count == first && hasAnchor { return }
+        if breaks { add("\n") }
+        else if let u = body.unicodeScalars.last, (0x3000...0x9FFF).contains(u.value) { return }
+        else { add(" ") }
+    }
+
+    func inlineCode(_ value: String, bytes: Range<Int>) {
+        let start = count
+        add(protected.unprotect(value), .mono)
+        if keepPositions {
+            let pad = max(0, (bytes.count - value.utf8.count) / 2)
+            mappings.append(Mapping(bytes: bytes.lowerBound + pad..<bytes.upperBound - pad,
+                                    logical: NSRange(location: start, length: count - start)))
+        }
+    }
+
     func inline(_ node: Markup) {
         if excessiveTags { return }
         if let literalTag {
@@ -772,16 +815,7 @@ final class Builder {
         }
         func visitText(_ text: Markdown.Text) { builder.inlineText(text) }
         func visitLineBreak(_ node: LineBreak) { builder.add("\n") }
-        func visitSoftBreak(_ node: SoftBreak) {
-            if builder.count == builder.first && builder.hasAnchor { return }
-            if builder.breaks {
-                builder.add("\n")
-            } else if let u = builder.body.unicodeScalars.last, (0x3000...0x9FFF).contains(u.value) {
-                return
-            } else {
-                builder.add(" ")
-            }
-        }
+        func visitSoftBreak(_ node: SoftBreak) { builder.softBreak() }
         func visitStrong(_ node: Strong) { styled(node, .strong) }
         func visitEmphasis(_ node: Emphasis) { styled(node, .italic) }
         func visitStrikethrough(_ node: Strikethrough) { styled(node, .strike) }
@@ -801,16 +835,7 @@ final class Builder {
             builder.inLink = wasLink
         }
         func visitInlineCode(_ code: InlineCode) {
-            let start = builder.count
-            let value = code.code
-            builder.add(builder.protected.unprotect(value), .mono)
-            if builder.keepPositions {
-                let r = builder.range(code)
-                let pad = max(0, (r.count - value.utf8.count) / 2)
-                builder.mappings.append(
-                    Mapping(bytes: r.lowerBound + pad..<r.upperBound - pad,
-                            logical: NSRange(location: start, length: builder.count - start)))
-            }
+            builder.inlineCode(code.code, bytes: builder.range(code))
         }
         func visitImage(_ img: Markdown.Image) {
             let start = builder.count
