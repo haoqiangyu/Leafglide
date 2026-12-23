@@ -59,6 +59,8 @@ case "core", "open", "check":''')
         s = s.replace('            if let builder = try buildSections', '            if blockLimit == nil, let merged = try pipeline(parts, p, source, preserveBreaks, cancelled) { return try finish(merged) }\n            if let builder = try buildSections')
     f.write_text(s)
     flags = ['-DLEAF_DIRECT_CMARK'] if variant in ('old', 'new') else []
+    if variant == 'shipping':
+        flags.append('-DLEAF_CHECK_REFRESH')
     if variant in ('new', 'parallel', 'pipeline', 'extras'):
         flags.append('-DLEAF_DIRECT_MIXED')
     includes = ['swift-cmark/extensions', 'swift-cmark/src', 'swift-markdown/Sources/CAtomic', 'Yams/Sources/CYaml']

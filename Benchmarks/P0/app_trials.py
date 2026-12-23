@@ -1,12 +1,15 @@
 """Run inside the isolated signed benchmark bundles only. No real user files."""
+import ctypes as c
 import json
 import os
 from pathlib import Path
 import subprocess
 import sys
+import tempfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from foreground import require_foreground
+from window import sample_group
 
 root = Path(sys.argv[1])
 require_foreground()
@@ -14,15 +17,24 @@ require_foreground()
 
 def run(v, mode, sample, rounds, tag, **values):
     if v == 'D' and os.environ.get('LEAF_SHIPPING') == '1':
-        v = 'G'
+        v = 'G' if os.environ.get('LEAF_GATE_TRIAL') == '1' else 'R'
     app = root / f'app-{v}/LeafglideBench.app/Contents/MacOS/Leafglide'
     lock = b'"CGSSessionScreenIsLocked"=Yes' in subprocess.check_output(['ioreg', '-n', 'Root', '-d1'])
     env = dict(os.environ, LEAF_FIXTURES=sample, LEAF_ROUNDS=str(rounds), **values)
-    proc = subprocess.run([app], env=env, capture_output=True, text=True, timeout=110)
+    stats = {}
+    if sys.argv[2] == 'refresh-control':
+        with tempfile.TemporaryFile() as output:
+            with subprocess.Popen([app], env=env, stdout=output, stderr=subprocess.STDOUT) as child:
+                stats = sample_group(child, usage, 110)
+            assert stats['childPolls'] > 0
+            output.seek(0)
+            proc = subprocess.CompletedProcess(child.args, child.returncode, output.read().decode(), '')
+    else:
+        proc = subprocess.run([app], env=env, capture_output=True, text=True, timeout=110)
     if proc.returncode:
         raise RuntimeError((v, mode, sample, values, proc.returncode, proc.stdout[-260:], proc.stderr[-260:]))
     data, = [json.loads(line[len(tag)+1:]) for line in proc.stdout.splitlines() if line.startswith(tag+' ')]
-    print(json.dumps(dict(data, version=v, mode=mode, sample=sample, locked=lock)), flush=True)
+    print(json.dumps(dict(data, version=v, mode=mode, sample=sample, locked=lock, **stats)), flush=True)
     return data
 
 
@@ -40,6 +52,16 @@ elif sys.argv[2] == 'refresh':
             data = run('D', delay, sample, 12, 'REFRESH', LEAF_REFRESH='1', LEAF_REPLACE_MS=delay)
             assert data['released'] and data['same'] == 4 and data['parses'] == data['commits'] == 13
             assert data['reads'] == 17 and all(r[1] <= 24 for r in data['rows'])
+elif sys.argv[2] == 'refresh-control':
+    dylib = root / 'group.dylib'
+    subprocess.run(['xcrun', 'clang', '-O2', '-dynamiclib', 'Benchmarks/group_usage.c', '-o', dylib], check=True)
+    usage = c.CDLL(str(dylib)).read_usage
+    for enabled, delay in [('0', '200'), ('0', '110'), ('1', '110'), ('1', '110'), ('0', '110'), ('0', '200')]:
+        data = run('R', enabled+'-'+delay, 'C03', 30, 'REFRESH', LEAF_REFRESH='1',
+                   LEAF_REPLACE_MS=delay, LEAF_RUN_REFRESH=enabled, LEAF_REFRESH_JUMP='1')
+        assert data['released'] and data['same'] == 4 and data['parses'] == data['commits'] == 31
+        assert data['reads'] == 35 and all(r[1] <= 24 for r in data['rows'])
+        assert len(data['jumps']) == len(data['rows']) == 30
 elif sys.argv[2] == 'tail':
     for delay in ['200', '110', '110', '200']:
         data = run('D', delay, 'C03', 30, 'REFRESH', LEAF_REFRESH='1', LEAF_REPLACE_MS=delay)

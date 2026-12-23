@@ -30,7 +30,7 @@ func stage(_ name: String, _ start: UInt64) {
     if serialTrial { phases[name, default: 0] += ms(start) }
 }
 
-if args.count == 1 { ParserService.runWorker() }
+if args.count == 1 || args.dropFirst().elementsEqual(["--refresh"]) { ParserService.runWorker() }
 let url = URL(fileURLWithPath: args[2])
 switch args[1] {
 case "core", "open", "check":
@@ -45,7 +45,16 @@ case "core", "open", "check":
                 doc = try ParserService.parse(source, preserveBreaks: false, executable: URL(fileURLWithPath: args[0]),
                                               cancelled: { false }) { phases["childMiB"] = $0 }
             } else {
-                doc = try MarkdownAdapter.parse(source, preserveBreaks: args[1] == "check" && i == 1)
+                #if LEAF_CHECK_REFRESH
+                    if args[1] == "check" && source.prefersWorker
+                        && ProcessInfo.processInfo.environment["LEAF_CHECK_REFRESH"] == "1" {
+                        doc = try MarkdownAdapter.parse(source, preserveBreaks: i == 1, compact: true, refreshing: true)
+                    } else {
+                        doc = try MarkdownAdapter.parse(source, preserveBreaks: args[1] == "check" && i == 1)
+                    }
+                #else
+                    doc = try MarkdownAdapter.parse(source, preserveBreaks: args[1] == "check" && i == 1)
+                #endif
             }
             phases["total"] = ms(start)
             phases["peakMiB"] = footprint()

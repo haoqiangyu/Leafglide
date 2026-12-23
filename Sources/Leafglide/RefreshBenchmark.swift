@@ -68,6 +68,8 @@
                 try await Task.sleep(nanoseconds: 200_000_000)
                 let initial = Bench.memory()
                 var rows = [[Double]]()
+                let checkJump = ProcessInfo.processInfo.environment["LEAF_REFRESH_JUMP"] == "1"
+                var jumps = [[Double]]()
                 for i in 0..<count {
                     let atomic = i.isMultiple(of: 2)
                     Bench.shared.workerPeak = 0
@@ -93,6 +95,21 @@
                         fflush(stdout)
                         exit(4)
                     }
+                    if checkJump {
+                        let hits = Search.matches(in: desk.doc!.body, query: "GLIDE-END")
+                        precondition(hits.count == 1)
+                        let start = CACurrentMediaTime()
+                        desk.reader.search(hits, index: 0, jump: true)
+                        let moved = CACurrentMediaTime()
+                        desk.window?.displayIfNeeded()
+                        let drawn = CACurrentMediaTime()
+                        jumps.append([(moved - start) * 1000, (drawn - start) * 1000])
+                        precondition(desk.reader.pointVisible(hits[0].location) && desk.reader.usesTextKit2)
+                        desk.reader.search([], index: -1, jump: false)
+                        desk.reader.jump(to: pos, y: now.y, flash: false)
+                        desk.window?.displayIfNeeded()
+                        precondition(desk.reader.pointVisible(visible.location))
+                    }
                     try await Task.sleep(nanoseconds: 50_000_000)
                     rows.append([
                         elapsed, delta, Bench.memory(), Bench.memory(peak: true), Bench.shared.workerPeak,
@@ -116,7 +133,7 @@
                 try await Task.sleep(nanoseconds: 1_000_000_000)
                 precondition(reader.allObjects.isEmpty && desk.doc == nil)
                 let info: [String: Any] = [
-                    "rows": rows, "reads": desk.readCount, "parses": parses, "commits": desk.revisions.count,
+                    "rows": rows, "jumps": jumps, "reads": desk.readCount, "parses": parses, "commits": desk.revisions.count,
                     "initial": initial, "closed1": Bench.memory(), "same": 4, "released": true,
                 ]
                 print(

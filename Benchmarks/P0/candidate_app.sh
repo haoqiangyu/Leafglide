@@ -3,11 +3,16 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 out="$(cd "$1" && pwd)"
 dir="$out/appsrc"
-variant=G
-if [[ "${LEAF_MIXED_TRIAL:-}" == "1" ]]; then variant=D; fi
-cp Sources/ReaderCore/*.swift "$dir/Sources/ReaderCore/"
-cp Sources/Leafglide/{Desk,FolderMatches}.swift "$dir/Sources/Leafglide/"
-cp Sources/Leafglide/{LocalFileBenchmark,SearchBenchmark}.swift "$dir/Sources/Leafglide/"
+variant=R
+if [[ "${LEAF_GATE_TRIAL:-}" == "1" ]]; then
+    variant=G
+    git archive 2507b88 Sources/ReaderCore Sources/Leafglide/{Desk,FolderMatches,LocalFileBenchmark,SearchBenchmark,RefreshBenchmark}.swift | tar -x -C "$dir"
+else
+    if [[ "${LEAF_MIXED_TRIAL:-}" == "1" ]]; then variant=D; fi
+    cp Sources/ReaderCore/*.swift "$dir/Sources/ReaderCore/"
+    cp Sources/Leafglide/{Desk,FolderMatches,RefreshBenchmark}.swift "$dir/Sources/Leafglide/"
+    cp Sources/Leafglide/{LocalFileBenchmark,SearchBenchmark}.swift "$dir/Sources/Leafglide/"
+fi
 cd "$dir"
 python3 - <<'PY'
 from pathlib import Path
@@ -29,7 +34,10 @@ s=p.read_text().replace('if replacement { fire = now + 0.11 }','''if replacement
 assert 'LEAF_REPLACE_MS' in s
 p.write_text(s)
 p=Path('Sources/Leafglide/Desk.swift')
-p.write_text(p.read_text().replace('private var pendingSearch: WorkLane.Delayed?', 'var pendingSearch: WorkLane.Delayed?'))
+s=p.read_text().replace('private var pendingSearch: WorkLane.Delayed?', 'var pendingSearch: WorkLane.Delayed?')
+s=s.replace('let refreshing = old != nil', 'let refreshing = ProcessInfo.processInfo.environment["LEAF_RUN_REFRESH"] != "0" && old != nil')
+assert 'LEAF_RUN_REFRESH' in s or os.getenv('LEAF_GATE_TRIAL') == '1'
+p.write_text(s)
 p=Path('Sources/Leafglide/SearchBenchmark.swift')
 p.write_text(p.read_text().replace('                    type(term)\n','''                    type(term)
                     if ProcessInfo.processInfo.environment["LEAF_SUBMIT"] == "1" {

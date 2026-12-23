@@ -19,7 +19,7 @@ def locked():
 
 def trial(sample, file, wait, display):
     require_foreground()
-    app = args.root.resolve() / ('app-G' if shipping else 'app-D') / 'LeafglideBench.app'
+    app = args.root.resolve() / ('app-R' if shipping else 'app-D') / 'LeafglideBench.app'
     env = dict(LEAF_ALLOW_FOREGROUND='1', LEAF_LOCAL='1', LEAF_PROFILE='1', LEAF_SCROLL_WAIT=str(wait))
     if display:
         env['LEAF_LOCAL_HZ'] = '120'
