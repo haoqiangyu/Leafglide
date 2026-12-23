@@ -59,6 +59,8 @@ case "core", "open", "check":''')
         s = s.replace('            if let builder = try buildSections', '            if blockLimit == nil, let merged = try pipeline(parts, p, source, preserveBreaks, cancelled) { return try finish(merged) }\n            if let builder = try buildSections')
     f.write_text(s)
     flags = ['-DLEAF_DIRECT_CMARK'] if variant in ('old', 'new') else []
+    if variant in ('new', 'parallel', 'pipeline', 'extras'):
+        flags.append('-DLEAF_DIRECT_MIXED')
     includes = ['swift-cmark/extensions', 'swift-cmark/src', 'swift-markdown/Sources/CAtomic', 'Yams/Sources/CYaml']
     objects = ['Markdown', 'cmark-gfm', 'cmark-gfm-extensions', 'CAtomic', 'CYaml', 'Yams']
     cmd = ['xcrun', '--sdk', 'macosx', 'swiftc', '-O', '-whole-module-optimization', '-module-name', 'ReaderCore',
@@ -71,5 +73,5 @@ case "core", "open", "check":''')
 
 if __name__ == '__main__':
     for v in sys.argv[2:]:
-        assert v in ('old', 'swift', 'new', 'before-alert', 'before-nested', 'parallel', 'pipeline', 'extras')
+        assert v in ('old', 'swift', 'new', 'shipping', 'before-alert', 'before-nested', 'parallel', 'pipeline', 'extras')
         build(Path(sys.argv[1]), v)

@@ -3,12 +3,20 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 out="$(cd "$1" && pwd)"
 dir="$out/appsrc"
+variant=G
+if [[ "${LEAF_MIXED_TRIAL:-}" == "1" ]]; then variant=D; fi
 cp Sources/ReaderCore/*.swift "$dir/Sources/ReaderCore/"
 cp Sources/Leafglide/{Desk,FolderMatches}.swift "$dir/Sources/Leafglide/"
 cp Sources/Leafglide/{LocalFileBenchmark,SearchBenchmark}.swift "$dir/Sources/Leafglide/"
 cd "$dir"
 python3 - <<'PY'
 from pathlib import Path
+import os
+if os.getenv('LEAF_MIXED_TRIAL') == '1':
+    p=Path('Sources/ReaderCore/MarkdownAdapter.swift')
+    s=p.read_text()
+    assert '#if !LEAF_DIRECT_MIXED' in s
+    p.write_text(s.replace('#if !LEAF_DIRECT_MIXED', '#if false'))
 p=Path('Sources/Leafglide/LocalFileBenchmark.swift')
 s=p.read_text().replace('later(stress == nil ? 1.0 : (stress == "S07" ? 1.5 : 0.5))', '''later(Double(ProcessInfo.processInfo.environment["LEAF_SCROLL_WAIT"] ?? "220")! / 1000)''')
 assert 'LEAF_SCROLL_WAIT' in s
@@ -30,4 +38,4 @@ p.write_text(p.read_text().replace('                    type(term)\n','''       
                     }
 '''))
 PY
-LEAF_BENCH=1 LEAF_OUTPUT_DIR="$out/app-D" SIGN_IDENTITY=- bash Scripts/build.sh
+LEAF_BENCH=1 LEAF_OUTPUT_DIR="$out/app-$variant" SIGN_IDENTITY=- bash Scripts/build.sh

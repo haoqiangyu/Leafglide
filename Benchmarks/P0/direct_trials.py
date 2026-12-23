@@ -7,6 +7,7 @@ import random
 from run import FIX, TAGS, invoke, project_files
 
 root = Path(sys.argv[1])
+variant = 'shipping' if os.environ.get('LEAF_SHIPPING') == '1' else 'new'
 inputs = root / 'inputs'
 inputs.mkdir(exist_ok=True)
 for name, tail in [('code', 'end `code`'), ('nested', '- outer\n  - nested'), ('alert', '> [!TIP]\n> read'),
@@ -33,18 +34,19 @@ def check():
         paths.append((f'mixed-{i}', path))
     for name, path in paths:
         expected = invoke(root / 'swift', 'check', path, 2)
-        actual = invoke(root / 'new', 'check', path, 2)
+        actual = invoke(root / variant, 'check', path, 2)
         assert len(expected) == 2 and actual == expected, (name, expected, actual)
         print(json.dumps(dict(sample=name, modes=actual)), flush=True)
 
 
 def timing():
+    order = ["swift" if variant == "shipping" else "old", variant]
     samples = sys.argv[3:] or ['C01', 'C03', 'C07', 'S01', 'S03', 'S04', 'S06', 'S08', 'S09', 'S11', 'S15', 'S17',
                                'code', 'nested', 'html', 'alert', 'image']
     for r in range(int(os.environ.get("LEAF_CORE_BATCHES", "10"))):
         for name in samples:
             path = (FIX if name[0].isupper() else inputs) / (name + '.md')
-            for v in (['old', 'new'] if r % 2 == 0 else ['new', 'old']):
+            for v in (order if r % 2 == 0 else reversed(order)):
                 rows = invoke(root / v, 'core', path, 3)
                 assert len(rows) == 3
                 for i, row in enumerate(rows):

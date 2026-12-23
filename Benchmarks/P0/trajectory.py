@@ -19,7 +19,7 @@ def locked():
 
 def trial(sample, file, wait, display):
     require_foreground()
-    app = args.root.resolve() / 'app-D/LeafglideBench.app'
+    app = args.root.resolve() / ('app-G' if shipping else 'app-D') / 'LeafglideBench.app'
     env = dict(LEAF_ALLOW_FOREGROUND='1', LEAF_LOCAL='1', LEAF_PROFILE='1', LEAF_SCROLL_WAIT=str(wait))
     if display:
         env['LEAF_LOCAL_HZ'] = '120'
@@ -62,13 +62,14 @@ parser.add_argument('--directory', type=Path, help='optional read-only real corp
 parser.add_argument('--fixtures', nargs='*', default=['C03', 'C06', 'S05', 'S02'])
 parser.add_argument('--repeat', type=int, default=1)
 args = parser.parse_args()
+shipping = os.environ.get('LEAF_SHIPPING') == '1'
 docs = [(name, None) for name in args.fixtures]
 if args.directory:
     for i, file in enumerate(candidates(args.directory), 1):
         if args.mode == 'check':
             original = identity(file)
             expected = invoke(args.root/'swift', 'check', file, 2)
-            assert expected == invoke(args.root/'new', 'check', file, 2)
+            assert expected == invoke(args.root/('shipping' if shipping else 'new'), 'check', file, 2)
             assert original == identity(file)
             print(json.dumps(dict(sample=f'D{i:02}', modes=len(expected), equal=True)), flush=True)
         elif i in [1, 2, 7]:

@@ -21,7 +21,7 @@ if sys.argv[2] == 'build':
         source = Path('Sources')/path
         text = source.read_text()
         assert text.count(before) == 1
-        (work/source).write_text(text.replace(before, after))
+        (work/source).write_text(text.replace(before, after).replace('#if !LEAF_DIRECT_MIXED', '#if false'))
     path = Path('Sources/Leafglide/Benchmark.swift')
     src = path.read_text()
     src = src.replace('            let hits = Search.matches(in: doc.body, query: "GLIDE-END")', '''            let delay = Double(ProcessInfo.processInfo.environment["PROBE_WAIT"] ?? "0")!

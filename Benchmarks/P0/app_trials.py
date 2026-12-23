@@ -1,4 +1,4 @@
-"""Run inside the isolated signed A and D bundles only. No real user files."""
+"""Run inside the isolated signed benchmark bundles only. No real user files."""
 import json
 import os
 from pathlib import Path
@@ -13,6 +13,8 @@ require_foreground()
 
 
 def run(v, mode, sample, rounds, tag, **values):
+    if v == 'D' and os.environ.get('LEAF_SHIPPING') == '1':
+        v = 'G'
     app = root / f'app-{v}/LeafglideBench.app/Contents/MacOS/Leafglide'
     lock = b'"CGSSessionScreenIsLocked"=Yes' in subprocess.check_output(['ioreg', '-n', 'Root', '-d1'])
     env = dict(os.environ, LEAF_FIXTURES=sample, LEAF_ROUNDS=str(rounds), **values)

@@ -58,8 +58,13 @@ public enum MarkdownAdapter {
             return snapshot
         }
         if compact, let parts = try p.continuousBlocks(cancelled: cancelled) ?? p.sections(cancelled: cancelled) {
-            if let builder = try buildSections(parts, p, source, preserveBreaks, blockLimit,
-                                                directParagraphs && blockLimit == nil, cancelled) {
+            var direct = directParagraphs && blockLimit == nil
+            #if !LEAF_DIRECT_MIXED
+                // Keep mixed compacted worker documents on the established
+                // path pending display validation of immediate search jumps.
+                if source.prefersWorker && p.restoredCount > 0 && !p.plainRows.isEmpty { direct = false }
+            #endif
+            if let builder = try buildSections(parts, p, source, preserveBreaks, blockLimit, direct, cancelled) {
                 return try finish(builder)
             }
             return try parse(
