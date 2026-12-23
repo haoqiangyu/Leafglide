@@ -128,12 +128,6 @@ private struct DirectTree {
                     }
                 }
             case CMARK_NODE_BLOCK_QUOTE:
-                // Alerts may be assembled from several inline nodes. Only
-                // accept a plain non-marker prefix for the first paragraph.
-                guard let first = cmark_node_first_child(node), let text = cmark_node_first_child(first),
-                    cmark_node_get_type(text) == CMARK_NODE_TEXT,
-                    let literal = cmark_node_get_literal(text), literal.pointee != 0, literal.pointee != 91
-                else { return nil }
                 for p in children(node) {
                     guard cmark_node_get_type(p) == CMARK_NODE_PARAGRAPH, try checkInline(p) else { return nil }
                 }
@@ -218,17 +212,78 @@ private struct DirectTree {
             remaining -= 1
             switch cmark_node_get_type(node) {
             case CMARK_NODE_TEXT, CMARK_NODE_CODE, CMARK_NODE_SOFTBREAK, CMARK_NODE_LINEBREAK: continue
-            case CMARK_NODE_EMPH, CMARK_NODE_STRONG, CMARK_NODE_LINK: break
-            case CMARK_NODE_IMAGE:
-                if let alt = cmark_node_first_child(node),
-                    cmark_node_get_type(alt) != CMARK_NODE_TEXT || cmark_node_next(alt) != nil { return false }
-                continue
+            case CMARK_NODE_EMPH, CMARK_NODE_STRONG, CMARK_NODE_LINK, CMARK_NODE_IMAGE: break
             default:
                 guard strcmp(cmark_node_get_type_string(node), "strikethrough") == 0 else { return false }
             }
             guard try checkInline(node, depth: depth + 1) else { return false }
         }
         return true
+    }
+
+    // swift-markdown's plainText keeps delimiters for inline code and
+    // strikethrough, but strips emphasis and link destinations. This is used
+    // only for image alternatives and ambiguous alert prefixes.
+    private func plainText(_ parent: Node) throws -> String {
+        var result = ""
+        func append(_ parent: Node) throws {
+            for node in children(parent) {
+                if builder.cancelled() { throw CancellationError() }
+                switch cmark_node_get_type(node) {
+                case CMARK_NODE_TEXT: result += String(cString: cmark_node_get_literal(node))
+                case CMARK_NODE_CODE: result += "`" + String(cString: cmark_node_get_literal(node)) + "`"
+                case CMARK_NODE_SOFTBREAK: result += " "
+                case CMARK_NODE_LINEBREAK: result += "\n"
+                case CMARK_NODE_EMPH, CMARK_NODE_STRONG, CMARK_NODE_LINK, CMARK_NODE_IMAGE:
+                    try append(node)
+                default:
+                    // checkInline already verified the extension type.
+                    result += "~"
+                    try append(node)
+                    result += "~"
+                }
+            }
+        }
+        try append(parent)
+        return result
+    }
+
+    private func quote(_ block: Node) throws {
+        var alert = ""
+        if let first = cmark_node_first_child(block), let child = cmark_node_first_child(first) {
+            if cmark_node_get_type(child) != CMARK_NODE_TEXT || cmark_node_get_literal(child).pointee == 91 {
+                alert = Builder.alertName(try plainText(first))
+            }
+        }
+        for p in children(block) {
+            if !alert.isEmpty { builder.alertMarker = "[!" + alert + "]" }
+            try paragraph(p, kind: .quote(alert))
+            builder.alertMarker = nil
+        }
+    }
+
+    private func image(_ node: Node) throws {
+        let start = builder.count
+        let first = cmark_node_first_child(node)
+        let alt: String
+        if let first, cmark_node_get_type(first) == CMARK_NODE_TEXT, cmark_node_next(first) == nil {
+            alt = String(cString: cmark_node_get_literal(first))
+        } else {
+            alt = try plainText(node)
+        }
+        let label = section.unprotect(alt)
+        builder.addImage(path: section.unprotect(String(cString: cmark_node_get_url(node))), alt: label)
+        func edge(_ child: Node) -> Range<Int> {
+            let ticks = cmark_node_get_type(child) == CMARK_NODE_CODE ? Int(cmark_node_get_backtick_count(child)) : 0
+            return bytes(child, ticks: ticks) ?? 0..<0
+        }
+        if builder.keepPositions, !label.isEmpty, let first, let last = cmark_node_last_child(node) {
+            let lower = edge(first).lowerBound
+            let upper = edge(last).upperBound
+            if lower < upper {
+                builder.mappings.append(Mapping(bytes: lower..<upper, logical: NSRange(location: start, length: builder.count - start)))
+            }
+        }
     }
 
     func write(_ root: Node) throws {
@@ -253,7 +308,7 @@ private struct DirectTree {
                 let info = cmark_node_get_fence_info(node).map { String(cString: $0) } ?? ""
                 try builder.endCodeBlock(info: info, code: String(cString: cmark_node_get_literal(node)), bytes: bytes(node) ?? 0..<0)
             case CMARK_NODE_BLOCK_QUOTE:
-                for p in children(node) { try paragraph(p, kind: .quote("")) }
+                try quote(node)
             case CMARK_NODE_LIST:
                 try writeList(node, depth: 1)
             default:
@@ -298,8 +353,7 @@ private struct DirectTree {
             switch cmark_node_get_type(node) {
             case CMARK_NODE_TEXT:
                 let value = String(cString: cmark_node_get_literal(node))
-                if let span = bytes(node) { builder.mappedText(value, bytes: span) }
-                else { builder.text(value) }
+                builder.inlineText(value, range: bytes(node))
             case CMARK_NODE_CODE:
                 let ticks = Int(cmark_node_get_backtick_count(node))
                 builder.inlineCode(String(cString: cmark_node_get_literal(node)), bytes: bytes(node, ticks: ticks) ?? 0..<0)
@@ -315,12 +369,7 @@ private struct DirectTree {
                     builder.mark(start, .link(section.unprotect(url)))
                 }
             case CMARK_NODE_IMAGE:
-                let alt = cmark_node_first_child(node)
-                let label = section.unprotect(alt.map { String(cString: cmark_node_get_literal($0)) } ?? "")
-                builder.addImage(path: section.unprotect(String(cString: cmark_node_get_url(node))), alt: label)
-                if !label.isEmpty, let alt, let range = bytes(alt), !range.isEmpty {
-                    builder.mappings.append(Mapping(bytes: range, logical: NSRange(location: start, length: builder.count - start)))
-                }
+                try image(node)
             default:
                 try inline(node)
                 let kind = cmark_node_get_type(node)

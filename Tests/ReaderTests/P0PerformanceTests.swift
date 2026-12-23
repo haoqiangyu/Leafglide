@@ -60,7 +60,7 @@ final class P0PerformanceTests: XCTestCase {
     }
 
     func testLateFallbackLeavesPreviousSectionsIntact() throws {
-        for tail in ["- outer\n  > nested quote", "> [!TIP]\n> warning", "![*styled*](a.png)"] {
+        for tail in ["- outer\n  > nested quote", "> # Heading", "> text\n>\n> - list"] {
             let source = try input(paragraphs + tail)
             let plan = try Protection(source)
             let parts = try XCTUnwrap(plan.sections())
@@ -80,6 +80,17 @@ final class P0PerformanceTests: XCTestCase {
         try assertEquivalent(input(paragraphs + "<b>html</b>"))
     }
 
+    func testIndentedFenceKeepsUnsplitFallback() throws {
+        let source = try input(paragraphs + "- item\n\n  ```\n  code\n  ```")
+        let plan = try Protection(source)
+        XCTAssertNil(try plan.sections())
+        let direct = Builder(source, plan, false, { false })
+        XCTAssertNil(try direct.appendDirectSection(plan, part: nil, initialCount: 0))
+        XCTAssertTrue(direct.blocks.isEmpty)
+        XCTAssertTrue(direct.body.isEmpty)
+        try assertEquivalent(source)
+    }
+
     func testDirectMixedBlocksAndProtectedOffsets() throws {
         let inputText = """
         # 标题
@@ -97,6 +108,15 @@ final class P0PerformanceTests: XCTestCase {
 
              a second paragraph
         - [ ] task
+
+        ![*styled* ~~remove~~ [caption](link) `code`](p.png)
+
+        > [!TIP]
+        > **word**
+        >
+        > more
+
+        > **[!NOTE]** important
 
         > quote
         >

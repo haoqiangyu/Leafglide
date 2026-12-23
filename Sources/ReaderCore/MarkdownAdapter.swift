@@ -507,8 +507,7 @@ final class Builder {
             var alert = ""
             for (i, child) in node.children.enumerated() {
                 if i == 0, let p = child as? Paragraph {
-                    for key in ["NOTE", "TIP", "IMPORTANT", "WARNING", "CAUTION"]
-                    where p.plainText.hasPrefix("[!\(key)]") { alert = key }
+                    alert = Self.alertName(p.plainText)
                 }
                 try walk(child, depth: depth, prefix: prefix, quote: alert)
             }
@@ -863,26 +862,37 @@ final class Builder {
         }
     }
 
+    static func alertName(_ text: String) -> String {
+        for key in ["NOTE", "TIP", "IMPORTANT", "WARNING", "CAUTION"]
+        where text.hasPrefix("[!\(key)]") { return key }
+        return ""
+    }
+
     private func inlineText(_ t: Markdown.Text) {
-        let start = count
-        let location = t.range
-        let bytes = byteRange(location)
-        if !protected.decodedLines.isEmpty, let line = location?.lowerBound.line,
-            let entry = protected.decodedLine(line)
-        {
-            mappedText(entry.text, bytes: bytes)
-        } else if let alert = alertMarker, t.string.hasPrefix(alert) {
+        if !protected.decodedLines.isEmpty, let line = t.range?.lowerBound.line,
+            let entry = protected.decodedLine(line) {
+            mappedText(entry.text, bytes: byteRange(t.range))
+            alertMarker = nil
+        } else {
+            inlineText(t.string, range: t.range.map { byteRange($0) })
+        }
+    }
+
+    func inlineText(_ value: String, range: Range<Int>?) {
+        if let alert = alertMarker, value.hasPrefix(alert) {
+            let start = count
+            let bytes = range ?? 0..<0
             add(String(alert.dropFirst(2).dropLast()), .strong)
             let end = min(bytes.lowerBound + alert.utf8.count, bytes.upperBound)
             if keepPositions {
                 mappings.append(
                     Mapping(bytes: bytes.lowerBound..<end, logical: NSRange(location: start, length: count - start)))
             }
-            mappedText(String(t.string.dropFirst(alert.count)), bytes: end..<bytes.upperBound)
-        } else if location != nil {
-            mappedText(t.string, bytes: bytes)
+            mappedText(String(value.dropFirst(alert.count)), bytes: end..<bytes.upperBound)
+        } else if let range {
+            mappedText(value, bytes: range)
         } else {
-            text(t.string)
+            text(value)
         }
         alertMarker = nil
     }
