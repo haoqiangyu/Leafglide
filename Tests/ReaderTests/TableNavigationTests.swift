@@ -13,6 +13,28 @@ extension RenderingTests {
         XCTAssertTrue(view.handle(event))
     }
 
+    @MainActor func testEscapeClearsOneSelectionAndLeavesAnIdleReaderAlone() throws {
+        let doc = try parse("| A | B |\n|---|---|\n| x | |")
+        guard case .table(let grid) = doc.blocks.first?.kind else { return XCTFail() }
+        let view = reader()
+        defer { view.closeDocument() }
+        view.show(doc, source: false, style: ReadingStyle(), anchor: nil)
+        var releases = 0
+        view.onBusy = { if !$0 { releases += 1 } }
+        XCTAssertFalse(view.cancelSelection())
+        view.cell = grid.rows[1][1]
+        XCTAssertEqual(view.selection.length, 0)
+        XCTAssertTrue(view.cancelSelection())
+        XCTAssertNil(view.cell)
+        XCTAssertFalse(view.cancelSelection())
+        XCTAssertEqual(releases, 1)
+        view.selectAll(true)
+        XCTAssertTrue(view.cancelSelection())
+        XCTAssertEqual(view.selection.length, 0)
+        XCTAssertFalse(view.cancelSelection())
+        XCTAssertEqual(releases, 2)
+    }
+
     @MainActor func testTableMenuUsesFocusedReaderAndEscapeReturnsDocumentScope() throws {
         let doc = try parse("before\n\n| A | B | C |\n|---|---|---|\n| 猫 | | 👩🏽‍💻 |\n| a | b | c |\n\nafter")
         let v = reader()

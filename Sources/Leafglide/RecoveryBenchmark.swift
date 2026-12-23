@@ -204,7 +204,9 @@
             desk.reconnect(next, replacing: path, tab: tab.id)
             desk.cancel()
             require(desk.active.url == path && desk.doc?.revision == saved)
-            desk.reconnect(next, replacing: path, tab: tab.id)
+            try FileManager.default.removeItem(at: next)
+            desk.saveRecoveryCopy(desk.doc!.source, to: next, replacing: path, tab: tab.id)
+            try await wait { tab.url == next }
             try await opened()
             require(tab === desk.active && desk.active.url == next && desk.tabs.count == 1)
             require(desk.doc?.source.digest == old && desk.doc?.revision != saved)

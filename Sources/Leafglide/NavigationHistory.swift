@@ -68,7 +68,7 @@ struct HistoryDestination {
         return rows
     }
 
-    static func search(_ input: String, rows: [Self], cancelled: () -> Bool) throws -> JumpQuery {
+    static func search(_ input: String, rows: [Self], exact: Bool = false, cancelled: () -> Bool) throws -> JumpQuery {
         let key = input.trimmingCharacters(in: .whitespacesAndNewlines)
         if key.isEmpty { return .all }
         let length = key.utf16.count
@@ -76,7 +76,7 @@ struct HistoryDestination {
         for (i, row) in rows.enumerated() {
             if cancelled() { throw CancellationError() }
             if [row.title, row.detail, row.path].contains(where: {
-                length <= 8 * $0.utf16.count && $0.range(of: key, options: [.caseInsensitive, .widthInsensitive]) != nil
+                length <= 8 * $0.utf16.count && $0.range(of: key, options: exact ? .widthInsensitive : [.caseInsensitive, .widthInsensitive]) != nil
             }) { indices.append(i) }
         }
         return .matches(indices)

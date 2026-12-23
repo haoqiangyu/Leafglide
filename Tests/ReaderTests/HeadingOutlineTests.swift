@@ -31,6 +31,33 @@ final class HeadingOutlineTests: XCTestCase {
         }
     }
 
+    func testCaseSensitiveTitleAndHighlights() throws {
+        let text = "# LeafＡ\n# leafA\n# LEAFA"
+        let doc = try MarkdownAdapter.parse(Source(Data(text.utf8), url: URL(fileURLWithPath: "/outline.md")))
+        XCTAssertEqual(try HeadingOutline(filter: "LeafA", headings: doc.headings).matchRows.count, 3)
+        let exact = try HeadingOutline(filter: "LeafA", headings: doc.headings, exact: true)
+        XCTAssertEqual(exact.matchRows, [0])
+        XCTAssertEqual(exact.preview(at: 0)?.match, "LeafＡ")
+    }
+
+    func testFilteredPathsKeepOnlyAncestorsAndLiteralMatches() throws {
+        let text = "# Other\n# A\n### Group\n#### :12 Café\n### Skip\n## :12\n### :12\n# B\n## ：12"
+        let doc = try MarkdownAdapter.parse(Source(Data(text.utf8), url: URL(fileURLWithPath: "/outline.md")))
+        let outline = try HeadingOutline(filter: ":12", headings: doc.headings)
+        XCTAssertEqual(outline.indices.map(outline.headingIndex), [1, 2, 3, 5, 6, 7, 8])
+        XCTAssertEqual(outline.matchRows, [2, 3, 4, 6])
+        XCTAssertNil(outline.preview(at: 0))
+        XCTAssertEqual(outline.preview(at: 6)?.match, "：12")
+        XCTAssertNil(outline.row(forHeading: 0))
+        XCTAssertNil(outline.row(forHeading: 4))
+        XCTAssertEqual(outline.row(forHeading: 8), 6)
+        XCTAssertFalse(outline.hasChildren(at: 0))
+        let empty = try HeadingOutline(filter: "nothing", headings: doc.headings)
+        XCTAssertTrue(empty.isEmpty)
+        XCTAssertNil(empty.row(forHeading: 1))
+        XCTAssertThrowsError(try HeadingOutline(filter: "A", headings: doc.headings, cancelled: { true }))
+    }
+
     func testNestedSkippedLevelsAndEveryFoldCombination() throws {
         let doc = try document([1, 3, 5, 6, 2, 4, 2, 3, 1, 5])
         for mask in 0..<(1 << doc.headings.count) {

@@ -35,3 +35,4 @@ Benchmarks/*
 !Benchmarks/token_scan.py
 !Benchmarks/TokenProbe.swift
 !Benchmarks/build_token_probe.sh
+/tmp/

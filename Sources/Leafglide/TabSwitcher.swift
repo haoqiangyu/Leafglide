@@ -81,6 +81,16 @@ struct TabSwitcher: NSViewRepresentable {
     }
 }
 
+// Bundled guides live in Resources or a language-specific .lproj directory.
+// Keep implementation paths out of document lists, but retain the URL for Finder.
+extension URL {
+    func readerFolder(fullPath: Bool = false) -> String {
+        if path.hasPrefix(Bundle.main.bundlePath + "/") { return "Leafglide" }
+        let folder = deletingLastPathComponent()
+        return fullPath ? folder.path : folder.lastPathComponent
+    }
+}
+
 // SwiftUI can keep lazy rows after removal. A row must not retain a Tab's
 // query, history, selections or the entire prior array of open documents.
 struct TabLabel: Identifiable {
@@ -102,12 +112,14 @@ extension Desk {
             TabLabel(id: tab.id, url: tab.url, parent: context.parent, position: context.position)
         }
         jump?.refreshTabs()
+        if app.desks.contains(where: { $0 === self }) { app.refreshDocumentSearches() }
     }
 
     func tabMenu() -> NSMenu {
         let menu = NSMenu()
-        for tab in tabLabels {
-            let item = menu.addItem(withTitle: tab.title, action: #selector(chooseTab(_:)), keyEquivalent: "")
+        for (index, tab) in tabLabels.enumerated() {
+            let key = index < 8 ? String(index + 1) : (index == tabLabels.count - 1 ? "9" : "")
+            let item = menu.addItem(withTitle: tab.title, action: #selector(chooseTab(_:)), keyEquivalent: key)
             item.target = self
             item.representedObject = tab.id
             item.toolTip = tab.url?.path

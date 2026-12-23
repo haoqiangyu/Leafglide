@@ -15,7 +15,7 @@
         }
         func fail(_ stage: String) -> Never {
             print(
-                "JUMP_FAIL", stage, measurements, desk.jump?.count ?? -1, desk.jump?.selection ?? -1,
+                "JUMP_FAIL", stage, measurements, desk.outline.matchRows.count, desk.outlineMatch,
                 window.firstResponder.map { String(describing: Swift.type(of: $0)) } ?? "-")
             fflush(stdout)
             exit(5)
@@ -75,16 +75,16 @@
             guard let editor else { fail("editor") }
             editor.insertText(query, replacementRange: NSRange(location: 0, length: editor.string.utf16.count))
         }
-        func open() async throws -> JumpSession {
+        func open(line: Bool = false) async throws {
             let t = CACurrentMediaTime()
-            shortcut("j", 38)
+            shortcut(line ? "l" : "j", line ? 37 : 38)
             try await wait("focus") {
-                self.editor != nil && self.desk.jump?.field?.currentEditor() === self.editor
+                guard let field = self.editor?.delegate as? NSTextField,
+                    let query = field.delegate as? QueryField.Coordinator else { return false }
+                return query.outline != line && query.current === self.desk
             }
-            guard let session = desk.jump else { fail("open") }
             draw()
             measurements["focusMs"] = max(measurements["focusMs"] ?? 0, (CACurrentMediaTime() - t) * 1000)
-            return session
         }
         func run(_ mode: String) async {
             do { try await exercise(mode) } catch { fail("run") }
@@ -114,74 +114,53 @@
                 guard desk.outline.count < h.count else { fail("collapse") }
             }
             let initial = desk.reader.visibleAnchor
-            let first = try await open()
-            try await Task.sleep(nanoseconds: 80_000_000)
-            draw()
-            guard first.count == h.count else { fail("outline count") }
-            if mode == "capture" {
-                if name == "C03" { type("文档目录 37") }
-                if name == "C06" { type(":9999") }
-                try await wait("display") { !first.searching && first.result != nil }
-                try await Task.sleep(nanoseconds: 220_000_000)
-                draw()
-                Bench.shared.capture(desk)
-                type("")
-                try await wait("reset") {
-                    first.result == .all && (h.isEmpty || first.table?.numberOfRows == h.count)
-                }
-            }
             if !h.isEmpty {
-                let end = h.count - (name == "S20" || name == "S01" || name == "S21" ? 2 : 1)
-                guard let table = first.table, table.numberOfRows == h.count else { fail("all rows") }
-                measurements["rows"] = Double(table.rows(in: table.visibleRect).length)
-                measurements["column"] = table.tableColumns[0].width
-                guard measurements["rows"]! > 0, measurements["rows"]! <= 8, measurements["column"]! > 400 else {
-                    fail("viewport")
+                try await open()
+                guard desk.outlineSearchVisible && desk.jump == nil else { fail("outline focus") }
+                if mode == "capture" && name != "C06" {
+                    if name == "C03" { type("文档目录 37") }
+                    try await wait("display") { !self.desk.filteringOutline }
+                    try await Task.sleep(nanoseconds: 220_000_000)
+                    draw()
+                    Bench.shared.capture(desk)
+                    type("")
                 }
+                let end = h.count - (name == "S20" || name == "S01" || name == "S21" ? 2 : 1)
                 if let editor {
                     editor.setMarkedText(
                         "pin", selectedRange: NSRange(location: 3, length: 0),
                         replacementRange: NSRange(location: 0, length: 0))
-                    guard editor.hasMarkedText(), first.query.isEmpty else { fail("composition") }
+                    guard editor.hasMarkedText(), desk.outlineFilter.isEmpty else { fail("composition") }
                     editor.insertText("拼", replacementRange: NSRange(location: 0, length: 3))
-                    guard first.query == "拼" else { fail("commit composition") }
+                    guard desk.outlineFilter == "拼" else { fail("commit composition") }
                 }
                 let f = CACurrentMediaTime()
                 for i in 0..<30 { type("cancel-\(i)") }
                 type("no such heading 4762")
-                try await wait("empty") { !first.searching && first.result != nil }
-                guard first.count == 0 else { fail("stale result") }
+                try await wait("empty") { !self.desk.filteringOutline }
+                guard desk.outline.matchRows.isEmpty else { fail("stale result") }
                 measurements["burstMs"] = (CACurrentMediaTime() - f) * 1000
                 let term = name == "S21" ? "headingtail" : name == "S01" ? "项目" : h[end].title
                 let t = CACurrentMediaTime()
                 type(term)
-                try await wait("filter") {
-                    !first.searching && first.result != nil && first.table?.numberOfRows == first.count
-                }
+                try await wait("filter") { !self.desk.filteringOutline }
                 draw()
                 measurements["filterMs"] = (CACurrentMediaTime() - t) * 1000
-                measurements["hits"] = Double(first.count)
-                guard first.count > 0, first.headingIndex(first.count - 1) == end else { fail("end index") }
-                if first.count > 7 {
-                    key("\u{f72d}", 121)
-                    guard first.selection == 7 else { fail("page down") }
-                    key("\u{f72c}", 116)
-                    guard first.selection == 0 else { fail("page up") }
-                }
-                if first.count > 1 {
+                let matches = desk.outline.matchRows
+                measurements["hits"] = Double(matches.count)
+                guard let last = matches.last, desk.outline.headingIndex(at: last) == end else { fail("end index") }
+                if matches.count > 1 {
                     key("\u{f701}", 125)
-                    guard first.selection == 1 else { fail("down") }
+                    guard desk.outlineMatch == 1 else { fail("down") }
                     key("\u{f700}", 126)
-                    guard first.selection == 0 else { fail("up") }
+                    guard desk.outlineMatch == 0 else { fail("up") }
                     key("\u{f72b}", 119)
-                    guard first.selection == first.count - 1 else { fail("end") }
+                    guard desk.outlineMatch == matches.count - 1 else { fail("end") }
                 }
                 shortcut("a", 0)
                 try await Task.sleep(nanoseconds: 120_000_000)
                 draw()
-                guard let results = first.table, results.selectedRow == first.count - 1,
-                    NSLocationInRange(results.selectedRow, results.rows(in: results.visibleRect))
-                else { fail("last row reveal") }
+                guard desk.outlineCursor == last else { fail("last row") }
                 guard editor?.selectedRange().length == term.utf16.count, !desk.busy else { fail("field select") }
                 let start = CACurrentMediaTime()
                 key("\r", 36)
@@ -199,15 +178,16 @@
                 shortcut("]", 30)
                 try await wait("forward action") { self.desk.headingIndex == end }
                 guard desk.headingIndex == end else { fail("forward") }
-            } else {
-                key("\u{1b}", 53)
-                guard desk.jump == nil else { fail("empty cancel") }
+                desk.closeOutlineSearch()
             }
-            let second = try await open()
+            try await open(line: true)
             type(":99999999999999999999999999999999")
-            try await wait("invalid") { second.result == .invalidLine }
             key("\r", 36)
-            guard desk.jump === second else { fail("invalid return") }
+            guard desk.lineCommand == .invalidLine && desk.find else { fail("invalid return") }
+            if mode == "capture" && (name == "C06" || h.isEmpty) {
+                draw()
+                Bench.shared.capture(desk)
+            }
             let line = max(0, doc.source.lineOffsets.count - 2)
             let start = CACurrentMediaTime()
             type(":\(line+1)")
@@ -219,14 +199,11 @@
             guard desk.reader.sourceLineVisible(line), desk.reader.usesTextKit2 else {
                 fail("line reveal")
             }
-            let action = try await open()
+            try await open(line: true)
             type(":1")
-            try await wait("first line") { action.result == .line(0) && action.table?.numberOfRows == 1 }
-            draw()
-            guard let cell = action.table?.view(atColumn: 0, row: 0, makeIfNecessary: true),
-                cell.accessibilityRole() == .button, cell.accessibilityPerformPress(),
-                desk.jump == nil, desk.reader.sourceLineVisible(0)
-            else { fail("press") }
+            guard desk.lineCommand == .line(0) else { fail("first line") }
+            key("\r", 36)
+            guard !desk.find, desk.reader.sourceLineVisible(0) else { fail("press") }
             shortcut("[", 33)
             try await wait("source back") { self.desk.reader.sourceLineVisible(line) }
             shortcut("[", 33)
@@ -235,9 +212,11 @@
             shortcut("f", 3)
             try await wait("find focus") { self.editor != nil }
             type("needle")
-            _ = try await open()
-            key("\u{1b}", 53)
-            try await wait("find restore") { self.desk.jump == nil && self.editor?.string == "needle" }
+            if !h.isEmpty {
+                try await open()
+                key("\u{1b}", 53)
+                guard !desk.outlineSearchOpen, desk.find, desk.query == "needle" else { fail("find preserved") }
+            }
             key("\u{1b}", 53)
             guard !desk.find, editor == nil else { fail("find cancel") }
             if mode != "local" {
@@ -251,11 +230,11 @@
             }
             measurements["peakMiB"] = Bench.memory(peak: true)
             desk.reader.escapeForCheck()
-            let obsolete = try await open()
+            try await open(line: h.isEmpty)
             type("closed")
             shortcut("t", 17)
             try await wait("new tab") { self.desk.tabs.count == 2 }
-            guard desk.jump == nil, obsolete.current == nil, desk.active.url == nil else { fail("tab isolation") }
+            guard desk.jump == nil, !desk.outlineSearchOpen, desk.outlineFilter.isEmpty, desk.active.url == nil else { fail("tab isolation") }
             shortcut("w", 13)
             try await wait("tab close") { self.desk.doc?.source.url == url && self.desk.tabs.count == 1 }
             try await Task.sleep(nanoseconds: 120_000_000)

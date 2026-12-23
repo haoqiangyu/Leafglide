@@ -5,7 +5,7 @@ private final class OutlineRow: NSTableRowView {
     override var interiorBackgroundStyle: NSView.BackgroundStyle { .normal }
     override func drawSelection(in dirtyRect: NSRect) {
         guard let table = enclosingScrollView?.documentView as? OutlineTable,
-              window?.firstResponder === table else { return }
+              window?.firstResponder === table || table.filterCursor != nil else { return }
         Library.shared.style.greenAccent.withAlphaComponent(0.7).setStroke()
         let ring = NSBezierPath(roundedRect: bounds.insetBy(dx: 8, dy: 1), xRadius: 6, yRadius: 6)
         ring.lineWidth = 1.5
@@ -18,7 +18,9 @@ private final class OutlineCell: NSTableCellView {
     private var version: UInt = 0
     private var index = -1
     private var label: NSAttributedString?
+    private var previewLabel: ((CGFloat) -> NSAttributedString)?
     private var x: CGFloat = 0
+    private var rtl = false
     private var branch = false
     private var collapsed = false
     private var active = false
@@ -49,6 +51,7 @@ private final class OutlineCell: NSTableCellView {
     func clear() {
         owner = nil
         label = nil
+        previewLabel = nil
         toolTip = nil
         active = false
         hover = false
@@ -61,6 +64,16 @@ private final class OutlineCell: NSTableCellView {
         #endif
     }
 
+    override func setFrameSize(_ size: NSSize) {
+        let changed = size.width != bounds.width
+        super.setFrameSize(size)
+        // Only search matches need to recalculate the text around the highlight.
+        if changed, let previewLabel {
+            label = previewLabel(size.width)
+            needsDisplay = true
+        }
+    }
+
     func update(_ table: OutlineTable, _ desk: Desk, _ row: Int) {
         owner = table
         version = table.version
@@ -70,13 +83,29 @@ private final class OutlineCell: NSTableCellView {
         branch = desk.outline.hasChildren(at: row)
         collapsed = branch && desk.active.folded.contains(h.id)
         active = table.current == row
+        rtl = table.language.rightToLeft
         x = 12 + CGFloat(h.level - 1) * 12
         let paragraph = NSMutableParagraphStyle()
+        if rtl { paragraph.alignment = .right }
         paragraph.lineBreakMode = .byTruncatingTail
         let color = active ? desk.library.style.greenAccent : (h.level > 2 ? NSColor.secondaryLabelColor : .labelColor)
-        label = NSAttributedString(string: text, attributes: [
-            .paragraphStyle: paragraph, .foregroundColor: color,
-            .font: NSFont.systemFont(ofSize: 13, weight: active || h.level == 1 ? .semibold : .regular)])
+        let font = NSFont.systemFont(ofSize: 13, weight: active || h.level == 1 ? .semibold : .regular)
+        let attributes: [NSAttributedString.Key: Any] = [
+            .paragraphStyle: paragraph, .foregroundColor: color, .font: font]
+        if let preview = desk.outline.preview(at: row) {
+            let highlight = desk.library.style.greenAccent.withAlphaComponent(0.22)
+            let inset = x + 48
+            previewLabel = { width in
+                let match = preview.outlineLabel(widthLimit: width - inset, font: font)
+                let title = NSMutableAttributedString(string: match.text, attributes: attributes)
+                title.addAttribute(.backgroundColor, value: highlight, range: match.highlight)
+                return title
+            }
+            label = previewLabel?(bounds.width)
+        } else {
+            previewLabel = nil
+            label = NSAttributedString(string: text, attributes: attributes)
+        }
         toolTip = text
         setAccessibilityLabel(L("\(h.level) 级标题，\(text)", "Heading level \(h.level), \(text)"))
         let state = branch ? (collapsed ? L("已折叠", "Collapsed") : L("已展开", "Expanded")) : ""
@@ -109,7 +138,10 @@ private final class OutlineCell: NSTableCellView {
             owner?.perform(index, version: version, fold: true) ?? false
         }]
     }
-    func hitDisclosure(_ point: NSPoint) -> Bool { branch && point.x >= x - 4 && point.x < x + 20 }
+    func hitDisclosure(_ point: NSPoint) -> Bool {
+        let offset = rtl ? bounds.width - point.x : point.x
+        return branch && offset >= x - 4 && offset < x + 20
+    }
 
     override func draw(_ dirtyRect: NSRect) {
         guard label != nil else { return }
@@ -121,14 +153,15 @@ private final class OutlineCell: NSTableCellView {
         }
         if branch {
             let chevron = NSBezierPath()
+            func position(_ offset: CGFloat) -> CGFloat { rtl ? bounds.width - x - offset : x + offset }
             if collapsed {
-                chevron.move(to: NSPoint(x: x + 7, y: center + 3))
-                chevron.line(to: NSPoint(x: x + 10, y: center))
-                chevron.line(to: NSPoint(x: x + 7, y: center - 3))
+                chevron.move(to: NSPoint(x: position(7), y: center + 3))
+                chevron.line(to: NSPoint(x: position(10), y: center))
+                chevron.line(to: NSPoint(x: position(7), y: center - 3))
             } else {
-                chevron.move(to: NSPoint(x: x + 5, y: center + 1.5))
-                chevron.line(to: NSPoint(x: x + 8.5, y: center - 1.5))
-                chevron.line(to: NSPoint(x: x + 12, y: center + 1.5))
+                chevron.move(to: NSPoint(x: position(5), y: center + 1.5))
+                chevron.line(to: NSPoint(x: position(8.5), y: center - 1.5))
+                chevron.line(to: NSPoint(x: position(12), y: center + 1.5))
             }
             chevron.lineWidth = 1.5
             chevron.lineCapStyle = .round
@@ -136,7 +169,7 @@ private final class OutlineCell: NSTableCellView {
             NSColor.secondaryLabelColor.setStroke()
             chevron.stroke()
         }
-        label?.draw(in: NSRect(x: x + 20, y: center - 9, width: max(0, bounds.width - x - 37), height: 18))
+        label?.draw(in: NSRect(x: rtl ? 17 : x + 20, y: center - 9, width: max(0, bounds.width - x - 37), height: 18))
     }
 }
 
@@ -144,9 +177,10 @@ final class OutlineTable: NSTableView, NSTableViewDataSource, NSTableViewDelegat
     weak var desk: Desk?
     var version: UInt = 0
     var current: Int?
+    var filterCursor: Int?
     var lastFocus: UUID?
     var dark = false
-    var chinese = false
+    var language = ReaderLanguage.english
     private let reuse = NSUserInterfaceItemIdentifier("Leafglide.Outline")
     private let cells = NSHashTable<OutlineCell>.weakObjects()
     private var pendingFold: (version: UInt, row: Int, y: CGFloat)?
@@ -198,14 +232,15 @@ final class OutlineTable: NSTableView, NSTableViewDataSource, NSTableViewDelegat
         savedCursor = nil
         pendingFold = nil
         current = nil
+        filterCursor = nil
         deselectAll(nil)
         reloadData()
         for cell in cells.allObjects { cell.clear() }
     }
 
     @discardableResult func perform(_ row: Int, version: UInt, fold: Bool) -> Bool {
-        guard let desk, version == self.version, desk.outlineVersion == version, desk.sidebar,
-              !desk.files, !desk.showingResults, desk.jump == nil, desk.outline.indices.contains(row)
+        guard let desk, version == self.version, desk.outlineVersion == version, desk.outlineVisible,
+              !desk.filteringOutline, desk.jump == nil, desk.outline.indices.contains(row)
         else { return false }
         let heading = desk.outline[row]
         if fold {
@@ -215,7 +250,7 @@ final class OutlineTable: NSTableView, NSTableViewDataSource, NSTableViewDelegat
             desk.refreshOutline()
             pendingFold = (desk.outlineVersion, row, y)
         } else {
-            desk.visit(heading)
+            desk.visitOutlineRow(row)
         }
         return true
     }
@@ -237,15 +272,22 @@ final class OutlineTable: NSTableView, NSTableViewDataSource, NSTableViewDelegat
         selectRowIndexes(IndexSet(integer: index), byExtendingSelection: false)
         scrollRowToVisible(index)
     }
+    func cancelNavigation() {
+        guard let desk else { return }
+        if desk.outlineSearchVisible {
+            desk.closeOutlineSearch()
+        } else {
+            if let current { cursor(current) } else { deselectAll(nil) }
+            desk.reader.takeFocus()
+        }
+    }
     override func keyDown(with event: NSEvent) {
         guard let desk, desk.outlineVersion == version, !desk.outline.isEmpty else { return }
         let row = selectedRow >= 0 ? selectedRow : current ?? 0
         guard desk.outline.indices.contains(row) else { return }
         switch event.keyCode {
         case 36, 76, 49: perform(row, version: version, fold: false)
-        case 53:
-            if let current { cursor(current) } else { deselectAll(nil) }
-            desk.reader.takeFocus()
+        case 53: cancelNavigation()
         case 115: cursor(0)
         case 119: cursor(numberOfRows - 1)
         case 116, 121, 125, 126:
@@ -253,13 +295,14 @@ final class OutlineTable: NSTableView, NSTableViewDataSource, NSTableViewDelegat
             let next = row + (event.keyCode == 116 || event.keyCode == 126 ? -step : step)
             cursor(min(max(0, next), numberOfRows - 1))
         case 123, 124:
+            let expand = event.keyCode == (language.rightToLeft ? 123 : 124)
             let h = desk.outline[row]
             let parent = desk.outline.hasChildren(at: row)
-            if parent && desk.active.folded.contains(h.id) == (event.keyCode == 124) {
+            if parent && desk.active.folded.contains(h.id) == expand {
                 perform(row, version: version, fold: true)
-            } else if event.keyCode == 124 && parent {
+            } else if expand && parent {
                 cursor(row + 1)
-            } else if event.keyCode == 123, let ancestor = desk.doc?.headingParent(desk.outline.headingIndex(at: row)) {
+            } else if !expand, let ancestor = desk.doc?.headingParent(desk.outline.headingIndex(at: row)) {
                 cursor(desk.outline.floorIndex(ancestor.block) { $0.block })
             }
         default: super.keyDown(with: event)
@@ -267,10 +310,12 @@ final class OutlineTable: NSTableView, NSTableViewDataSource, NSTableViewDelegat
     }
     func sync(_ model: OutlineList) {
         let desk = model.desk
-        let reload = self.desk !== desk || version != model.version || dark != model.dark || chinese != model.chinese
+        let reload = self.desk !== desk || version != model.version || dark != model.dark || language != model.language
         let focus = model.focus != nil && lastFocus != model.focus
         let prior = current
-        guard reload || prior != model.active || focus else { return }
+        let moved = filterCursor != model.cursor
+        guard reload || prior != model.active || moved || focus else { return }
+        filterCursor = model.cursor
         // The keyboard cursor is independent of the reading indicator, even
         // when a transient navigation field owns the shared field editor.
         let browsing = !focus && self.desk === desk
@@ -292,7 +337,7 @@ final class OutlineTable: NSTableView, NSTableViewDataSource, NSTableViewDelegat
             self.desk = desk
             version = model.version
             dark = model.dark
-            chinese = model.chinese
+            language = model.language
             setAccessibilityLabel(L("文档目录", "Document outline"))
             for cell in cells.allObjects { cell.clear() }
             reloadData()
@@ -311,7 +356,9 @@ final class OutlineTable: NSTableView, NSTableViewDataSource, NSTableViewDelegat
             scrollRowToVisible(fold.row)
             return
         }
-        if let keep {
+        if let filterCursor {
+            if reload || moved { cursor(filterCursor) }
+        } else if let keep {
             if reload {
                 scroll(NSPoint(x: 0, y: max(0, rect(ofRow: keep.row).minY - keep.y)))
                 cursor(keep.row)
@@ -325,9 +372,9 @@ final class OutlineTable: NSTableView, NSTableViewDataSource, NSTableViewDelegat
         if focus || reload {
             DispatchQueue.main.async { [weak self, weak desk, version, request = model.focus] in
                 guard let self, let desk, self.desk === desk, desk.outlineVersion == version,
-                    desk.sidebar, !desk.files, !desk.showingResults else { return }
+                    desk.outlineVisible else { return }
                 self.sizeLastColumnToFit()
-                if focus, request == desk.outlineFocus, desk.jump == nil, desk.window?.attachedSheet == nil {
+                if focus, desk.sidebar, request == desk.outlineFocus, desk.jump == nil, desk.window?.attachedSheet == nil {
                     self.window?.makeFirstResponder(self)
                     self.cursor(self.current ?? 0)
                 } else if self.selectedRow >= 0 {
@@ -343,9 +390,10 @@ struct OutlineList: NSViewRepresentable {
     let visible: Bool
     let version: UInt
     let active: Int?
+    let cursor: Int?
     let focus: UUID?
     let dark: Bool
-    let chinese: Bool
+    let language: ReaderLanguage
     func makeNSView(context: Context) -> NSScrollView {
         let scroll = NSScrollView()
         scroll.drawsBackground = false

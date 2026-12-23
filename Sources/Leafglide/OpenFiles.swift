@@ -198,7 +198,7 @@ extension App {
         // A late batch may still add background tabs, but cannot change the file tree.
         if focus, let folder = job.folder {
             desk.folder.open(folder)
-            desk.showFolder(focus: false)
+            desk.showFolder()
         }
         // Tab activation clears transient notices, so report skipped items last.
         if focus { desk.reportSkipped(job.dropFailures, multipleFolders: job.multipleFolders) }

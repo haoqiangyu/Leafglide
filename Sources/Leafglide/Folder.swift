@@ -3,6 +3,7 @@ import ReaderCore
 import SwiftUI
 
 final class Folder: ObservableObject {
+    let matches = FolderMatches()
     var ref: Reference?
     var lease: Scope?
     var expanded = Set<URL>()
@@ -20,15 +21,11 @@ final class Folder: ObservableObject {
     #endif
     @Published private(set) var rows = [Entry]()
     private(set) var version: UInt = 0
-    @Published var requestFocus: UUID?
     @Published private(set) var cursor: Int?
-    private var queuedRow = 0
-    private var deferredOpen: (() -> Void)?
     private var revealAfterScan: URL?
     @Published var filter = "" {
         didSet {
             guard filter != oldValue else { return }
-            cancelSubmit()
             revealAfterScan = nil
             schedule(delay: filter.isEmpty ? 0 : 0.055)
         }
@@ -40,41 +37,14 @@ final class Folder: ObservableObject {
     }
     func choose(_ index: Int, version: UInt) {
         guard version == self.version, filter == displayedFilter, rows.indices.contains(index) else { return }
-        deferredOpen = nil
         if cursor != index { cursor = index }
     }
-    func step(_ delta: Int) {
-        if !filter.isEmpty && filter != displayedFilter {
-            deferredOpen = nil
-            queuedRow = min(Tree.rowLimit - 1, max(0, queuedRow + delta))
-            return
-        }
-        guard !rows.isEmpty, filter == displayedFilter else { return }
-        let next = cursor.map { $0 + delta } ?? (delta < 0 ? rows.count - 1 : 0)
-        choose(min(rows.count - 1, max(0, next)), version: version)
-    }
-    func submit(_ action: @escaping () -> Void) {
-        if ready {
-            action()
-        } else if ref != nil && !filter.isEmpty {
-            // Return during the typing delay should wait only for this query.
-            deferredOpen = action
-            if update != nil { schedule(delay: 0) }
-        }
-    }
-    func cancelSubmit() {
-        deferredOpen = nil
-        queuedRow = 0
-    }
     func changingDocument() {
-        cancelSubmit()
         if filter.isEmpty { cursor = nil }
     }
-    func clear(revealing active: URL?) {
-        guard !filter.isEmpty else { return }
-        let entry = active.flatMap(indexOfEntry).map { rows[$0] }
-        filter = ""
-        if let entry { reveal(entry.url, folder: false) }
+    func revealSearchResult(_ url: URL, folder: Bool) {
+        reveal(url, folder: folder)
+        schedule(delay: 0)
     }
     private func reveal(_ url: URL, folder: Bool) {
         guard let root = ref?.url else { return }
@@ -119,10 +89,9 @@ final class Folder: ObservableObject {
         schedule(delay: 0)
     }
     func close() {
+        matches.reset()
         epoch = UUID()
-        requestFocus = nil
         cursor = nil
-        deferredOpen = nil
         revealAfterScan = nil
         version &+= 1
         ref = nil
@@ -140,7 +109,6 @@ final class Folder: ObservableObject {
         error = ""
     }
     private func cancel() {
-        cancelSubmit()
         job?.cancel()
         job = nil
         update?.cancel()
@@ -244,25 +212,16 @@ final class Folder: ObservableObject {
                     DispatchQueue.global(qos: .utility).async { withExtendedLifetime(oldRows) {} }
                 }
                 let retained = target.flatMap(self.indexOfEntry)
-                let requested = self.queuedRow
-                self.queuedRow = 0
-                self.cursor =
-                    retained ?? (filter.isEmpty ? nil : self.rows.indices.last.map { min(requested, $0) })
+                self.cursor = retained ?? (filter.isEmpty ? nil : self.rows.indices.first)
                 if !self.suspended { self.index = result?.index ?? Tree.Index() }
                 if let result {
                     var notices = [String]()
                     if result.truncated { notices.append(L("仅显示前一万项", "First 10,000 items shown")) }
                     if result.incomplete { notices.append(L("部分目录无法读取", "Some folders could not be read")) }
-                    if result.limitedMonitoring {
-                        notices.append(L("部分子目录需手动刷新", "Refresh to update some subfolders"))
-                    }
                     self.error = notices.joined(separator: "\n")
                 } else {
                     self.error = L("无法读取文件夹", "Cannot read folder")
                 }
-                let open = self.deferredOpen
-                self.deferredOpen = nil
-                if previous == nil || retained != nil { open?() }
                 if !self.dirty.isEmpty { self.schedule(delay: 0.06) }
             }
         }
@@ -272,19 +231,14 @@ final class Folder: ObservableObject {
 }
 
 extension Desk {
-    var folderVisible: Bool { sidebar && files && !showingResults && folder.ref != nil && jump == nil }
+    var folderVisible: Bool { sidebarVisible && files && !showingResults && folder.ref != nil && jump == nil }
+    var globalSearchVisible: Bool { jump?.scope == .global }
 
-    func cancelFolderSearch() {
-        guard folderVisible else { return }
-        if folder.filter.isEmpty { reader.takeFocus() } else { folder.clear(revealing: active.url) }
-    }
-
-    func showFolder(focus: Bool) {
-        guard folder.ref != nil else { return }
+    func showFolder() {
+        if globalSearchVisible { jump?.dismiss(restore: false) }
         active.findResults = false
         sidebar = true
         files = true
-        if focus { folder.requestFocus = UUID() }
     }
 
     func openEntry(_ row: Int, version: UInt) {
@@ -296,7 +250,7 @@ extension Desk {
         if entry.folder {
             folder.toggle(entry.url)
         } else {
-            app.open(entry.url, in: self)
+            open(Reference(entry.url))
             if active.url?.standardizedFileURL == entry.url.standardizedFileURL { reader.takeFocus() }
         }
     }

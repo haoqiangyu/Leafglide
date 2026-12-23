@@ -2,19 +2,26 @@ import AppKit
 import ReaderCore
 
 extension HeadingPreview {
-    func jumpLabel() -> (text: String, highlight: NSRange) {
+    func outlineLabel(widthLimit: CGFloat, font: NSFont = .systemFont(ofSize: 13, weight: .medium))
+        -> (text: String, highlight: NSRange)
+    {
         var left = before
-        let rest = match + after
-        // All headings share a 510 pt popup. Leave space for the line number,
-        // cell padding, a persistent scroll bar and the bolder matching text.
-        let font = NSFont.systemFont(ofSize: 13, weight: .medium)
         func width(_ text: String) -> CGFloat { (text as NSString).size(withAttributes: [.font: font]).width }
-        if left.utf8.count > 8 && width(left + rest) > 322 {
-            let tail = left.suffix(8)
-            if tail.startIndex != left.startIndex { left = "…" + tail }
+        if !before.isEmpty && width(before + match) > widthLimit {
+            // Fit the longest suffix on whole character boundaries. HeadingPreview
+            // already bounds the prefix, even for very large Markdown headings.
+            var low = 0, high = before.count
+            while low < high {
+                let count = (low + high + 1) / 2
+                if width("…" + before.suffix(count) + match) <= widthLimit {
+                    low = count
+                } else {
+                    high = count - 1
+                }
+            }
+            left = "…" + before.suffix(low)
         }
-        if !left.isEmpty && width(left + match) > 322 { left = "…" }
         let active = NSRange(location: left.utf16.count, length: match.utf16.count)
-        return (left + rest, active)
+        return (left + match + after, active)
     }
 }

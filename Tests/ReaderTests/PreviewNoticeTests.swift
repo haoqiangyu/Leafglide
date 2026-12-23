@@ -224,7 +224,7 @@ extension QuickLookTests {
         let preview = LeafglidePreview()
         window.contentViewController = preview
         let text = try XCTUnwrap(try body(preview) as? PreviewTextView)
-        let notice = PreviewNotice(Failure.encoding, chinese: true)
+        let notice = PreviewNotice(Failure.encoding, language: .chinese)
         let string = notice.title + "\n" + notice.detail
         let mode = ProcessInfo.processInfo.environment["LEAF_NOTICE_PART"] ?? "button"
         XCTAssertTrue(["plain", "styled", "layout", "button"].contains(mode))

@@ -166,6 +166,17 @@ final class Tile: Flipped {
         piece = reader.model.pieces[index]
         super.init(frame: NSRect(x: 0, y: 0, width: reader.model.width, height: 2))
         configure(reader)
+        if reader.highlightedSourceRow == piece.row { showSourceHighlight(true) }
+    }
+    func showSourceHighlight(_ visible: Bool) {
+        guard piece.block == -1 else { return }
+        if visible {
+            if surface == nil { backing(.systemYellow.withAlphaComponent(0.26)) }
+            surface?.frame = bounds
+        } else {
+            surface?.removeFromSuperview()
+            surface = nil
+        }
     }
     private func configure(_ reader: ReadingView) {
         let s = reader.style
@@ -222,12 +233,18 @@ final class Tile: Flipped {
             // Match search, stacked cells and VoiceOver. The header is row 1.
             let rows = grid.rows.count
             let count = grid.widths.count
-            let tableTitle =
-                piece.first
-                ? s.label(
+            let tableTitle: String
+            if !piece.first {
+                tableTitle = ""
+            } else if s.language == .english {
+                let height = rows == 1 ? "1 row" : "\(rows) rows"
+                let width = count == 1 ? "1 column" : "\(count) columns"
+                tableTitle = "TABLE  ·  \(height)  ×  \(width) (including header)"
+            } else {
+                tableTitle = s.label(
                     "表格  ·  \(rows) 行  ×  \(count) 列（含表头）",
-                    "TABLE  ·  \(rows) \(rows == 1 ? "row" : "rows")  ×  \(count) \(count == 1 ? "column" : "columns") (including header)"
-                ) : ""
+                    "TABLE  ·  \(rows) rows  ×  \(count) columns (including header)")
+            }
             if let col = piece.stackedColumn {
                 if piece.row == 0 && col == 0 && piece.first {
                     tableHeader(tableTitle, rows: rows, columns: count, wide: false)
@@ -832,7 +849,7 @@ final class Tile: Flipped {
             item.target = self
             picker.menu?.addItem(item)
         }
-        let width: CGFloat = style.chinese ? 94 : 108
+        let width = min(max(0, frame.width - 16), max(style.chinese ? 94 : 108, picker.frame.width + 34))
         picker.frame = NSRect(x: frame.width - width - 8, y: 5, width: width, height: 26)
         addSubview(picker)
         var right = width + 14
@@ -842,8 +859,9 @@ final class Tile: Flipped {
             right += 64
         }
         let available = max(0, frame.width - right - 14)
-        let short = style.label("\(rows) 行 × \(columns) 列",
-                                "\(rows) \(rows == 1 ? "row" : "rows") × \(columns) \(columns == 1 ? "col" : "cols")")
+        let short = style.language == .english
+            ? "\(rows) \(rows == 1 ? "row" : "rows") × \(columns) \(columns == 1 ? "col" : "cols")"
+            : style.label("\(rows) 行 × \(columns) 列", "\(rows) rows × \(columns) cols")
         let compact = short.size(withAttributes: [.font: ReadingLabel.captionFont]).width <= available
             ? short : "\(rows) × \(columns)"
         label(title, x: 12, y: 10, width: available, compact: compact)

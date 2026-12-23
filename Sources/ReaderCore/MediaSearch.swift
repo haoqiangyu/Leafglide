@@ -7,6 +7,14 @@ extension ReadingCoordinates {
         query: String, chinese: Bool, exactCase: Bool = false,
         first: ((NSRange) -> Void)? = nil, cancelled: () -> Bool = { false }
     ) -> SearchHits {
+        matches(query: query, language: chinese ? .chinese : .english, exactCase: exactCase,
+                first: first, cancelled: cancelled)
+    }
+
+    public func matches(
+        query: String, language: ReaderLanguage, exactCase: Bool = false,
+        first: ((NSRange) -> Void)? = nil, cancelled: () -> Bool = { false }
+    ) -> SearchHits {
         let objects = document.objects
         let fallbacks = document.imageFallbacks
         guard !query.isEmpty, !cancelled() else { return [] }
@@ -15,8 +23,8 @@ extension ReadingCoordinates {
             return Search.matches(
                 in: text, query: query, exactCase: exactCase, first: first, cancelled: cancelled)
         }
-        let equation = Array((chinese ? "公式" : "Equation").utf16)
-        let chart = Array((chinese ? "Mermaid 图表" : "Mermaid diagram").utf16)
+        let equation = Array(language.text("公式", "Equation").utf16)
+        let chart = Array(language.text("Mermaid 图表", "Mermaid diagram").utf16)
         // Reserve the longest possible canonical expansion, a full cluster
         // and the native scanner's short-tail margin. Unlike separator-based
         // chunking, this also bounds unbroken runs of a single character.

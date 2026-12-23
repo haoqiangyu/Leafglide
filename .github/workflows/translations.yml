@@ -1,0 +1,23 @@
+name: Translations
+
+on:
+  pull_request:
+    paths:
+      - 'Resources/**'
+      - 'Sources/**/*.swift'
+      - 'README.md'
+      - 'docs/README.*.md'
+      - 'Scripts/localizations.py'
+      - '.github/workflows/translations.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 Scripts/localizations.py check

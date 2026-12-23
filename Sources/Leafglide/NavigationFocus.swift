@@ -29,8 +29,6 @@ struct NavigationFocus {
         if let field = control as? NSTextField {
             guard field.isEnabled && field.isEditable else { return false }
             switch field.delegate {
-            case is FolderSearch.Coordinator:
-                guard desk.folderVisible else { return false }
             case let query as QueryField.Coordinator:
                 guard query.current === desk else { return false }
             default:
@@ -47,7 +45,7 @@ struct NavigationFocus {
         }
         switch control {
         case let outline as OutlineTable:
-            guard outline.desk === desk, desk.sidebar, !desk.files, !desk.showingResults, !desk.outline.isEmpty
+            guard outline.desk === desk, desk.outlineVisible, !desk.outline.isEmpty
             else { return false }
         case let table as FolderTable:
             guard table.desk === desk, desk.folderVisible else { return false }

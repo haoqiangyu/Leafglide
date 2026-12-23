@@ -16,7 +16,7 @@ def identities(output):
 
 def choose(found, requested):
     if not found:
-        raise SystemExit("未找到有效的 Developer ID Application 证书及配套私钥。请查看 Scripts/SIGNING.md。")
+        raise SystemExit("未找到有效的 Developer ID Application 证书及配套私钥。请先在 Xcode 中配置签名身份。")
     matches = [pair for pair in found if not requested or pair[0] == requested]
     if len(matches) != 1:
         raise SystemExit("签名身份未唯一匹配。请在本机核对证书后用 SIGN_IDENTITY 指定完整名称，重名时需先排查。")

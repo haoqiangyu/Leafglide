@@ -10,6 +10,10 @@ public struct HeadingOutline: RandomAccessCollection {
     }
     private let headings: [Heading]
     private var branches = [Branch]()
+    private var filteredIndices: [Int]?
+    public private(set) var matchRows = [Int]()
+    private var highlights = HeadingHighlights()
+    public var isFiltered: Bool { filteredIndices != nil }
     public let startIndex = 0
     public private(set) var endIndex: Int
     public var collapsedCount: Int { branches.count }
@@ -44,6 +48,38 @@ public struct HeadingOutline: RandomAccessCollection {
         }
     }
 
+    /// Build a temporary, fully expanded path to each literal title match.
+    /// Keep only heading storage on the worker, even for very large documents.
+    public init(filter: String, headings: [Heading], exact: Bool = false, cancelled: () -> Bool = { false }) throws {
+        self.headings = headings
+        endIndex = headings.count
+        let result = try HeadingHighlights.resolve(filter, headings: headings, lines: nil, exact: exact, cancelled: cancelled)
+        guard case .matches(let hits) = result.query else { return }
+        highlights = result.highlights
+        var rows = [Int]()
+        var path = [Int]()
+        for i in headings.indices {
+            if matchRows.count == hits.count { break }
+            if i.isMultiple(of: 256), cancelled() { throw CancellationError() }
+            while let parent = path.last, headings[parent].level >= headings[i].level { path.removeLast() }
+            if i == hits[matchRows.count] {
+                for ancestor in path where ancestor > (rows.last ?? -1) { rows.append(ancestor) }
+                matchRows.append(rows.count)
+                rows.append(i)
+            }
+            path.append(i)
+        }
+        filteredIndices = rows
+        endIndex = rows.count
+    }
+
+    public func preview(at row: Int) -> HeadingPreview? {
+        guard !matchRows.isEmpty else { return nil }
+        let hit = matchRows.floorIndex(row)
+        guard matchRows[hit] == row else { return nil }
+        return highlights.preview(row: hit, heading: self[row])
+    }
+
     private mutating func hideDescendants(of parent: Int) {
         let level = headings[parent].level
         var end = parent + 1
@@ -56,6 +92,7 @@ public struct HeadingOutline: RandomAccessCollection {
 
     public func headingIndex(at row: Int) -> Int {
         precondition(indices.contains(row))
+        if let filteredIndices { return filteredIndices[row] }
         guard let first = branches.first, row > first.row else { return row }
         let previous = branches[branches.floorIndex(row - 1) { $0.row }]
         return previous.end + (row - previous.row - 1)
@@ -66,12 +103,18 @@ public struct HeadingOutline: RandomAccessCollection {
     /// A hidden match highlights its nearest visible ancestor.
     public func row(forHeading index: Int) -> Int? {
         guard headings.indices.contains(index) else { return nil }
+        if let filteredIndices {
+            guard !filteredIndices.isEmpty else { return nil }
+            let row = filteredIndices.floorIndex(index)
+            return filteredIndices[row] == index ? row : nil
+        }
         guard let first = branches.first, index >= first.parent else { return index }
         let previous = branches[branches.floorIndex(index) { $0.parent }]
         return previous.row + Swift.max(0, index - previous.end + 1)
     }
 
     public func hasChildren(at row: Int) -> Bool {
+        if isFiltered { return false }
         let i = headingIndex(at: row)
         return i + 1 < headings.count && headings[i + 1].level > headings[i].level
     }

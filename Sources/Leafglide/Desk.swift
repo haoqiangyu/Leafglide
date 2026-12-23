@@ -36,13 +36,24 @@ final class Desk: NSObject, ObservableObject, NSWindowDelegate {
             updateTabNames()
         }
     }
+    var showsTabs: Bool { tabs.count > 1 || (folder.ref != nil && active.url != nil) }
     @Published var active = Tab()
     @Published var sidebar = true
+    // Edge previews accept navigation without reserving reader space or entering the session.
+    @Published var sidebarPreview = false
+    var sidebarVisible: Bool { sidebar || sidebarPreview }
+    @Published var sidebarWidth = SidebarWidth.saved {
+        didSet { SidebarWidth.saved = sidebarWidth }
+    }
     @Published var files = false
-    @Published var settings = false
+    @Published var settings = false {
+        didSet { if !settings && confirmingHistoryClear { confirmingHistoryClear = false } }
+    }
+    @Published var confirmingHistoryClear = false
     @Published var defaultsOpen = false
     @Published var jump: JumpSession?
     @Published var loading = false
+    private(set) var userInitiatedRead = false
     // Keep the update bar in place through successive reads. Only a
     // verified revision can be applied, reviewed or reused by another desk.
     private enum Update {
@@ -108,7 +119,10 @@ final class Desk: NSObject, ObservableObject, NSWindowDelegate {
     var toast: String { notice?.text ?? "" }
     @Published var doc: Snapshot?
     @Published var find = false
-    @Published var focusRequest = 0
+    var searchOrder = SearchOrder()
+    @Published var focusRequest = 0 {
+        didSet { searchOrder.used(.document) }
+    }
     // Reject retained rows from another query, revision or tab, even if its
     // result count and selected index happen to be identical.
     private(set) var resultsVersion: UInt = 0
@@ -118,12 +132,64 @@ final class Desk: NSObject, ObservableObject, NSWindowDelegate {
     private var queuedSteps = 0
     private var searchNavigation: UInt = 0
     private var previewAnchor: ReaderCore.Anchor?
+    // A line command is transient. Never store it as the tab's last text search.
+    @Published private(set) var lineInput: String?
+    var lineCommand: JumpQuery? {
+        guard let lineInput, let doc else { return nil }
+        return JumpQuery.sourceLine(lineInput, lines: doc.source.lineBytes.count)
+    }
+    func editFind(_ input: String) {
+        if let doc, JumpQuery.sourceLine(input, lines: doc.source.lineBytes.count) != nil {
+            if lineInput == nil {
+                rememberMatch()
+                lineInput = input
+                search(jump: false, keep: true)
+            } else {
+                lineInput = input
+            }
+        } else {
+            setQuery(input)
+        }
+    }
+    func beginLineInput() {
+        guard doc != nil else { return }
+        settings = false
+        editFind(":")
+        showFind(true)
+    }
+    func findLiteral() {
+        guard let lineInput else { return }
+        setQuery(lineInput)
+        focusRequest += 1
+    }
+    func findInSource(_ raw: Bool) {
+        if raw != source { toggleMode() }
+        if lineInput != nil { findLiteral() } else { focusRequest += 1 }
+    }
+    private func visitSourceLine(_ number: Int) {
+        guard let doc, doc.source.lineOffsets.indices.contains(number) else { return }
+        if !source || !alreadyAt(doc.source.lineOffsets[number], headingStart: true) { record() }
+        if !source { toggleMode() }
+        // Entering source may commit an external save held behind a selection.
+        guard let fresh = self.doc, fresh.source.lineOffsets.indices.contains(number) else {
+            notify(L("文档已更改，找不到该行", "The document changed and that line is no longer available"))
+            return
+        }
+        reader.jumpToSourceLine(at: fresh.source.lineOffsets[number])
+        reader.takeFocus()
+    }
+    func confirmLine() {
+        guard case .line(let index) = lineCommand else { return }
+        showFind(false)
+        visitSourceLine(index)
+    }
     @Published private var queryText = ""
     var query: String {
         get { queryText }
         set { setQuery(newValue) }
     }
     private func setQuery(_ value: String, selectedOffset: Int? = nil) {
+        lineInput = nil
         queryText = value
         active.query = value
         search(jump: selectedOffset == nil, refining: true, preferredOffset: selectedOffset)
@@ -155,6 +221,24 @@ final class Desk: NSObject, ObservableObject, NSWindowDelegate {
         didSet { outlineVersion &+= 1 }
     }
     @Published var outlineFocus: UUID?
+    @Published private(set) var outlineSearchOpen = false
+    @Published private(set) var outlineRequest = 0
+    @Published private(set) var outlineExact = false
+    @Published private(set) var outlineFilter = ""
+    @Published private(set) var outlineMatch = 0
+    @Published private var browseRow: Int?
+    private var outlineJob: BlockOperation?
+    private var submitOutline = false
+    private var outlineMoves = [NavigationMovement]()
+    var filteringOutline: Bool { outlineJob != nil }
+    var hasHeadings: Bool { doc?.headings.isEmpty == false }
+    var outlineVisible: Bool { sidebarVisible && !files && !showingResults }
+    var outlineSearchVisible: Bool { outlineSearchOpen && outlineVisible && hasHeadings }
+    var outlineCursor: Int? {
+        guard outlineSearchOpen, !filteringOutline else { return nil }
+        if !outline.isFiltered { return browseRow }
+        return outline.matchRows.indices.contains(outlineMatch) ? outline.matchRows[outlineMatch] : nil
+    }
     @Published var meta = false {
         didSet {
             active.metadataOpen = meta
@@ -281,11 +365,21 @@ final class Desk: NSObject, ObservableObject, NSWindowDelegate {
         forgetClosed()
         folder.close()
         app.desks.removeAll { $0 === self }
+        app.refreshDocumentSearches()
         app.windows.removeAll { $0 === self.window }
         library.save()
+        app.readerDidClose(hadDocuments: tabs.contains { $0.url != nil })
     }
     func stop(retainForSwitch: Bool = true, switchingTo next: Tab? = nil) {
+        folder.matches.pending = nil
+        folder.matches.submit = nil
         cancelEditorRequest()
+        outlineJob?.cancel()
+        outlineJob = nil
+        outlineMoves.removeAll()
+        submitOutline = false
+        outlineSearchOpen = false
+        outlineFilter = ""
         review = nil
         lastChanges = nil
         if showsUpdate { update = .current }
@@ -385,12 +479,21 @@ final class Desk: NSObject, ObservableObject, NSWindowDelegate {
         tabs.append(tab)
         activate(tab)
     }
+    // Close through AppKit so the red button, ⌘W and the tab close button
+    // all tear down the reader and save its final position in windowWillClose.
+    func closeTab(_ tab: Tab) {
+        guard tabs.contains(where: { $0 === tab }) else { return }
+        let lastDocument = tab.url != nil && !tabs.contains { $0 !== tab && $0.url != nil }
+        if (tabs.count == 1 || lastDocument) && openings.isEmpty && drops.isEmpty {
+            window?.performClose(nil)
+        } else {
+            close(tab)
+        }
+    }
+
+    // In-place removal also supports pending batch opens and reader reuse benchmarks.
     func close(_ tab: Tab) {
         guard let i = tabs.firstIndex(where: { $0 === tab }) else { return }
-        if tabs.count == 1 && tab.url == nil {
-            window?.performClose(nil)
-            return
-        }
         if let place = tab.place {
             if library.remembersReading {
                 if tab === active { rememberMatch() }
@@ -398,13 +501,9 @@ final class Desk: NSObject, ObservableObject, NSWindowDelegate {
                 closed.append(ClosedTab(tab: tab, place: place, index: i))
                 if closed.count > 10 { closed.removeFirst() }
             }
-            SnapshotCache.shared.remove(place.ref.url, for: tab.id)
         }
         tabs.remove(at: i)
-        if let url = tab.url {
-            ReadingView.forgetDiagramFailures(
-                [url], keeping: app.desks.lazy.flatMap { $0.tabs.lazy.compactMap(\.url) })
-        }
+        releaseResources(of: tab)
         if tabs.isEmpty { tabs.append(Tab()) }
         if tab === active {
             let source = tabs.first { $0 === tab.openedFrom }
@@ -412,6 +511,13 @@ final class Desk: NSObject, ObservableObject, NSWindowDelegate {
         }
         library.save()
     }
+    private func releaseResources(of tab: Tab) {
+        guard let url = tab.url else { return }
+        SnapshotCache.shared.remove(url, for: tab.id)
+        ReadingView.forgetDiagramFailures(
+            [url], keeping: app.desks.lazy.flatMap { $0.tabs.lazy.compactMap(\.url) })
+    }
+
     func activate(_ tab: Tab, force: Bool = false, fragment: String? = nil) {
         guard tabs.contains(where: { $0 === tab }) else { return }
         openingIntent = UUID()
@@ -440,9 +546,10 @@ final class Desk: NSObject, ObservableObject, NSWindowDelegate {
         match = tab.match
         window?.representedURL = nil
         window?.title = tab.name
+        let available = window?.contentView?.bounds.width ?? 1200
+        let side = sidebar || (find && tab.findResults) ? min(sidebarWidth, SidebarWidth.limit(in: available)) : 0
         reader = ReadingView(
-            frame: NSRect(
-                x: 0, y: 0, width: max(400, (window?.frame.width ?? 1200) - (sidebar ? 244 : 0)), height: 690),
+            frame: NSRect(x: 0, y: 0, width: max(400, available - side), height: 690),
             reusing: reader)
         bind()
         guard var place = tab.place else {
@@ -463,7 +570,7 @@ final class Desk: NSObject, ObservableObject, NSWindowDelegate {
         tab.resumeOnAccess = false
         window?.representedURL = place.ref.url
         observe(place.ref.url)
-        load()
+        load(opening: true)
     }
     func observe(_ url: URL) {
         watch?.stop()
@@ -613,10 +720,10 @@ final class Desk: NSObject, ObservableObject, NSWindowDelegate {
     }
     func load(
         manual: Bool = false, reparse: Bool = false, confirmed: Bool = false,
-        replacement: Scope? = nil
+        replacement: Replacement? = nil, opening: Bool = false
     ) {
         guard let original = active.url else { return }
-        let url = replacement?.url ?? original
+        let url = replacement?.lease.url ?? original
         if parseJob != nil && !manual && !reparse {
             reloadAgain = true
             return
@@ -649,15 +756,17 @@ final class Desk: NSObject, ObservableObject, NSWindowDelegate {
         let old = reparse || manual || !sameSource ? nil : doc?.source.digest
         if old != nil { candidate.current = doc?.source.byteReference }
         let returning = doc == nil && replacement == nil ? active.displayedRevision : nil
+        let removed = replacement == nil && watch?.itemWasRemoved == true
         let previousSize = doc?.source.size ?? 0
         let nonempty = previousSize > 0
         parseJob = op
+        userInitiatedRead = manual || opening
         reloadAgain = false
         if manual { Transfer.shared.cancel(for: self) }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.30) { [weak self, weak op] in
             if let self, let op, self.parseJob === op { self.loading = true }
         }
-        op.addExecutionBlock { [weak op, weak self, lease = replacement ?? active.lease] in
+        op.addExecutionBlock { [weak op, weak self, lease = replacement?.lease ?? active.lease] in
             guard let op, !op.isCancelled else { return }
             defer {
                 candidate.releaseModels()
@@ -683,6 +792,9 @@ final class Desk: NSObject, ObservableObject, NSWindowDelegate {
             }
             var version: Stamp?
             let result = Result<Snapshot?, Error> {
+                // After a confirmed move or deletion the sandbox can report EPERM
+                // for the old path. A restored file or atomic replacement still wins.
+                if removed && Stamp(url) == nil { throw Failure.missing }
                 var source: Source?
                 for i in 0..<5 {
                     if op.isCancelled { throw CancellationError() }
@@ -695,6 +807,10 @@ final class Desk: NSObject, ObservableObject, NSWindowDelegate {
                             url, matching: old, alternate: candidate.snapshot?.source.digest,
                             reusable: Set(candidate.peers.keys), packed: candidate.packet,
                             comparing: candidate.references, cancelled: { op.isCancelled })
+                        // Locate can select a newer revision. Save As must reopen the bytes we wrote.
+                        if let expected = replacement?.savedDigest, revision.digest != expected {
+                            throw Failure.unstable
+                        }
                         version = revision.stamp
                         #if LEAF_BENCH
                             PipelineClock.mark("validated")
@@ -789,7 +905,7 @@ final class Desk: NSObject, ObservableObject, NSWindowDelegate {
                         return
                     }
                     self.finishRecovery(
-                        from: original, lease: replacement, snapshot: snapshot, preserve: preserve)
+                        from: original, replacement: replacement, snapshot: snapshot, preserve: preserve)
                     return
                 }
                 // A verified prefix is never staged for later release. A
@@ -799,7 +915,7 @@ final class Desk: NSObject, ObservableObject, NSWindowDelegate {
                 if progress { self.watch?.recheck() }
                 if self.active.url != url || (!current && !progress && (queued || hasVersion)) {
                     if queued || manual || reparse {
-                        self.load(manual: manual, reparse: reparse)
+                        self.load(manual: manual, reparse: reparse, opening: opening)
                     } else {
                         self.watch?.recheck()
                     }
@@ -875,6 +991,7 @@ final class Desk: NSObject, ObservableObject, NSWindowDelegate {
         }
     }
     func cancel() {
+        folder.matches.pending = nil
         if checkingUpdate { update = .current }
         confirmEmpty?.cancel()
         confirmEmpty = nil
@@ -890,36 +1007,38 @@ final class Desk: NSObject, ObservableObject, NSWindowDelegate {
         case .encoding: return L("无法读取编码，请使用 UTF-8", "Unsupported encoding. Use UTF-8.")
         case .parser: return L("无法完成解析，请重试或用外部编辑器打开", "Parsing failed. Retry or open in an external editor.")
         case .complexity: return L("文档结构过于复杂", "Document exceeds structural limits")
-        case .missing: return L("文件已移除或移动", "File moved or removed")
+        case .missing: return L("文件已移动或删除", "File moved or removed")
         case .permission: return L("需要文件访问权限", "Permission required")
         case .unstable: return L("文件仍在改写", "File is still changing")
         default: return L("无法读取文件", "Cannot read file")
         }
     }
-    private func finishRecovery(from old: URL, lease: Scope, snapshot: Snapshot, preserve: Bool) {
+    private func finishRecovery(from old: URL, replacement: Replacement, snapshot: Snapshot, preserve: Bool) {
+        let lease = replacement.lease
+        let savedCopy = replacement.savedDigest != nil
+        if savedCopy, let anchor = reader.visibleAnchor { active.place?.anchor = anchor }
         let ref = Reference(lease.url)
         active.lease = lease
         if old != lease.url {
             active.remote = false
             active.follow = false
-            active.folded = []
+            if !savedCopy { active.folded = [] }
         }
-        migrateLocation(old, to: ref)
+        migrateLocation(old, to: ref, savedCopy: savedCopy)
         observe(lease.url)
         accessIssue = nil
         problem = nil
         parsedBreaks = preserve
         commit(snapshot, reconnected: true)
-        notify(L("文件已重新连接", "File reconnected"))
+        if !savedCopy { notify(L("文件已重新连接", "File reconnected")) }
     }
     func commit(_ snapshot: Snapshot, reconnected: Bool = false) {
-        if jump?.scope == .headings, doc?.source.url != snapshot.source.url { jump?.dismiss() }
-        var jumpTarget: Int?
+        var outlineTarget: Int?
         if let previous = doc {
             let table = (window?.firstResponder as? OutlineTable) ?? (jump?.origin?.control as? OutlineTable)
             table?.prepareForSave(self, previous: previous, next: snapshot)
-            if let jump, !jump.searching, let i = jump.headingIndex(jump.selection) {
-                jumpTarget = snapshot.relocatedHeading(i, from: previous, using: lastChanges)
+            if outline.isFiltered, let row = outlineCursor {
+                outlineTarget = snapshot.relocatedHeading(outline.headingIndex(at: row), from: previous, using: lastChanges)
             }
         }
         #if LEAF_BENCH
@@ -985,7 +1104,7 @@ final class Desk: NSObject, ObservableObject, NSWindowDelegate {
             }
         }
         lastStyle = nil
-        refreshOutline()
+        refreshOutline(target: outlineTarget)
         #if LEAF_BENCH
             PipelineClock.mark("outline")
         #endif
@@ -1006,11 +1125,12 @@ final class Desk: NSObject, ObservableObject, NSWindowDelegate {
             reader.bottom()
         }
         os_signpost(.event, log: trace, name: "search_ready")
-        jump?.refresh(snapshot, headingIndex: jumpTarget)
+        jump?.refreshHistory(snapshot)
         // Cross-file navigation discards the previous file's hit ranges. Use
         // the restored destination if there is no tab-specific find bookmark.
         let origin = first && active.matchAnchor == nil ? active.place?.anchor : nil
         search(jump: false, keep: true, origin: origin)
+        revealFolderMatch()
         if first && !find {
             DispatchQueue.main.async { [weak self, weak reader] in
                 guard let self, self.reader === reader, !self.find, self.jump == nil else { return }
@@ -1025,7 +1145,7 @@ final class Desk: NSObject, ObservableObject, NSWindowDelegate {
         var s = library.style
         s.remote = s.remote || active.remote
         if lastStyle == s && lastMode == source { return }
-        let relabel = find && !source && lastStyle.map { $0.chinese != s.chinese } == true
+        let relabel = find && !source && lastStyle.map { $0.language != s.language } == true
         if relabel { rememberMatch() }
         lastStyle = s
         lastMode = source
@@ -1061,11 +1181,110 @@ final class Desk: NSObject, ObservableObject, NSWindowDelegate {
         return (1...6).contains(hashes) && hashes < prefix.utf8.count
             && prefix.utf8.dropFirst(hashes).allSatisfy { $0 == 32 || $0 == 9 }
     }
-    func refreshOutline() {
-        outline = HeadingOutline(doc, folded: active.folded)
+    func refreshOutline(keepRows: Bool = false, target: Int? = nil) {
+        outlineJob?.cancel()
+        outlineJob = nil
+        outlineMoves.removeAll()
+        submitOutline = false
+        outlineMatch = 0
+        browseRow = nil
+        if !hasHeadings {
+            outlineSearchOpen = false
+            outlineFilter = ""
+        }
+        guard let doc, !outlineFilter.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            outline = HeadingOutline(doc, folded: active.folded)
+            return
+        }
+        let job = BlockOperation()
+        outlineJob = job
+        // Keep the last list in place between keystrokes. A new document
+        // revision must drop its predecessor's heading storage immediately.
+        if !keepRows { outline = HeadingOutline() }
+        job.addExecutionBlock { [weak self, weak job, headings = doc.headings, filter = outlineFilter, exact = outlineExact] in
+            guard let job, let result = try? HeadingOutline(filter: filter, headings: headings, exact: exact, cancelled: { job.isCancelled })
+            else { return }
+            DispatchQueue.main.async { [weak self, weak job] in
+                guard let self, let job, self.outlineJob === job else { return }
+                self.outlineJob = nil
+                var selection = 0
+                if let target, let row = result.row(forHeading: target), !result.matchRows.isEmpty {
+                    let hit = result.matchRows.floorIndex(row)
+                    if result.matchRows[hit] == row { selection = hit }
+                }
+                for movement in self.outlineMoves {
+                    selection = movement.apply(to: selection, count: result.matchRows.count)
+                }
+                self.outlineMoves.removeAll()
+                self.outlineMatch = selection
+                self.outline = result
+                if self.submitOutline { self.chooseOutlineMatch() }
+            }
+        }
+        Self.searchQueue.submit(job)
+    }
+    func openOutlineSearch(fromFind: Bool = false) {
+        guard hasHeadings else { return }
+        settings = false
+        let text = fromFind ? lineInput ?? query : outlineFilter
+        if fromFind { showFind(false) }
+        active.findResults = false
+        sidebar = true
+        files = false
+        outlineFocus = nil
+        browseRow = nil
+        searchOrder.used(.outline)
+        outlineSearchOpen = true
+        outlineRequest += 1
+        filterOutline(text)
+    }
+    func toggleOutlineCase() {
+        guard (window?.firstResponder as? NSTextView)?.hasMarkedText() != true else { return }
+        outlineExact.toggle()
+        refreshOutline(keepRows: true)
+    }
+    func filterOutline(_ input: String) {
+        guard input != outlineFilter else { return }
+        outlineFilter = input
+        refreshOutline(keepRows: true)
+    }
+    func closeOutlineSearch() {
+        outlineSearchOpen = false
+        filterOutline("")
+        reader.takeFocus()
+    }
+    func moveOutlineMatch(_ movement: NavigationMovement) {
+        guard !submitOutline else { return }
+        if filteringOutline {
+            outlineMoves.append(movement)
+        } else if outline.isFiltered {
+            outlineMatch = movement.apply(to: outlineMatch, count: outline.matchRows.count)
+        } else if !outline.isEmpty {
+            browseRow = movement.apply(to: browseRow ?? outlineRow ?? 0, count: outline.count)
+        }
+    }
+    func visitOutlineRow(_ row: Int) {
+        guard !filteringOutline, outline.indices.contains(row) else { return }
+        if outlineSearchOpen { searchOrder.used(.outline) }
+        if outlineSearchOpen && !outline.isFiltered { browseRow = row }
+        let matches = outline.matchRows
+        if !matches.isEmpty {
+            let index = matches.floorIndex(row)
+            if matches[index] == row { outlineMatch = index }
+        }
+        visit(outline[row])
+    }
+    func cancelOutlineSubmit() { submitOutline = false }
+    func chooseOutlineMatch() {
+        submitOutline = false
+        guard outlineSearchVisible, jump == nil else { return }
+        if filteringOutline { submitOutline = true; return }
+        if let row = outlineCursor { visitOutlineRow(row) }
+        else if !outline.isFiltered { visitOutlineRow(outlineRow ?? 0) }
     }
     func focusOutline() {
-        guard !outline.isEmpty else { return }
+        guard hasHeadings else { return }
+        if outlineSearchOpen { closeOutlineSearch() }
         active.findResults = false
         sidebar = true
         files = false
@@ -1109,9 +1328,15 @@ final class Desk: NSObject, ObservableObject, NSWindowDelegate {
             headerReader?.revealSelection()
         }
     }
+    func cancelReadingSelection() -> Bool {
+        if headerReader?.hasFocusedSelection == true, headerReader?.cancelSelection() == true { return true }
+        if reader.cancelSelection() || headerReader?.cancelSelection() == true { return true }
+        return clearHiddenSelection()
+    }
+
     // An unmounted pane cannot receive keyDown. Let the window release its
     // parked range if no visible selection, editor or overlay owns Escape.
-    func clearHiddenSelection() -> Bool {
+    private func clearHiddenSelection() -> Bool {
         guard !find, jump == nil, !reader.isHoldingRevision, headerReader?.isHoldingRevision != true,
             hasHiddenSelection
         else { return false }
@@ -1179,7 +1404,7 @@ final class Desk: NSObject, ObservableObject, NSWindowDelegate {
         find = show
         active.find = show
         active.usedFind = true
-        if !show { active.findResults = false }
+        if !show { active.findResults = false; lineInput = nil }
         if show {
             focusRequest += 1
             search(jump: false, keep: true)
@@ -1205,7 +1430,7 @@ final class Desk: NSObject, ObservableObject, NSWindowDelegate {
             active.matchAnchor = nil
             active.match = 0
         }
-        guard find, let doc, !query.isEmpty, let coordinates = reader.coordinates else { return }
+        guard find, lineInput == nil, let doc, !query.isEmpty, let coordinates = reader.coordinates else { return }
         var checkpoint: ReaderCore.Anchor?
         if keep, let saved = active.matchAnchor, saved.url == doc.source.url,
             saved.query == query, saved.exact == exact
@@ -1214,7 +1439,7 @@ final class Desk: NSObject, ObservableObject, NSWindowDelegate {
         }
         let previous = origin ?? checkpoint
         let q = query
-        let chinese = library.chinese
+        let language = library.language
         let exact = exact
         let op = BlockOperation()
         let revision = doc.revision
@@ -1225,7 +1450,7 @@ final class Desk: NSObject, ObservableObject, NSWindowDelegate {
         op.addExecutionBlock { [weak self, weak op] in
             guard let op, !op.isCancelled else { return }
             let results = coordinates.matches(
-                query: q, chinese: chinese, exactCase: exact,
+                query: q, language: language, exactCase: exact,
                 first: { [weak self, weak op] range in
                     guard earlyHit, op?.isCancelled == false else { return }
                     // Small queries normally finish before this timer. On a long scan,
@@ -1292,10 +1517,10 @@ final class Desk: NSObject, ObservableObject, NSWindowDelegate {
         if move && preview { previewAnchor = active.place?.anchor }
     }
     private(set) var usedResults = false
-    var showingResults: Bool { find && active.findResults && doc != nil }
+    var showingResults: Bool { find && lineInput == nil && active.findResults && doc != nil }
 
     func toggleResults() {
-        guard doc != nil else { return }
+        guard doc != nil, lineInput == nil else { return }
         if !find { showFind(true) }
         objectWillChange.send()
         usedResults = true
@@ -1332,7 +1557,8 @@ final class Desk: NSObject, ObservableObject, NSWindowDelegate {
     }
 
     func next(_ n: Int) {
-        guard doc != nil else { return }
+        guard doc != nil, lineInput == nil else { return }
+        searchOrder.used(.document)
         previewAnchor = nil
         if searching {
             if searchNavigation != reader.navigationVersion {

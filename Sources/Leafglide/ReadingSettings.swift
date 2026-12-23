@@ -7,7 +7,6 @@ struct ReadingSettings: View {
     @ObservedObject var library: Library
     @ObservedObject var desk: Desk
     @State var pane = Pane.reading
-    @State var confirming = false
     @State private var cleared = false
     @State private var hovered: LaunchMode?
     var body: some View {
@@ -17,7 +16,7 @@ struct ReadingSettings: View {
                 Spacer()
                 if pane != .startup {
                     Button(L("还原默认值", "Reset")) { library.options = Options() }
-                        .buttonStyle(QuietAction())
+                        .buttonStyle(ReaderAction(.quiet))
                         .help(L("保留外部编辑器、启动与记录偏好，重置其余设置", "Keep the editor, startup and history preferences. Reset other options."))
                 }
             }.frame(height: 26)
@@ -26,21 +25,14 @@ struct ReadingSettings: View {
                 Text(L("通用", "General")).tag(Pane.general)
                 Text(L("启动与记录", "Startup & history")).tag(Pane.startup)
             }.pickerStyle(.segmented).labelsHidden().frame(maxWidth: .infinity, alignment: .leading)
-                .onChange(of: pane) { _, _ in confirming = false }
+                .onChange(of: pane) { _, _ in desk.confirmingHistoryClear = false }
             switch pane {
             case .reading: reading
             case .general: general
             case .startup: startup
             }
-            Divider()
-            Button(action: desk.showMarkdownDefaults) {
-                HStack {
-                    Label(MarkdownDefaultsView.commandTitle, systemImage: "macwindow")
-                    Spacer()
-                    Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondary)
-                }.contentShape(Rectangle())
-            }.buttonStyle(QuietAction(prominent: true))
-        }.padding(18).frame(width: 376).frame(minHeight: 362, alignment: .top)
+        }.padding(18).frame(width: library.compactSettings ? 376 : 436).frame(minHeight: 362, alignment: .top)
+            .onExitCommand { desk.cancelSettings() }
     }
     private var reading: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -56,7 +48,7 @@ struct ReadingSettings: View {
             row(L("字号", "Size"), $library.options.size, 12...28, 1, "\(Int(library.options.size)) pt")
             row(
                 L("行高", "Line height"), $library.options.spacing, 1.3...2, 0.1,
-                String(format: "%.1f", library.options.spacing))
+                library.options.spacing.formatted(.number.locale(Locale(identifier: library.language.code)).precision(.fractionLength(1))))
             row(
                 L("正文宽度", "Text width"), $library.options.width, 560...1200, 20,
                 library.options.fullWidth ? L("自动", "Auto") : "\(Int(library.options.width))")
@@ -80,8 +72,9 @@ struct ReadingSettings: View {
             }
             Picker(L("语言", "Language"), selection: $library.options.language) {
                 Text(L("系统", "System")).tag(0)
-                Text("简体中文").tag(1)
-                Text("English").tag(2)
+                ForEach(ReaderLanguage.allCases, id: \.self) { language in
+                    Text(verbatim: language.name).tag(language.rawValue)
+                }
             }
             HStack {
                 Text(L("外部编辑器", "External editor"))
@@ -110,7 +103,7 @@ struct ReadingSettings: View {
                 HStack {
                     Label(L("未能保存编辑器设置", "Couldn’t save editor preference"), systemImage: "exclamationmark.triangle")
                     Spacer()
-                    Button(L("重试", "Retry")) { library.persistEditor() }
+                    Button(L("重试", "Retry")) { library.persistEditor() }.buttonStyle(ReaderAction(.secondary))
                 }.font(.callout)
             }
             Divider()
@@ -126,7 +119,7 @@ struct ReadingSettings: View {
                         L(
                             "关闭所有文件夹树并清除目录授权，保留已打开的文档。",
                             "Close folder trees and forget folder grants. Open documents stay available."))
-            }.controlSize(.small)
+            }.buttonStyle(ReaderAction(.secondary)).controlSize(.small)
             Text(L("清除目录授权会关闭所有文件夹树。已打开的文档仍可阅读。",
                    "Forgetting folder grants closes all folder trees. Open documents stay available."))
                 .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
@@ -136,7 +129,7 @@ struct ReadingSettings: View {
         _ name: String, _ value: Binding<Double>, _ range: ClosedRange<Double>, _ step: Double, _ title: String
     ) -> some View {
         HStack {
-            Text(name).frame(width: 68, alignment: .leading)
+            Text(name).frame(width: library.compactSettings ? 68 : 110, alignment: .leading)
             Slider(
                 value: Binding(
                     get: { max(range.lowerBound, value.wrappedValue) }, set: { value.wrappedValue = $0 }),
@@ -146,7 +139,7 @@ struct ReadingSettings: View {
         }
     }
     @ViewBuilder private var startup: some View {
-        if confirming {
+        if desk.confirmingHistoryClear {
             VStack(alignment: .leading, spacing: 12) {
                 HStack {
                     Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
@@ -166,12 +159,12 @@ struct ReadingSettings: View {
                 Divider()
                 HStack {
                     Spacer()
-                    Button(L("取消", "Cancel")) { confirming = false }
-                        .keyboardShortcut(.cancelAction)
+                    Button(L("取消", "Cancel")) { desk.confirmingHistoryClear = false }
+                        .buttonStyle(ReaderAction(.secondary)).keyboardShortcut(.cancelAction)
                     Button(L("清除并停止记录", "Clear and stop saving"), role: .destructive) {
-                        confirming = false
+                        desk.confirmingHistoryClear = false
                         library.setLaunchMode(.noHistory)
-                    }.buttonStyle(.borderedProminent).tint(.red)
+                    }.buttonStyle(ReaderAction(.primary))
                 }
             }.frame(minHeight: 256, alignment: .top)
         } else {
@@ -192,7 +185,7 @@ struct ReadingSettings: View {
                     Text(L("保存失败，旧记录可能仍在磁盘上。", "Save failed. Previous history may still be on disk."))
                         .foregroundStyle(.primary)
                     Spacer()
-                    Button(L("重试", "Retry")) { library.setLaunchMode(library.launchMode) }
+                    Button(L("重试", "Retry")) { library.setLaunchMode(library.launchMode) }.buttonStyle(ReaderAction(.secondary))
                 }
             } else {
                 Text(library.launchSave == .saving ? L("正在保存…", "Saving…") :
@@ -205,7 +198,7 @@ struct ReadingSettings: View {
         let selected = mode == library.launchMode
         return Button {
             if mode == .noHistory && !selected {
-                confirming = true
+                desk.confirmingHistoryClear = true
             } else {
                 library.setLaunchMode(mode)
             }

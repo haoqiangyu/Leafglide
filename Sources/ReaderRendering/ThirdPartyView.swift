@@ -1,4 +1,5 @@
 import AppKit
+import ReaderCore
 
 /// Only the bundled text is shown. Never interpret license content as
 /// Markdown, open embedded URLs, or add the catalog to the reading session.
@@ -9,9 +10,9 @@ struct NoticeCatalog: Decodable {
         let group: String
         let files: [String: String]
 
-        func matches(_ terms: [String]) -> Bool {
+        func matches(_ terms: [String], exact: Bool = false) -> Bool {
             let key = name + " " + version
-            return terms.allSatisfy { key.localizedCaseInsensitiveContains($0) }
+            return terms.allSatisfy { key.range(of: $0, options: exact ? [] : .caseInsensitive, locale: .current) != nil }
         }
     }
 
@@ -58,7 +59,7 @@ private final class NoticeCell: NSTableCellView {
 
 public final class ThirdPartyView: NSView, NSTableViewDataSource, NSTableViewDelegate, NSSearchFieldDelegate {
     private let catalog: NoticeCatalog?
-    private let chinese: Bool
+    private let language: ReaderLanguage
     private let divider = NSBox()
     private let rows = NSScrollView()
     private let column = NSTableColumn(identifier: .init("library"))
@@ -69,23 +70,35 @@ public final class ThirdPartyView: NSView, NSTableViewDataSource, NSTableViewDel
     private var entries = [NoticeCatalog.Entry]()
     let list = NSTableView()
     public let filter = NSSearchField()
+    let matchCase = NSButton(title: "Aa", target: nil, action: nil)
     var text: NSTextView { page.documentView as! NSTextView }
     public override var isFlipped: Bool { true }
 
-    public convenience init(chinese: Bool) {
-        self.init(chinese: chinese, url: Bundle.main.url(
+    public convenience init(language: ReaderLanguage) {
+        self.init(language: language, url: Bundle.main.url(
             forResource: "ThirdParty", withExtension: "json", subdirectory: "Notices"))
     }
 
-    init(chinese: Bool, url: URL?) {
-        self.chinese = chinese
+    convenience init(chinese: Bool, url: URL?) {
+        self.init(language: chinese ? .chinese : .english, url: url)
+    }
+
+    init(language: ReaderLanguage, url: URL?) {
+        self.language = language
         catalog = url.flatMap { try? Data(contentsOf: $0) }
             .flatMap { try? JSONDecoder().decode(NoticeCatalog.self, from: $0) }
         super.init(frame: NSRect(x: 0, y: 0, width: 824, height: 536))
-        filter.placeholderString = chinese ? "搜索组件或版本" : "Search names or versions"
+        filter.placeholderString = language.text("搜索组件或版本", "Search names or versions")
         filter.setAccessibilityLabel(filter.placeholderString)
         filter.isEnabled = catalog != nil
         filter.delegate = self
+        matchCase.setButtonType(.pushOnPushOff)
+        matchCase.bezelStyle = .accessoryBarAction
+        matchCase.toolTip = language.text("区分大小写", "Match case")
+        matchCase.setAccessibilityLabel(matchCase.toolTip)
+        matchCase.isEnabled = filter.isEnabled
+        matchCase.target = self
+        matchCase.action = #selector(update)
         total.font = .systemFont(ofSize: 12, weight: .medium)
         total.textColor = .secondaryLabelColor
         divider.boxType = .separator
@@ -99,7 +112,7 @@ public final class ThirdPartyView: NSView, NSTableViewDataSource, NSTableViewDel
         list.delegate = self
         list.dataSource = self
         list.backgroundColor = .clear
-        list.setAccessibilityLabel(chinese ? "组件" : "Components")
+        list.setAccessibilityLabel(language.text("组件", "Components"))
         rows.documentView = list
         rows.hasVerticalScroller = true
         rows.autohidesScrollers = true
@@ -118,10 +131,10 @@ public final class ThirdPartyView: NSView, NSTableViewDataSource, NSTableViewDel
         text.isHorizontallyResizable = false
         text.textContainer?.widthTracksTextView = true
         page.hasHorizontalScroller = false
-        text.setAccessibilityLabel(chinese ? "声明原文" : "Original notices")
+        text.setAccessibilityLabel(language.text("声明原文", "Original notices"))
         page.drawsBackground = false
         page.autohidesScrollers = true
-        for view in [filter, total, rows, divider, heading, version, page] as [NSView] { addSubview(view) }
+        for view in [filter, matchCase, total, rows, divider, heading, version, page] as [NSView] { addSubview(view) }
         update()
     }
 
@@ -133,19 +146,21 @@ public final class ThirdPartyView: NSView, NSTableViewDataSource, NSTableViewDel
         NSColor.textBackgroundColor.setFill()
         dirtyRect.fill()
         NSColor.controlBackgroundColor.blended(withFraction: 0.045, of: .labelColor)?.setFill()
-        NSRect(x: 0, y: 0, width: sidebarWidth, height: bounds.height).intersection(dirtyRect).fill()
+        NSRect(x: language.rightToLeft ? bounds.width - sidebarWidth : 0, y: 0, width: sidebarWidth, height: bounds.height).intersection(dirtyRect).fill()
     }
 
     public override func layout() {
         super.layout()
         let side = sidebarWidth
-        let left = side + 24
-        let width = max(1, bounds.width - left - 24)
-        filter.frame = NSRect(x: 12, y: 14, width: side - 24, height: 26)
-        total.frame = NSRect(x: 16, y: 52, width: side - 32, height: 18)
-        rows.frame = NSRect(x: 0, y: 76, width: side, height: max(1, bounds.height - 76))
+        let origin = language.rightToLeft ? bounds.width - side : 0
+        let left = language.rightToLeft ? 24 : side + 24
+        let width = max(1, bounds.width - side - 48)
+        filter.frame = NSRect(x: origin + (language.rightToLeft ? 50 : 12), y: 14, width: side - 62, height: 26)
+        matchCase.frame = NSRect(x: origin + (language.rightToLeft ? 12 : side - 46), y: 14, width: 34, height: 26)
+        total.frame = NSRect(x: origin + 16, y: 52, width: side - 32, height: 18)
+        rows.frame = NSRect(x: origin, y: 76, width: side, height: max(1, bounds.height - 76))
         list.sizeLastColumnToFit()
-        divider.frame = NSRect(x: side, y: 0, width: 1, height: bounds.height)
+        divider.frame = NSRect(x: language.rightToLeft ? origin : side, y: 0, width: 1, height: bounds.height)
         let h = ceil(heading.cell!.cellSize(forBounds: NSRect(x: 0, y: 0, width: width, height: 300)).height)
         heading.frame = NSRect(x: left - 2, y: 20, width: width, height: h)
         version.frame = NSRect(x: left - 2, y: heading.frame.maxY + 5, width: width, height: 20)
@@ -194,16 +209,16 @@ public final class ThirdPartyView: NSView, NSTableViewDataSource, NSTableViewDel
         list.scrollRowToVisible(row)
     }
 
-    func update() {
+    @objc func update() {
         let terms = filter.stringValue.split(whereSeparator: \.isWhitespace).map(String.init)
         let previous = entries.indices.contains(list.selectedRow) ? entries[list.selectedRow] : nil
-        entries = (catalog?.entries ?? []).filter { $0.matches(terms) }.sorted {
+        entries = (catalog?.entries ?? []).filter { $0.matches(terms, exact: matchCase.state == .on) }.sorted {
             if $0.group != $1.group { return $0.group == "native" }
             return $0.name == $1.name ? $0.version.localizedStandardCompare($1.version) == .orderedDescending :
                 $0.name.localizedStandardCompare($1.name) == .orderedAscending
         }
-        total.stringValue = chinese ? "\(entries.count) 个组件" :
-            (entries.count == 1 ? "1 component" : "\(entries.count) components")
+        total.stringValue = language.text("\(entries.count) 个组件",
+            entries.count == 1 ? "1 component" : "\(entries.count) components")
         list.reloadData()
         if !entries.isEmpty {
             let same = entries.firstIndex { $0.name == previous?.name && $0.version == previous?.version }
@@ -219,17 +234,17 @@ public final class ThirdPartyView: NSView, NSTableViewDataSource, NSTableViewDel
         if let catalog, entries.indices.contains(list.selectedRow) {
             let entry = entries[list.selectedRow]
             heading.stringValue = entry.name
-            let kind = entry.group == "javascript" ? "JavaScript" : (chinese ? "阅读器" : "Reader")
+            let kind = entry.group == "javascript" ? "JavaScript" : language.text("阅读器", "Reader")
             version.stringValue = kind + "  ·  " + entry.version
-            body = catalog.body(entry) ?? (chinese ? "无法读取声明文件。" : "The notice file is unavailable.")
+            body = catalog.body(entry) ?? language.text("无法读取声明文件。", "The notice file is unavailable.")
         } else if catalog == nil {
-            heading.stringValue = chinese ? "无法读取第三方声明" : "Notices unavailable"
+            heading.stringValue = language.text("无法读取第三方声明", "Notices unavailable")
             version.stringValue = ""
-            body = chinese ? "请检查应用是否安装完整。" : "Check that the application is installed correctly."
+            body = language.text("请检查应用是否安装完整。", "Check that the application is installed correctly.")
         } else {
-            heading.stringValue = chinese ? "没有匹配的组件" : "No matching components"
+            heading.stringValue = language.text("没有匹配的组件", "No matching components")
             version.stringValue = ""
-            body = chinese ? "请尝试其他名称或版本号。" : "Try another name or version number."
+            body = language.text("请尝试其他名称或版本号。", "Try another name or version number.")
         }
         let style = NSMutableParagraphStyle()
         style.lineSpacing = 3

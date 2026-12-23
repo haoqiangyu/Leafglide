@@ -149,6 +149,56 @@ final class RevisionTests: XCTestCase {
         try FileManager.default.setAttributes(stamp, ofItemAtPath: file.path)
         wait(for: [seen], timeout: 1.4)
     }
+    func testTrashMoveKeepsOriginalURLAndDetectsPutBack() throws {
+        let trash = folder.appendingPathComponent(".Trash", isDirectory: true)
+        let moved = trash.appendingPathComponent("renamed.md")
+        try FileManager.default.createDirectory(at: trash, withIntermediateDirectories: true)
+        let removed = expectation(description: "Report removal even if the trash copy is readable")
+        let restored = expectation(description: "Observe the original location after Put Back")
+        let watch = FileWatch(file) { url in
+            XCTAssertEqual(url, self.file)
+            if Stamp(url) == nil { removed.fulfill() } else { restored.fulfill() }
+        }
+        defer { watch.stop() }
+        try FileManager.default.moveItem(at: file, to: moved)
+        watch.presentedItemDidMove(to: moved)
+        wait(for: [removed], timeout: 2)
+        XCTAssertTrue(watch.itemWasRemoved)
+        XCTAssertEqual(watch.presentedItemURL, file)
+        try FileManager.default.moveItem(at: moved, to: file)
+        wait(for: [restored], timeout: 2)
+        XCTAssertFalse(watch.itemWasRemoved)
+    }
+
+    func testLateTrashNotificationRechecksAnAlreadyMissingPath() throws {
+        try FileManager.default.removeItem(at: file)
+        let removed = expectation(description: "Move notification with no readable metadata")
+        let watch = FileWatch(file) { url in
+            XCTAssertEqual(url, self.file)
+            removed.fulfill()
+        }
+        defer { watch.stop() }
+        XCTAssertFalse(watch.itemWasRemoved)
+        watch.presentedItemDidMove(to: URL(fileURLWithPath: "/Volumes/Docs/.Trashes/501/Folder/note.md"))
+        wait(for: [removed], timeout: 2)
+        XCTAssertTrue(watch.itemWasRemoved)
+    }
+
+    func testMoveOutsideTrashStillFollowsTheNewURL() throws {
+        let moved = folder.appendingPathComponent(".Trash-backup/file.md")
+        try FileManager.default.createDirectory(at: moved.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let changed = expectation(description: "Regular move")
+        let watch = FileWatch(file) { url in
+            XCTAssertEqual(url, moved)
+            changed.fulfill()
+        }
+        defer { watch.stop() }
+        try FileManager.default.moveItem(at: file, to: moved)
+        watch.presentedItemDidMove(to: moved)
+        wait(for: [changed], timeout: 2)
+        XCTAssertFalse(watch.itemWasRemoved)
+    }
+
     func testUncoordinatedRenameAndWrite() throws {
         let next = folder.appendingPathComponent("下一版.md")
         let seen = expectation(description: "Track rename")

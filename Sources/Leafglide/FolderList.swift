@@ -1,7 +1,7 @@
 import ReaderCore
 import SwiftUI
 
-private final class FileRow: NSTableRowView {
+final class FileRow: NSTableRowView {
     override var interiorBackgroundStyle: NSView.BackgroundStyle { .normal }
     override func drawSelection(in dirtyRect: NSRect) {
         Library.shared.style.greenAccent.withAlphaComponent(0.12).setFill()
@@ -12,9 +12,11 @@ private final class FileRow: NSTableRowView {
 // These seven symbols are the same for every visible row. Share their
 // configured representations until the appearance changes.
 private struct FolderSymbols {
+    let rtl: Bool
     let accent: NSColor
     let document, active, closed, opened, book, down, right: NSImage?
-    init(accent: NSColor) {
+    init(accent: NSColor, rtl: Bool) {
+        self.rtl = rtl
         self.accent = accent
         let muted = NSColor.labelColor.withAlphaComponent(0.76)
         func symbol(_ name: String, _ color: NSColor, _ side: CGFloat = 16) -> NSImage? {
@@ -53,7 +55,7 @@ private struct FolderSymbols {
         opened = symbol("folder.fill", accent)
         book = symbol("book", accent, 15)
         down = symbol("chevron.down", muted, 10)
-        right = symbol("chevron.right", muted, 10)
+        right = symbol(rtl ? "chevron.left" : "chevron.right", muted, 10)
     }
 }
 
@@ -84,6 +86,7 @@ private final class FileCell: NSTableCellView {
         #endif
         super.draw(dirtyRect)
         let x = leading + 21
+        let rtl = desk?.library.language.rightToLeft == true
         let width = max(0, bounds.width - x - (current == nil ? 16 : 34))
         let mid = floor(bounds.midY)
         func draw(_ image: NSImage?, at left: CGFloat, size: CGFloat) {
@@ -91,20 +94,25 @@ private final class FileCell: NSTableCellView {
             let scale = min(size / image.size.width, size / image.size.height)
             let w = ceil(image.size.width * scale)
             let h = ceil(image.size.height * scale)
-            image.draw(in: NSRect(x: left + floor((size - w) / 2), y: mid - floor(h / 2), width: w, height: h))
+            let origin = rtl ? bounds.width - left - size : left
+            image.draw(in: NSRect(x: origin + floor((size - w) / 2), y: mid - floor(h / 2), width: w, height: h))
         }
         draw(disclosure, at: leading - 13, size: 10)
         draw(icon, at: leading, size: 16)
         draw(current, at: bounds.width - 31, size: 15)
         guard width > 2 else { return }
-        title.draw(in: NSRect(x: x + 2, y: mid - (parent == nil ? 9 : 1), width: width - 2, height: 18))
-        parent?.draw(in: NSRect(x: x + 2, y: mid - 16, width: width - 2, height: 15))
+        let start = rtl ? bounds.width - x - width : x + 2
+        title.draw(in: NSRect(x: start, y: mid - (parent == nil ? 9 : 1), width: width - 2, height: 18))
+        parent?.draw(in: NSRect(x: start, y: mid - 16, width: width - 2, height: 15))
     }
-    private static func style(_ mode: NSLineBreakMode) -> NSParagraphStyle {
+    private static func style(_ mode: NSLineBreakMode, rtl: Bool = false) -> NSParagraphStyle {
         let style = NSMutableParagraphStyle()
         style.lineBreakMode = mode
+        if rtl { style.alignment = .right }
         return style
     }
+    private static let rtlName = style(.byTruncatingMiddle, rtl: true)
+    private static let rtlPath = style(.byTruncatingHead, rtl: true)
     private static let nameStyle = style(.byTruncatingMiddle)
     private static let pathStyle = style(.byTruncatingHead)
 
@@ -130,7 +138,7 @@ private final class FileCell: NSTableCellView {
         let text = NSMutableAttributedString(
             string: entry.name,
             attributes: [
-                .paragraphStyle: Self.nameStyle,
+                .paragraphStyle: symbols.rtl ? Self.rtlName : Self.nameStyle,
                 .font: NSFont.systemFont(ofSize: 13, weight: active ? .semibold : .regular),
                 .foregroundColor: active ? accent : NSColor.labelColor,
             ])
@@ -150,7 +158,7 @@ private final class FileCell: NSTableCellView {
             parent = NSAttributedString(
                 string: path,
                 attributes: [
-                    .paragraphStyle: Self.pathStyle, .font: NSFont.systemFont(ofSize: 11),
+                    .paragraphStyle: symbols.rtl ? Self.rtlPath : Self.pathStyle, .font: NSFont.systemFont(ofSize: 11),
                     .foregroundColor: NSColor.secondaryLabelColor,
                 ])
             label.append(path)
@@ -176,7 +184,7 @@ final class FolderTable: NSTableView, NSTableViewDataSource, NSTableViewDelegate
     weak var desk: Desk?
     var version: UInt = 0
     var active: URL?
-    var chinese = false
+    var language = ReaderLanguage.english
     var dark = false
     // All windows use the library's theme. Keep at most one palette.
     private static var palette: FolderSymbols?
@@ -191,7 +199,9 @@ final class FolderTable: NSTableView, NSTableViewDataSource, NSTableViewDelegate
         let cell = makeView(withIdentifier: reuse, owner: self) as? FileCell ?? FileCell(frame: .zero)
         cell.identifier = reuse
         let accent = desk.library.style.greenAccent
-        if Self.palette?.accent != accent { Self.palette = FolderSymbols(accent: accent) }
+        if Self.palette?.accent != accent || Self.palette?.rtl != language.rightToLeft {
+            Self.palette = FolderSymbols(accent: accent, rtl: language.rightToLeft)
+        }
         guard let symbols = Self.palette else { return nil }
         cell.update(desk.folder.rows[row], desk: desk, index: row, version: version, symbols: symbols)
         #if LEAF_BENCH
@@ -216,7 +226,7 @@ final class FolderTable: NSTableView, NSTableViewDataSource, NSTableViewDelegate
         switch event.keyCode {
         case 36, 76: desk.openEntry(row, version: version)
         case 53:
-            desk.cancelFolderSearch()
+            desk.reader.takeFocus()
         case 115, 119, 116, 121, 125, 126:
             let page = max(1, Int(visibleRect.height / rowHeight) - 1)
             let last = tree.rows.count - 1
@@ -228,13 +238,14 @@ final class FolderTable: NSTableView, NSTableViewDataSource, NSTableViewDelegate
         case 123, 124:
             guard tree.filter.isEmpty, tree.rows.indices.contains(row) else { return }
             let entry = tree.rows[row]
-            if entry.folder && tree.expanded.contains(entry.url) == (event.keyCode == 123) {
+            let collapse = event.keyCode == (language.rightToLeft ? 124 : 123)
+            if entry.folder && tree.expanded.contains(entry.url) == collapse {
                 desk.openEntry(row, version: version)
-            } else if event.keyCode == 123 && entry.level > 0,
+            } else if collapse && entry.level > 0,
                 let parent = tree.rows[..<row].lastIndex(where: { $0.level < entry.level })
             {
                 tree.choose(parent, version: version)
-            } else if event.keyCode == 124, row + 1 < tree.rows.count,
+            } else if !collapse, row + 1 < tree.rows.count,
                 tree.rows[row + 1].level > entry.level
             {
                 tree.choose(row + 1, version: version)
@@ -266,7 +277,7 @@ struct FolderList: NSViewRepresentable {
     let cursor: Int?
     let active: URL?
     let dark: Bool
-    let chinese: Bool
+    let language: ReaderLanguage
     func makeNSView(context: Context) -> NSScrollView {
         let scroll = NSScrollView()
         scroll.hasVerticalScroller = true
@@ -290,13 +301,14 @@ struct FolderList: NSViewRepresentable {
     }
     func updateNSView(_ scroll: NSScrollView, context: Context) {
         guard let table = scroll.documentView as? FolderTable else { return }
+        if !visible, table.window?.firstResponder === table { desk.reader.takeFocus() }
         scroll.isHidden = !visible
         guard visible else { return }
         let tree = desk.folder
         guard tree.displayedFilter == tree.filter else { return }
         let reload =
             table.desk !== desk || table.version != version || table.active != active || table.dark != dark
-            || table.chinese != chinese
+            || table.language != language
         guard reload || table.cursor != cursor else { return }
         #if LEAF_FOLDER_TIMING
             let started = DispatchTime.now().uptimeNanoseconds
@@ -313,7 +325,7 @@ struct FolderList: NSViewRepresentable {
             table.filter = tree.displayedFilter
             table.active = active
             table.dark = dark
-            table.chinese = chinese
+            table.language = language
             table.setAccessibilityLabel(L("文件", "Files"))
             if reset { table.rowHeight = tree.displayedFilter.isEmpty ? 30 : 46 }
             table.reloadData()

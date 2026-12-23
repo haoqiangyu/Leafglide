@@ -54,6 +54,51 @@ public enum Tree {
         .isDirectoryKey, .isSymbolicLinkKey, .isPackageKey, .isHiddenKey, .isRegularFileKey,
     ]
 
+    private static func candidate(_ item: URL) throws -> Child? {
+        let name = item.lastPathComponent
+        guard !skip.contains(name) else { return nil }
+        let flags = try item.resourceValues(forKeys: keys)
+        guard flags.isSymbolicLink != true else { return nil }
+        let folder = flags.isDirectory == true
+        if folder {
+            if flags.isPackage == true { return nil }
+        } else if flags.isRegularFile != true || !Paths.extensions.contains(item.pathExtension.lowercased()) {
+            return nil
+        }
+        return Child(name: name, folder: folder, hidden: name.hasPrefix(".") || flags.isHidden == true)
+    }
+
+    // Stream the same documents as the file tree, independent of expansion,
+    // filename filters and the tree's visible row limit.
+    static func walkDocuments(
+        _ root: URL, hidden: Bool, cancelled: () -> Bool, skipped: @escaping () -> Void,
+        visit: (URL) throws -> Bool
+    ) throws {
+        if cancelled() { throw CancellationError() }
+        guard let iterator = FileManager.default.enumerator(
+            at: root, includingPropertiesForKeys: Array(keys), options: [.skipsPackageDescendants],
+            errorHandler: { _, _ in skipped(); return true }
+        ) else { skipped(); return }
+        var more = true
+        while more {
+            more = try autoreleasepool {
+                if cancelled() { throw CancellationError() }
+                guard let url = iterator.nextObject() as? URL else { return false }
+                let child: Child?
+                do { child = try candidate(url) } catch { skipped(); child = nil }
+                guard let child, hidden || !child.hidden else {
+                    iterator.skipDescendants()
+                    return true
+                }
+                if child.folder {
+                    if iterator.level >= 64 { iterator.skipDescendants(); skipped() }
+                    return true
+                }
+                return try visit(url)
+            }
+        }
+    }
+
     private enum Rank: Int, CaseIterable {
         case fullHere, fullBelow, stemHere, stemBelow, folder, prefix, folderPrefix, substring
     }
@@ -72,6 +117,19 @@ public enum Tree {
         return .prefix
     }
 
+    /// Rank explicitly opened documents like files at the root, preserving tab order within a tier.
+    public static func matchingNames(_ urls: [URL], query: String, exact: Bool, cancelled: () -> Bool) throws -> [URL] {
+        var tiers = Array(repeating: [URL](), count: Rank.allCases.count)
+        for url in urls {
+            if cancelled() { throw CancellationError() }
+            let name = url.lastPathComponent
+            if let match = name.range(of: query, options: exact ? [] : .caseInsensitive, locale: .current) {
+                tiers[rank(name, match, folder: false, root: true).rawValue].append(url)
+            }
+        }
+        return tiers.flatMap { $0 }
+    }
+
     private static func sort(_ children: inout [Child], cancelled: () -> Bool) throws {
         var comparisons = 0
         try children.sort { a, b in
@@ -81,8 +139,8 @@ public enum Tree {
             return a.name.localizedStandardCompare(b.name) == .orderedAscending
         }
     }
-    private static func listing(_ dir: URL, hidden: Bool, filter: String, cancelled: () -> Bool) throws -> (
-        children: [Child], complete: Bool
+    private static func listing(_ dir: URL, hidden: Bool, filter: String, exact: Bool, probe: Bool, cancelled: () -> Bool) throws -> (
+        children: [Child], complete: Bool, hasFile: Bool
     ) {
         var failure: Error?
         guard
@@ -96,6 +154,7 @@ public enum Tree {
         else { throw CocoaError(.fileReadUnknown) }
         var children = [Child]()
         var complete = true
+        var hasFile = false
         var threshold = 2 * rowLimit
         var more = true
         while more {
@@ -106,22 +165,16 @@ public enum Tree {
                         more = false
                         break
                     }
-                    let name = item.lastPathComponent
-                    guard !skip.contains(name), let flags = try? item.resourceValues(forKeys: keys),
-                        flags.isSymbolicLink != true
-                    else { continue }
-                    let folder = flags.isDirectory == true
-                    if folder {
-                        if flags.isPackage == true { continue }
-                    } else if flags.isRegularFile != true
-                        || !Paths.extensions.contains(item.pathExtension.lowercased())
-                    {
-                        continue
+                    guard let child = try? candidate(item) else { continue }
+                    if !child.folder && (hidden || !child.hidden) {
+                        hasFile = true
+                        if probe { return }
                     }
-                    children.append(
-                        Child(name: name, folder: folder, hidden: name.hasPrefix(".") || flags.isHidden == true))
+                    children.append(child)
                 }
             }
+            // A collapsed branch only needs one visible document as evidence.
+            if probe && hasFile { return ([], false, true) }
             // A huge flat directory needs only its first N sorted candidates and
             // one overflow sentinel. Search must still descend into every folder.
             if children.count >= threshold {
@@ -130,11 +183,13 @@ public enum Tree {
                     if cancelled() { throw CancellationError() }
                     if !hidden && child.hidden { return true }
                     return !child.folder && !filter.isEmpty
-                        && !child.name.localizedCaseInsensitiveContains(filter)
+                        && child.name.range(of: filter, options: exact ? [] : .caseInsensitive, locale: .current) == nil
                 }
                 try sort(&children, cancelled: cancelled)
                 if filter.isEmpty {
-                    if children.count > rowLimit + 1 { children.removeLast(children.count - rowLimit - 1) }
+                    // Empty folders don't consume the visible row budget.
+                    let keep = children.prefix(while: { $0.folder }).count + rowLimit + 1
+                    if children.count > keep { children.removeLast(children.count - keep) }
                 } else {
                     // The enumeration order is arbitrary. Keep the highest
                     // ranked files seen so far plus one overflow sentinel.
@@ -143,7 +198,7 @@ public enum Tree {
                     for child in children.dropFirst(folders) {
                         if cancelled() { throw CancellationError() }
                         guard
-                            let range = child.name.range(of: filter, options: .caseInsensitive, locale: .current)
+                            let range = child.name.range(of: filter, options: exact ? [] : .caseInsensitive, locale: .current)
                         else { continue }
                         let priority = rank(child.name, range, folder: false, root: true)
                         tiers[priority.rawValue].append(child)
@@ -160,7 +215,7 @@ public enum Tree {
         }
         if let failure { throw failure }
         try sort(&children, cancelled: cancelled)
-        return (children, complete)
+        return (children, complete, hasFile)
     }
 
     // A workspace may contain thousands of READMEs. Each row already owns
@@ -189,7 +244,7 @@ public enum Tree {
     }
 
     public static func snapshot(
-        _ url: URL, expanded: Set<URL>, hidden: Bool, filter: String,
+        _ url: URL, expanded: Set<URL>, hidden: Bool, filter: String, exact: Bool = false,
         index: Index = Index(), willMonitor: (URL) -> Void = { _ in }, cancelled: () -> Bool
     ) throws -> Result {
         var result = Result()
@@ -208,11 +263,11 @@ public enum Tree {
             }
             tiers[priority].append(entry)
         }
-        func visit(_ dir: URL, _ depth: Int) throws {
+        func visit(_ dir: URL, _ depth: Int, probe: Bool) throws -> Bool {
             if cancelled() { throw CancellationError() }
             guard depth < 64 else {
                 result.incomplete = true
-                return
+                return false
             }
             if result.directories.count < watchLimit {
                 willMonitor(dir)
@@ -223,41 +278,58 @@ public enum Tree {
             let before = Stamp(dir)
             let children: [Child]
             let complete: Bool
+            var hasFile: Bool
             if let listing = index.listings[dir], listing.stamp == before {
                 children = listing.children
                 complete = true
+                hasFile = children.contains { !$0.folder && (hidden || !$0.hidden) }
             } else {
-                (children, complete) = try listing(dir, hidden: hidden, filter: filter, cancelled: cancelled)
+                (children, complete, hasFile) = try listing(
+                    dir, hidden: hidden, filter: filter, exact: exact, probe: probe, cancelled: cancelled)
             }
             if complete, let before, before == Stamp(dir) { result.index.store(children, in: dir, at: before) }
+            if probe && hasFile { return true }
             for child in children {
                 if cancelled() { throw CancellationError() }
                 if !hidden && child.hidden { continue }
-                let match =
-                    filter.isEmpty
-                    ? nil : child.name.range(of: filter, options: .caseInsensitive, locale: .current)
-                if !filter.isEmpty && match == nil && !child.folder { continue }
                 let entry = Entry(directory: dir, name: child.name, folder: child.folder, level: depth)
-                if let match {
-                    offer(entry, match)
-                } else if filter.isEmpty {
-                    guard result.rows.count < rowLimit else {
-                        result.truncated = true
-                        return
+                let match = filter.isEmpty ? nil : child.name.range(of: filter, options: exact ? [] : .caseInsensitive, locale: .current)
+                if !child.folder {
+                    if let match { offer(entry, match) }
+                    else if filter.isEmpty {
+                        guard result.rows.count < rowLimit else { result.truncated = true; return true }
+                        result.rows.append(entry)
                     }
-                    result.rows.append(entry)
+                    continue
                 }
-                guard child.folder else { continue }
+
                 let path = entry.url
-                if !filter.isEmpty || expanded.contains(path) {
-                    do { try visit(path, depth + 1) } catch is CancellationError {
-                        throw CancellationError()
-                    } catch { result.incomplete = true }
-                    if filter.isEmpty && result.truncated { return }
+                let browse = filter.isEmpty && !probe
+                let full = result.rows.count == rowLimit
+                // Reserve the parent before the descendants. Roll it back when
+                // the entire branch contains no readable Markdown candidates.
+                if browse && !full { result.rows.append(entry) }
+                let found: Bool
+                do {
+                    found = try visit(path, depth + 1, probe: probe || (browse && (full || !expanded.contains(path))))
+                } catch is CancellationError {
+                    throw CancellationError()
+                } catch {
+                    result.incomplete = true
+                    found = false
                 }
+                if !found {
+                    if browse && !full { result.rows.removeLast() }
+                    continue
+                }
+                if probe { return true }
+                hasFile = true
+                if let match { offer(entry, match) }
+                if browse && (full || result.truncated) { result.truncated = true; return true }
             }
+            return hasFile
         }
-        try visit(url, 0)
+        _ = try visit(url, 0, probe: false)
         for tier in tiers where !tier.isEmpty {
             if cancelled() { throw CancellationError() }
             if result.rows.isEmpty { result.rows = tier } else { result.rows.append(contentsOf: tier) }

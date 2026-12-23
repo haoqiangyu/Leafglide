@@ -4,22 +4,36 @@ Open a Markdown file to start reading. Leafglide remembers your place on this Ma
 
 ## Open a file
 
-Choose Open in the toolbar or drag a document or folder into this window. Press **⌘O** to select one or more files. Choose Files in the sidebar to browse a project.
+Choose Open in the toolbar or drag a document or folder into this window. Press **⌘O** to select one or more files.
+
+Without a folder open, **Files** lists the documents in this window. A book icon marks the current one. Click a name to switch documents or hover to see its path. Choose **Open folder…** to browse other files in a folder.
+
+Press **⌘,** and choose **General → Language** to change the interface language or follow macOS. **Help → User guide** opens the guide in that language. Finder’s Quick Look extension follows the system language.
+
+With a folder open, **Files** hides folders that contain no visible Markdown documents. Click a file to open it in its own tab. Clicking an open file returns you to its tab. An angled arrow marks tabs from outside the folder.
+
+The start page suggests Leafglide only when another app opens `.md` files by default. Choose **Set up…** to change the default and see how to enable Quick Look. Dismiss the suggestion once to hide it for a week, or a second time to hide it permanently. You can always use **Leafglide → Default app & Quick Look…**.
 
 > [!TIP]
 When you collapse a section in the outline, its heading stays highlighted while you read its subsections. Expand it to see the current subsection.
 
+Press **⌘J** to open the sidebar and focus the outline search field, or click the search field below Outline. Type part of a heading to see matching sections with their parents. Use ↑ and ↓ to select a match and press Return to jump. Clear the filter to restore collapsed sections or press Esc to exit outline search.
+
 Press **⌥⌘J** to focus the current section in the outline. Browse with ↑ and ↓. Press ← to collapse a section or move to its parent, and → to expand it or move to its first child. Return or Space jumps to your selection. Esc returns to the text without moving your reading position.
 
-Press **⌘J** and type part of a heading. Long headings show the matching words in context. Check the section path and line number to tell identical headings apart. Select a result with ↑ or ↓ and press Return. Enter `:12` to open line 12 in source view. Press Esc to cancel or ⌘[ to return after a jump.
+Press **⌘L**, type a line number and press Return to view that line in the Markdown source. Press Esc to cancel or ⌘[ to return after a jump.
 
 Press **⌘Y** to search this tab’s navigation history. Enter a file name, folder, heading or passage, then select a location and press Return. Right-click the Back or Forward arrow to see just that direction.
 
 When searching headings, tabs or recent files, press ↓ and Return immediately after typing to open the second match. If only one item matches, it stays selected. Editing the query cancels any pending jump.
 
-Press Esc to return to the outline, search field or file list you were using before opening navigation. The search field keeps your text selection. If both Find and a file filter are open, Esc in the Files sidebar clears the file filter first.
+Press Esc to return to the outline, search field or file list you were using before opening navigation. The search field keeps your text selection.
 
-A brief highlight marks your destination, including the start of an empty source line. With Reduce Motion enabled in macOS, the highlight stays still for about a second. Reading, refreshing, preparing tabs and copying also use static icons.
+Each press of **Esc** dismisses one layer. If folder search and Find are both open, Esc closes the search panel and keeps Find open. After you click back in the document, Esc closes the search you used most recently and keeps your reading position.
+
+With search closed, Esc clears a selection. Another press can cancel a pending copy, a batch of files being opened or a manual load. When no other action is pending, Esc stops following new content. Automatic updates and file monitoring continue.
+
+Jumping to a line number highlights the entire source line for two seconds, including the line number on blank lines. A brief highlight marks other destinations. With Reduce Motion enabled in macOS, the highlight stays still for about a second. Reading, refreshing, preparing tabs and copying also use static icons.
 
 > Press ⌘[ to return after a jump. Try opening [Reading settings](#reading-settings).
 
@@ -35,7 +49,9 @@ Press **⌥⌘O** or click the magnifying glass next to Recently opened to searc
 
 Press **⌘P** to search this window’s open tabs. Type words from both the folder and file name, such as `design budget`. Use ↑ or ↓ to select, Return to switch and Esc to cancel. The down arrow opens the search field when more than seven tabs are open.
 
-Press **⇧⌘T** to reopen a closed document. Each window remembers up to ten closed documents, including your reading position, view mode and any short search still open. Clearing Open Recent or closing the window clears this temporary list.
+Press **⌘W** to close a tab or **⇧⌘W** to close the window. Closing the last document in a window closes that window. Leafglide quits when no documents remain across all windows.
+
+While the window remains open and history is on, press **⇧⌘T** to reopen a closed document. Each window remembers up to ten closed documents, including your reading position, view mode and any short search still open. Clearing Open Recent or closing the window clears this temporary list.
 
 The percentage on the start page shows your last position. A Source label means the file will reopen in Markdown source. To start at the top of the rendered document, right-click the file and choose **Read from Beginning**. Press **⌘[** to return to your previous spot. Clearing the list keeps your reading positions.
 
@@ -51,13 +67,13 @@ Press **⌘,** and choose **Startup & history**. A file you open from Finder tak
 
 These choices leave your files, folder permissions, editor preference and macOS Recent Items unchanged. To tidy up the start page and keep reading positions, choose Clear list.
 
-## Find files in a folder
+## Global search
 
-Press **⇧⌘O** to open a folder. Press **⌥⌘F** to search filenames across its subfolders. The second line shows the path, and the book icon marks the document you’re reading. Leafglide reads file contents only when you open a document.
+Press **⇧⌘F** to search filenames and text together. After you open a folder with **⇧⌘O**, search covers Markdown documents in that folder and its subfolders. Otherwise it covers all open documents across all windows, including TXT files. Use **Aa** to match case.
 
-Exact filename matches appear first. Use **↑ ↓** to choose a result and Return to open it. Choosing a folder expands its path in the tree. Press Esc to clear the search, then Esc again to return to the document.
+Exact filenames appear first. Text matches are grouped by file. Click the arrow to collapse or expand a group. Use **↑ ↓** to choose a result and Return to open it. A text result takes you to the matching passage. A folder opens in the sidebar. Press Esc to close the panel.
 
-The list shows up to 10,000 items. Type the full filename, including the extension, to bring exact matches to the top. Stop a scan to return to the previous results. If some subfolders need a manual refresh, click the refresh button beside the folder name. Choose **… → Close folder** to release this window’s file tree and keep its tabs open.
+Search shows up to 10,000 results. Stopping a scan keeps the results found so far. Click Refresh to search again. Choose **… → Close folder** to keep the tabs open.
 
 ## Shortcuts
 
@@ -67,27 +83,46 @@ The list shows up to 10,000 items. Type the full filename, including the extensi
 | Back / forward | ⌘[ / ⌘] |
 | Search navigation history | ⌘Y |
 | Focus document outline | ⌥⌘J |
-| Go to heading or source line | ⌘J |
+| Search outline | ⌘J |
+| Go to source line | ⌘L |
+| Page down / up | Space / ⇧Space |
+| Document start / end | ⌘↑ / ⌘↓ |
+| Toggle sidebar | ⇧⌘S or ⌃⌘S |
+| Switch to Outline / Files | ⌥⌘1 / ⌥⌘2 |
+| Match case in the outline | ⌃⌘C |
+| Clear the outline filter | ⌥⌘⌫ |
+| Open a folder | ⇧⌘O |
+| Open the folder actions menu | ⌃⌘O |
+| Open More actions | ⌃⌘M |
+| Cancel reading or refreshing | ⌘. |
+| Tabs 1 through 8 / last tab | ⌘1 through ⌘8 / ⌘9 |
 | Find | ⌘F |
 | Find selected text | ⌘E |
-| Find results sidebar | ⇧⌘F |
-| Find file by name | ⌥⌘F |
+| Choose a find scope | ⌥⌘/ |
+| Match case in Find or Global Search | ⌥⌘C |
+| Find previous / next | ⇧⌘G / ⌘G |
+| Show or hide find results | ⌥⌘G |
+| Previous / next page of results | ⌃⌘[ / ⌃⌘] |
+| Find a line number command literally | ⌥↩ |
+| Global search | ⇧⌘F |
+| Stop or rerun a global search | ⌃⌘R |
 | Open in editor | ⇧⌘E |
 | Review recent changes | ⌥⌘R |
 | Follow new content | ⌥⌘L |
-| Find next | ⌘G |
 | Toggle source | ⌘/ |
 | Reading settings | ⌘, |
 
 ## Search the document
 
+Press **⌘F** and use the menu on the left to switch between Text and Source. Choose **Search outline only** to move your query to the sidebar. Type `:12` to preview source line 12 and press Return to jump. Choose **Find literally** to search for those characters instead.
+
 Select a word and press **⌘E** or choose Find selected text from the context menu. If you select the second of three occurrences, Find shows 2 / 3. Press ⌘G for the next match or ⇧⌘G for the previous one. Selecting text in front matter and using this command switches to Source.
 
 After typing a query, press ⌘[ to return to where you started. Press ⌘F again to select the current query for replacement.
 
-Press ⇧⌘F or click the list button next to Find to see each match in context. In Text, results show the section heading or table row. The header counts as row 1. In Source, results show line numbers.
+Click the list button next to Find to see each match in context. In Text, results show the section heading or table row. The header counts as row 1. In Source, results show line numbers.
 
-Click a result to jump to it. Press ⌘[ to go back. With the list focused, use ↑ and ↓ to move between matches and Return to focus the document. For more than 500 matches, use the page arrows or type a result number at the bottom and press Return. Press ⇧⌘F again to hide the list and keep Find open. Press Esc to close Find.
+Click a result to jump to it. Press ⌘[ to go back. With the list focused, use ↑ and ↓ to move between matches and Return to focus the document. For more than 500 matches, use the page arrows or type a result number at the bottom and press Return. Press Esc to close Find.
 
 The label next to Find shows whether you’re searching Text or Source. Text includes offscreen paragraphs, tables and code. Press ⌘/ to search link destinations and Markdown syntax in Source. Click Aa to match case.
 
@@ -194,16 +229,19 @@ If an image is missing, check the filename and message. Restore or repair the fi
 
 ## Moved files and folder access
 
-- If a file disappears or becomes unreadable, choose **Copy source** to copy the full Markdown from the last readable version. Returning to the tab checks the disk first. A copy may still be available in memory if the read fails. Copy important text promptly. Closing the tab, clearing the cache or running low on memory can discard that version.
+- If a file disappears or becomes unreadable, choose **Save As…** to save the full Markdown from the last readable version. Once the new file loads, it opens in the same tab with your reading position and selection intact. If you cancel or the save fails, the original text stays visible. You can also choose **Copy source** to copy the Markdown to the clipboard.
+- Returning to the tab checks the disk first. If the read fails, a copy may still be available in memory. Save or copy important text promptly. Closing the tab, clearing the cache or running low on memory can discard that version.
 - If a file moves, you can still copy the displayed text. Choose **Locate…** and select the file at its new location. After a successful read, the same tab restores your reading position and watches the new file. Canceling or choosing an unreadable file leaves the original tab intact.
 - For a relative link or image, use **Allow folder…** or **Allow folder access…** and choose only the directory containing the required items. Retry the link if needed.
 - **Forget folder grants** under Reading settings → General closes folder trees in all windows and forgets their directories. Open documents and individual file grants remain available. You can clear the recent list separately.
 
 ## Quick Look in Finder
 
-Choose Leafglide → Default app and Quick Look in the menu bar. You can also find it on the start screen or at the bottom of Reading settings. Choose Use Leafglide or click the app name to pick another available app. Extensions in the same row change together. This leaves .txt files alone.
+Choose **Leafglide → Default app & Quick Look…** and click **Set as default** next to **Markdown files**. macOS may ask you to confirm each group separately. Cancelling stops further requests and keeps changes you already confirmed.
 
-Choose Quick Look settings and enable Leafglide under Quick Look. Choose Try Quick Look to preview the included guide with the system viewer. Press Escape to go back. Trying the preview leaves your default app and recent files unchanged.
+Expand **Set by file extension** under **Markdown files** and use the menu on each row to choose an app. Leafglide reads `.md`, `.markdown`, `.mkd` and `.mdown` the same way. Extensions in the same row change together. This leaves `.txt` files alone.
+
+Choose Quick Look settings and enable Leafglide under Quick Look.
 
 Select a file in Finder and press Space. Click Open with Leafglide at the top right to keep reading. If another application is the default, choose File → Open With → Leafglide in Finder. Quick Look shows the source for diagrams and equations.
 

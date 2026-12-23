@@ -1,5 +1,6 @@
 import pathlib,plistlib,sys
 import notices
+import localizations
 files=pathlib.Path(sys.argv[1])/'Contents'
 ext=files/'PlugIns'/'ReaderPreview.appex'/'Contents'
 def save(where,obj):
@@ -18,8 +19,8 @@ for suffix in ('mkd', 'mdown'):
                         UTTypeConformsTo=[markdown, 'public.plain-text'],
                         UTTypeTagSpecification={'public.filename-extension':[suffix]}))
 types = [markdown, 'public.markdown'] + [entry['UTTypeIdentifier'] for entry in imports[1:]]
-base=dict(CFBundleDevelopmentRegion='en',CFBundleLocalizations=['en','zh-Hans'],CFBundleInfoDictionaryVersion='6.0',
-    CFBundleShortVersionString='1.0.0', CFBundleVersion='1', LSMinimumSystemVersion='14.0',
+base=dict(LeafglideLanguages=localizations.registry,CFBundleDevelopmentRegion='en',CFBundleLocalizations=localizations.languages,CFBundleInfoDictionaryVersion='6.0',
+    CFBundleShortVersionString='1.0.1', CFBundleVersion='2', LSMinimumSystemVersion='14.0',
     NSHumanReadableCopyright='© 2026 Leafglide')
 bid='app.leafglide.reader'
 save(files/'Info.plist',dict(base,CFBundleIdentifier=bid,CFBundleName='Leafglide',CFBundleExecutable='Leafglide',
@@ -31,8 +32,11 @@ save(ext/'Info.plist',dict(base,CFBundleIdentifier=bid+'.preview',CFBundleName='
     CFBundleDisplayName='Leafglide Quick Look',CFBundlePackageType='XPC!',CFBundleExecutable='ReaderPreview',
     NSExtension=dict(NSExtensionPointIdentifier='com.apple.quicklook.preview',NSExtensionPrincipalClass='LeafglidePreview',
         NSExtensionAttributes=dict(QLSupportedContentTypes=types,QLSupportsSearchableItems=False,QLIsDataBasedPreview=False))))
-sandbox={'com.apple.security.app-sandbox':True,'com.apple.security.files.user-selected.read-only':True}
-save(pathlib.Path('.build/Preview.entitlements'),sandbox)
-save(pathlib.Path('.build/Leafglide.entitlements'),dict(sandbox,**{'com.apple.security.network.client':True,'com.apple.security.files.bookmarks.app-scope':True}))
+sandbox={'com.apple.security.app-sandbox':True}
+save(pathlib.Path('.build/Preview.entitlements'),dict(sandbox,**{'com.apple.security.files.user-selected.read-only':True}))
+save(pathlib.Path('.build/Leafglide.entitlements'),dict(sandbox,**{
+    'com.apple.security.files.user-selected.read-write':True,
+    'com.apple.security.network.client':True,'com.apple.security.files.bookmarks.app-scope':True}))
 save(pathlib.Path('.build/Parser.entitlements'),{'com.apple.security.app-sandbox':True,'com.apple.security.inherit':True})
 notices.install(files/'Resources', pathlib.Path(sys.argv[2]))
+localizations.install(files, ext)

@@ -4,6 +4,16 @@ import os
 
 public enum Paths {
     public static let extensions = ["md", "markdown", "mkd", "mdown"]
+    // A sandbox may deny even a metadata lookup inside the Trash. Check the
+    // destination components before following a move or a resolved bookmark.
+    static func isInTrash(_ url: URL) -> Bool {
+        guard url.isFileURL else { return false }
+        let parents = url.pathComponents.dropLast()
+        if parents.contains(".Trash") { return true }
+        guard let index = parents.firstIndex(of: ".Trashes"),
+            let user = parents.dropFirst(index + 1).first else { return false }
+        return UInt32(user) != nil
+    }
     // Split on the ASCII URL delimiter even if a combining mark immediately
     // follows. Percent-encoded '#' characters remain part of the path.
     public static func fragment(_ value: String) -> String? {
@@ -91,6 +101,7 @@ public struct Reference: Codable, Identifiable {
                 resolvingBookmarkData: bookmark, options: [.withSecurityScope, .withoutUI], relativeTo: nil,
                 bookmarkDataIsStale: &stale)
         {
+            if resolved != url && Paths.isInTrash(resolved) { return Scope(url) }
             let lease = Scope(resolved)
             url = resolved
             if stale { self = Reference(resolved) }
@@ -152,6 +163,17 @@ extension Source {
         }
     }
     public var byteReference: ByteReference { ByteReference(text: text, size: size, digest: digest) }
+
+    /// Export the displayed revision even if the original disappeared or changed.
+    public func writeRecoveryCopy(to destination: URL) throws {
+        var bytes = Data(count: size)
+        if size > 0 {
+            bytes.withUnsafeMutableBytes { byteReference.copyVerified(size, into: $0) }
+        }
+        // Recreating the missing original must fail if another writer got there first.
+        let options: Data.WritingOptions = Paths.same(url, destination) ? .withoutOverwriting : .atomic
+        try bytes.write(to: destination, options: options)
+    }
 }
 public enum FileReader {
     public static let maximumBytes = 32 << 20
@@ -190,6 +212,7 @@ public enum FileReader {
         var value: Result<(Source?, Stamp, Data), Error>?
         NSFileCoordinator().coordinate(readingItemAt: url, options: .withoutChanges, error: &error) { file in
             value = Result {
+                if file != url && Paths.isInTrash(file) { throw Failure.missing }
                 guard let before = Stamp(file) else {
                     throw classify(NSError(domain: NSPOSIXErrorDomain, code: Int(errno)))
                 }
@@ -340,6 +363,7 @@ public final class FileWatch: NSObject, NSFilePresenter {
     private var observed: Stamp?
     private var fileDescriptor: Int32?
     private var mayHaveMoved = false
+    public private(set) var itemWasRemoved = false
     public init(_ url: URL, directory: Bool = false, changed: @escaping (URL) -> Void) {
         self.presentedItemURL = url
         self.directory = directory
@@ -376,9 +400,18 @@ public final class FileWatch: NSObject, NSFilePresenter {
         signal(url)
     }
     public func presentedItemDidMove(to newURL: URL) {
-        presentedItemURL = newURL
-        last = nil
-        notify()
+        guard active else { return }
+        // Keep the original URL, lease and parent watch for Finder's Put Back.
+        // A move to an inaccessible URL can otherwise compare nil == nil.
+        itemWasRemoved = Paths.isInTrash(newURL)
+        if !itemWasRemoved { presentedItemURL = newURL }
+        recheck()
+    }
+    public func accommodatePresentedItemDeletion(completionHandler: @escaping @Sendable (Error?) -> Void) {
+        defer { completionHandler(nil) }
+        guard active else { return }
+        itemWasRemoved = true
+        recheck()
     }
     private func bind(_ url: URL) {
         cancelStreams()
@@ -395,6 +428,9 @@ public final class FileWatch: NSObject, NSFilePresenter {
                 guard let self, self.active, self.presentedItemURL == url else { return }
                 if !parent && !self.directory, self.fileDescriptor == fd {
                     self.mayHaveMoved = true
+                    if !stream.data.intersection([.delete, .rename]).isEmpty {
+                        self.itemWasRemoved = true
+                    }
                 }
                 self.signal(url)
             }
@@ -456,6 +492,7 @@ public final class FileWatch: NSObject, NSFilePresenter {
                 current = Stamp(url)
             }
             self.mayHaveMoved = false
+            if current != nil { self.itemWasRemoved = false }
             self.observed = current
             self.bind(url)
             if self.directory || self.forceCheck || current != self.last {

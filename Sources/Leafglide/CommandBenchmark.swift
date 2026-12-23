@@ -59,7 +59,7 @@
             step = "welcome"
             let docCommands = [
                 "duplicate", "reveal", "editor", "refresh", "raw", "find", "next",
-                "previous", "jump", "all", "source", "side", "up", "down", "back", "forward", "nextTab",
+                "previous", "outlineSearch", "sourceLine", "all", "source", "side", "up", "down", "back", "forward", "nextTab",
                 "prevTab",
             ]
             for command in docCommands { _ = try menu(command, false) }
@@ -138,7 +138,7 @@
 
         private func controls(file: URL, application: URL) async throws {
             step = "controls"
-            for command in ["raw", "find", "all", "source", "jump", "side", "refresh", "duplicate", "reveal"] {
+            for command in ["raw", "find", "all", "source", "outlineSearch", "sourceLine", "side", "refresh", "duplicate", "reveal"] {
                 _ = try menu(command, true)
             }
             try require(library.editor == nil)

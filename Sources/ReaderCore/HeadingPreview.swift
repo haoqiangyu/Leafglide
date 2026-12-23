@@ -34,11 +34,11 @@ public struct HeadingHighlights {
         starts.tail.capacity + lengths.tail.capacity + long.capacity * MemoryLayout<LongHit>.stride
     }
 
-    public static func resolve(_ input: String, headings: [Heading], lines: Int, cancelled: () -> Bool = { false })
+    public static func resolve(_ input: String, headings: [Heading], lines: Int?, exact: Bool = false, cancelled: () -> Bool = { false })
         throws -> (query: JumpQuery, highlights: Self)
     {
         var highlights = Self()
-        let query = try JumpQuery.resolve(input, headings: headings, lines: lines, cancelled: cancelled) { title, range in
+        let query = try JumpQuery.resolve(input, headings: headings, lines: lines, exact: exact, cancelled: cancelled) { title, range in
             let bytes = title.utf8
             let start = bytes.distance(from: bytes.startIndex, to: range.lowerBound)
             let end = bytes.distance(from: bytes.startIndex, to: range.upperBound)

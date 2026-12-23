@@ -4,6 +4,42 @@ import XCTest
 @testable import ReaderCore
 
 final class FileRecoveryTests: XCTestCase {
+    func testRecoveryCopyPreservesOriginalBytesAfterDeletion() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let file = root.appendingPathComponent("原稿.md")
+        let copy = root.appendingPathComponent("副本.md")
+        let markdown = Data("---\r\ntitle: 示例\r\n---\r\n# Café 📝\n\n**原文**".utf8)
+        let bom = Data([239, 187, 191])
+        for bytes in [markdown, bom + markdown, bom, Data()] {
+            try bytes.write(to: file)
+            let source = try FileReader.read(file)
+            try FileManager.default.removeItem(at: file)
+            try source.writeRecoveryCopy(to: copy)
+            XCTAssertEqual(try Data(contentsOf: copy), bytes)
+            XCTAssertFalse(FileManager.default.fileExists(atPath: file.path))
+        }
+    }
+
+    func testRecoveryCopyProtectsReappearingOriginalAndCanRetry() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let file = root.appendingPathComponent("notes.txt")
+        let source = try Source(Data("previous".utf8), url: file)
+        try Data("new".utf8).write(to: file)
+        XCTAssertThrowsError(try source.writeRecoveryCopy(to: file))
+        XCTAssertEqual(try Data(contentsOf: file), Data("new".utf8))
+        XCTAssertThrowsError(try source.writeRecoveryCopy(to: root.appendingPathComponent("missing/copy.txt")))
+        let copy = root.appendingPathComponent("copy.txt")
+        try source.writeRecoveryCopy(to: copy)
+        XCTAssertEqual(try Data(contentsOf: copy), Data("previous".utf8))
+        try FileManager.default.removeItem(at: file)
+        try source.writeRecoveryCopy(to: file)
+        XCTAssertEqual(try Data(contentsOf: file), Data("previous".utf8))
+    }
+
     func testCoordinatorAndHandlePermissionErrorsAreEquivalent() {
         let raw = NSError(domain: NSPOSIXErrorDomain, code: Int(EPERM))
         let nested = NSError(

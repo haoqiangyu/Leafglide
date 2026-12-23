@@ -5,10 +5,10 @@ struct JumpOverlay: View {
     @ObservedObject var session: JumpSession
     private var title: String {
         switch session.scope {
+        case .global: return L("全局搜索", "Global search")
         case .history: return L("当前标签的跳转历史", "Navigation history for this tab")
         case .recent: return L("搜索最近文件", "Search recent files")
         case .tabs: return L("搜索已打开的标签页", "Search open tabs")
-        case .headings: return L("跳转到标题或行", "Go to heading or line")
         }
     }
     var body: some View {
@@ -25,7 +25,9 @@ struct JumpOverlay: View {
                         Text("\(n)").monospacedDigit().font(.system(size: 12)).foregroundStyle(.secondary)
                             .accessibilityLabel(L("\(n) 个结果", "\(n) results"))
                     }
-                    Tool("xmark", L("关闭跳转", "Close navigation")) { [weak session] in session?.dismiss() }
+                    MatchCaseButton(selected: session.exact) { [weak session] in session?.toggleCase() }
+                    let close = session.scope == .global ? L("关闭查找", "Close find") : L("关闭跳转", "Close navigation")
+                    Tool("xmark", close, shortcut: .escape) { [weak session] in session?.dismiss() }
                 }.padding(.leading, 17).padding(.trailing, 10).frame(height: 50)
                 if session.showsDirections {
                     HStack(spacing: 6) {
@@ -40,7 +42,7 @@ struct JumpOverlay: View {
                                     .padding(.horizontal, 3)
                                     .foregroundStyle(selected ? Library.shared.tint : Color.primary.opacity(0.7))
                             }
-                            .buttonStyle(QuietAction())
+                            .buttonStyle(ReaderAction(.quiet))
                             .background(selected ? Library.shared.tint.opacity(0.12) : .clear,
                                         in: RoundedRectangle(cornerRadius: 6))
                             .accessibilityAddTraits(selected ? .isSelected : [])
@@ -48,19 +50,23 @@ struct JumpOverlay: View {
                         Spacer()
                     }.padding(.horizontal, 10).padding(.bottom, 8)
                 }
-                Divider()
+                if session.scope == .global, let desk = session.current {
+                    FolderResults(d: desk, matches: desk.folder.matches)
+                } else {
+                    Divider()
+                }
                 JumpResults(session: session, version: session.listVersion)
                     .frame(height: CGFloat(min(session.pageSize, n)) * 42).padding(n == 0 ? 0 : 7)
                     .presented(n > 0)
-                if n == 0 && session !== JumpSession.inactive {
+                if n == 0 && session.scope != .global && session !== JumpSession.inactive {
                     Text(session.status).foregroundStyle(.secondary).frame(height: 70)
                 }
             }
-            .frame(width: 510)
+            .frame(maxWidth: session.scope == .global ? 580 : 510)
             .background(Color(nsColor: .windowBackgroundColor), in: RoundedRectangle(cornerRadius: 8))
             .overlay { RoundedRectangle(cornerRadius: 8).strokeBorder(Color.primary.opacity(0.13)) }
             .shadow(color: Color.black.opacity(0.22), radius: 18, y: 7)
-            .padding(.top, 58)
+            .padding(.horizontal, 24).padding(.top, 58).padding(.bottom, 16)
             .accessibilityElement(children: .contain)
             .accessibilityLabel(title)
             .accessibilityAddTraits(.isModal)
@@ -74,6 +80,9 @@ final class JumpField: NSTextField, NSTextFieldDelegate {
         super.viewDidMoveToWindow()
         guard window != nil else { return }
         DispatchQueue.main.async { [weak self] in self?.session?.focus() }
+    }
+    func controlTextDidEndEditing(_ obj: Notification) {
+        if session?.scope == .global { session?.current?.folder.matches.submit = nil }
     }
     func controlTextDidChange(_ obj: Notification) {
         guard (currentEditor() as? NSTextView)?.hasMarkedText() != true else { return }
@@ -120,12 +129,16 @@ private struct JumpInput: NSViewRepresentable {
         f.session?.field = nil
         f.session = nil
         if f.currentEditor() != nil { f.abortEditing() }
-        f.stringValue = ""
+        f.alignment = Library.shared.language.rightToLeft ? .right : .left
+        f.stringValue = session.query
         f.isHidden = !active
         guard active else { return }
         f.session = session
         session.field = f
         switch session.scope {
+        case .global:
+            f.placeholderString = L("搜索文件名和正文", "Search filenames and text")
+            f.setAccessibilityLabel(f.placeholderString)
         case .history:
             f.placeholderString = L("在跳转历史中搜索文件、章节或片段", "Search history by file, heading or text")
             f.setAccessibilityLabel(f.placeholderString)
@@ -135,9 +148,6 @@ private struct JumpInput: NSViewRepresentable {
         case .tabs:
             f.placeholderString = L("按文件名或路径搜索已打开的标签页", "Search open tabs by name or path")
             f.setAccessibilityLabel(f.placeholderString)
-        case .headings:
-            f.placeholderString = L("搜索标题，或输入 :行号 查看源码", "Find a heading or enter :line for source")
-            f.setAccessibilityLabel(L("搜索标题或输入源码行号", "Search headings or enter a source line"))
         }
         if f.window != nil { DispatchQueue.main.async { [weak session] in session?.focus() } }
     }
@@ -159,7 +169,7 @@ private final class JumpRow: NSTableRowView {
 private final class JumpCell: NSTableCellView {
     weak var session: JumpSession?
     var version = -1
-    private var badge, title, detail, line: NSAttributedString?
+    private var title, detail, line: NSAttributedString?
     private var icon: NSImage?
     private(set) var recentURL: URL?
 
@@ -179,16 +189,17 @@ private final class JumpCell: NSTableCellView {
         return true
     }
     override func draw(_ dirtyRect: NSRect) {
+        let rtl = Library.shared.language.rightToLeft
         let width = max(0, bounds.width - (line == nil ? 60 : 146))
+        let start = rtl ? bounds.width - 44 - width : 44
         if let icon, icon.size.width > 0, icon.size.height > 0 {
             let scale = min(18 / icon.size.width, 16 / icon.size.height)
             let w = ceil(icon.size.width * scale), h = ceil(icon.size.height * scale)
-            icon.draw(in: NSRect(x: 23 - floor(w / 2), y: 21 - floor(h / 2), width: w, height: h))
+            icon.draw(in: NSRect(x: (rtl ? bounds.width - 23 : 23) - floor(w / 2), y: 21 - floor(h / 2), width: w, height: h))
         }
-        badge?.draw(in: NSRect(x: 6, y: 13, width: 34, height: 16))
-        line?.draw(in: NSRect(x: bounds.width - 100, y: 13, width: 84, height: 16))
-        title?.draw(in: NSRect(x: 44, y: detail == nil ? 12 : 19, width: width, height: 18))
-        detail?.draw(in: NSRect(x: 44, y: 5, width: width, height: 14))
+        line?.draw(in: NSRect(x: rtl ? 16 : bounds.width - 100, y: 13, width: 84, height: 16))
+        title?.draw(in: NSRect(x: start, y: detail == nil ? 12 : 19, width: width, height: 18))
+        detail?.draw(in: NSRect(x: start, y: 5, width: width, height: 14))
     }
     func reset() {
         session = nil
@@ -196,7 +207,6 @@ private final class JumpCell: NSTableCellView {
         recentURL = nil
         toolTip = nil
         setAccessibilityLabel(nil)
-        badge = nil
         icon = nil
         title = nil
         detail = nil
@@ -205,9 +215,9 @@ private final class JumpCell: NSTableCellView {
     }
     var cleared: Bool {
         session == nil && recentURL == nil && toolTip == nil && (accessibilityLabel() ?? "").isEmpty
-            && title == nil && detail == nil && line == nil && icon == nil && badge == nil
+            && title == nil && detail == nil && line == nil && icon == nil
     }
-    private func display(_ name: String, _ context: String, _ status: String, kind: String = "",
+    private func display(_ name: String, _ context: String, _ status: String,
                          symbol: String? = nil, path: String? = nil, fullFolder: String? = nil,
                          prefix: String = "", highlight: NSRange? = nil) {
         func text(_ value: String, _ font: NSFont, _ color: NSColor, _ align: NSTextAlignment,
@@ -215,14 +225,14 @@ private final class JumpCell: NSTableCellView {
             guard !value.isEmpty else { return nil }
             let style = NSMutableParagraphStyle()
             style.lineBreakMode = mode
-            style.alignment = align
+            style.alignment = Library.shared.language.rightToLeft && align != .center
+                ? (align == .right ? .left : .right) : align
             return NSAttributedString(string: value, attributes: [
                 .font: font, .foregroundColor: color, .paragraphStyle: style])
         }
         let accent = Library.shared.style.greenAccent
         icon = symbol.flatMap { NSImage(systemSymbolName: $0, accessibilityDescription: nil)?
             .withSymbolConfiguration(.init(paletteColors: [accent])) }
-        badge = text(kind, .monospacedSystemFont(ofSize: 12, weight: .medium), accent, .center)
         title = text(name, .systemFont(ofSize: 13, weight: .medium), .labelColor, .natural,
                      path == nil ? .byTruncatingTail : .byTruncatingMiddle)
         if let highlight, let label = title {
@@ -231,19 +241,18 @@ private final class JumpCell: NSTableCellView {
                                  range: highlight)
             title = marked
         }
-        let clipping: NSLineBreakMode = kind.hasPrefix("H") ? .byTruncatingMiddle : .byTruncatingTail
         detail = text(context, .systemFont(ofSize: 11), .secondaryLabelColor, .natural,
-                      context == fullFolder ? .byTruncatingHead : clipping)
+                      context == fullFolder ? .byTruncatingHead : .byTruncatingTail)
         line = text(status, .monospacedDigitSystemFont(ofSize: 11, weight: .regular), .secondaryLabelColor, .right)
         toolTip = path
-        setAccessibilityLabel([prefix, kind, name, fullFolder ?? context, status]
+        setAccessibilityLabel([prefix, name, fullFolder ?? context, status]
             .filter { !$0.isEmpty }.joined(separator: ", "))
         needsDisplay = true
     }
     func showRecent(_ url: URL, parent: String?, place: Place, current: Bool) {
         recentURL = url
         let symbol = current ? "checkmark" : (place.source ? "chevron.left.forwardslash.chevron.right" : "doc.text")
-        let folder = url.deletingLastPathComponent().path
+        let folder = url.readerFolder(fullPath: true)
         let mode = place.source ? L("源码", "Source") : L("正文", "Reader")
         let status: String
         if current {
@@ -255,16 +264,16 @@ private final class JumpCell: NSTableCellView {
         }
         display(url.lastPathComponent, parent ?? folder, status, symbol: symbol, path: url.path, fullFolder: folder)
     }
-    func showHistory(_ destination: HistoryDestination, query: String) {
+    func showHistory(_ destination: HistoryDestination, query: String, exact: Bool) {
         let key = query.trimmingCharacters(in: .whitespacesAndNewlines)
         let highlight = key.isEmpty || key.utf8.count > 4096 ? nil :
-            destination.title.range(of: key, options: [.caseInsensitive, .widthInsensitive])
+            destination.title.range(of: key, options: exact ? .widthInsensitive : [.caseInsensitive, .widthInsensitive])
                 .map { NSRange($0, in: destination.title) }
         display(destination.title, destination.detail, destination.direction,
                 symbol: destination.back ? "arrow.backward" : "arrow.forward",
                 path: destination.path, highlight: highlight)
         if !key.isEmpty, key.utf8.count <= 4096, let detail,
-            let match = destination.detail.range(of: key, options: [.caseInsensitive, .widthInsensitive]) {
+            let match = destination.detail.range(of: key, options: exact ? .widthInsensitive : [.caseInsensitive, .widthInsensitive]) {
             let highlighted = NSMutableAttributedString(attributedString: detail)
             highlighted.addAttributes([.foregroundColor: Library.shared.style.greenAccent,
                                        .font: NSFont.systemFont(ofSize: 11, weight: .semibold)],
@@ -273,19 +282,10 @@ private final class JumpCell: NSTableCellView {
         }
     }
     func showTab(_ tab: TabLabel, position: Int, current: Bool) {
-        let folder = tab.url?.deletingLastPathComponent().path ?? ""
+        let folder = tab.url?.readerFolder(fullPath: true) ?? ""
         display(tab.name, tab.parent ?? folder, L("标签 \(position)", "Tab \(position)"),
                 symbol: current ? "checkmark" : nil, path: tab.url?.path, fullFolder: folder,
                 prefix: current ? L("当前标签", "Current tab") : "")
-    }
-    func showHeading(_ heading: Heading, path: String, line: Int, preview: HeadingPreview?) {
-        let kind = "H\(heading.level)"
-        guard let preview else { return show(kind, heading.outlineLabel, path, line) }
-        let label = preview.jumpLabel()
-        display(label.text, path, L("第 \(line) 行", "Line \(line)"), kind: kind, highlight: label.highlight)
-    }
-    func show(_ kind: String, _ label: String, _ parent: String, _ number: Int) {
-        display(label, parent, L("第 \(number) 行", "Line \(number)"), kind: kind)
     }
 }
 
@@ -311,7 +311,7 @@ final class JumpTable: NSTableView, NSTableViewDataSource, NSTableViewDelegate {
     var cleared: Bool {
         session == nil && numberOfRows == 0 && cells.allObjects.allSatisfy { $0.cleared }
     }
-    private let reuseID = NSUserInterfaceItemIdentifier("heading")
+    private let reuseID = NSUserInterfaceItemIdentifier("navigation")
     func numberOfRows(in tableView: NSTableView) -> Int { session?.count ?? 0 }
     func tableView(_ tableView: NSTableView, rowViewForRow row: Int) -> NSTableRowView? { JumpRow() }
     func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
@@ -324,7 +324,7 @@ final class JumpTable: NSTableView, NSTableViewDataSource, NSTableViewDelegate {
         cell.session = session
         cell.version = version
         if let entry = session.historyResult(row) {
-            cell.showHistory(entry, query: session.query)
+            cell.showHistory(entry, query: session.query, exact: session.exact)
             return cell
         }
         if let entry = session.recentResult(row),
@@ -337,24 +337,7 @@ final class JumpTable: NSTableView, NSTableViewDataSource, NSTableViewDelegate {
             cell.showTab(entry.label, position: entry.position, current: entry.label.id == desk.active.id)
             return cell
         }
-        guard let doc = desk.doc else { return nil }
-        if case .line(let i) = session.result {
-            cell.show("#", L("跳转到源码", "Go to source"), doc.source.previewLine(i), i + 1)
-        } else if let i = session.headingIndex(row) {
-            let h = doc.headings[i]
-            let number = doc.source.lineBytes.floorIndex(doc.blocks[h.block].source.lowerBound) + 1
-            var parents = [String]()
-            var index = i
-            while let parent = doc.headingParentIndex(index) {
-                parents.append(doc.headings[parent].outlineLabel)
-                index = parent
-            }
-            let path = parents.reversed().joined(separator: "  ›  ")
-            cell.showHeading(h, path: path, line: number, preview: session.highlights.preview(row: row, heading: h))
-        } else {
-            return nil
-        }
-        return cell
+        return nil
     }
     func tableViewSelectionDidChange(_ notification: Notification) {
         if let session, valid(session), selectedRow >= 0, selectedRow < session.count,
@@ -413,7 +396,7 @@ private struct JumpResults: NSViewRepresentable {
         table.rowHeight = 42
         table.intercellSpacing = .zero
         table.columnAutoresizingStyle = .lastColumnOnlyAutoresizingStyle
-        let column = NSTableColumn(identifier: NSUserInterfaceItemIdentifier("heading"))
+        let column = NSTableColumn(identifier: NSUserInterfaceItemIdentifier("navigation"))
         column.resizingMask = .autoresizingMask
         table.addTableColumn(column)
         table.dataSource = table

@@ -647,9 +647,9 @@ public enum Search {
     // Return the original character range for display. Do not search a long
     // heading a second time on the UI thread to reconstruct the match.
     static func headingMatch(
-        _ title: String, query: String, simple: Bool, wide: inout WidePattern?, cancelled: () -> Bool
+        _ title: String, query: String, simple: Bool, wide: inout WidePattern?, exact: Bool = false, cancelled: () -> Bool
     ) throws -> Range<String.Index>? {
-        let options: NSString.CompareOptions = [.caseInsensitive, .widthInsensitive]
+        let options: NSString.CompareOptions = exact ? .widthInsensitive : [.caseInsensitive, .widthInsensitive]
         guard title.utf8.count >= 65536 || (title.utf8.count >= 256 && query.utf8.count >= 16) else {
             return title.range(of: query, options: options)
         }
@@ -663,7 +663,7 @@ public enum Search {
             return start..<end
         }
         if text.length > 16384, query.utf16.count == text.length,
-            try aligned(text, start: 0, query: query, exact: false, cancelled: cancelled)
+            try aligned(text, start: 0, query: query, exact: exact, cancelled: cancelled)
         { return title.startIndex..<title.endIndex }
         if simple, query.utf16.count > 65536, title.utf16.allSatisfy(plainPattern) {
             // Normalize fullwidth punctuation before using the bounded
@@ -671,7 +671,7 @@ public enum Search {
             let half = title.folding(options: .widthInsensitive, locale: nil) as NSString
             let key = query.folding(options: .widthInsensitive, locale: nil) as NSString
             let completed = largeMatches(
-                half, within: 0..<half.length, pattern: key, exact: false,
+                half, within: 0..<half.length, pattern: key, exact: exact,
                 cancelled: { found != nil || cancelled() }, record: { if found == nil { found = $0 } })
             if !completed && found == nil { throw CancellationError() }
             return originalRange()

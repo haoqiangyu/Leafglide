@@ -1,0 +1,22 @@
+[
+  {"id": 1, "code": "zh-Hans", "name": "简体中文"},
+  {"id": 11, "code": "zh-Hant", "name": "繁體中文"},
+  {"id": 2, "code": "en", "name": "English"},
+  {"id": 9, "code": "id", "name": "Bahasa Indonesia"},
+  {"id": 19, "code": "da", "name": "Dansk"},
+  {"id": 12, "code": "de", "name": "Deutsch"},
+  {"id": 4, "code": "es", "name": "Español"},
+  {"id": 6, "code": "fr", "name": "Français"},
+  {"id": 15, "code": "it", "name": "Italiano"},
+  {"id": 16, "code": "nl", "name": "Nederlands"},
+  {"id": 18, "code": "nb", "name": "Norsk bokmål"},
+  {"id": 8, "code": "pt", "name": "Português"},
+  {"id": 20, "code": "fi", "name": "Suomi"},
+  {"id": 17, "code": "sv", "name": "Svenska"},
+  {"id": 5, "code": "ar", "name": "العربية"},
+  {"id": 10, "code": "ur", "name": "اردو"},
+  {"id": 3, "code": "hi", "name": "हिन्दी"},
+  {"id": 7, "code": "bn", "name": "বাংলা"},
+  {"id": 13, "code": "ja", "name": "日本語"},
+  {"id": 14, "code": "ko", "name": "한국어"}
+]

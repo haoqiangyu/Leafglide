@@ -19,7 +19,7 @@ private final class PreviewPanel: NSView {
 @objc(LeafglidePreview)
 final class LeafglidePreview: NSViewController, QLPreviewingController {
     private let text = PreviewTextView(usingTextLayoutManager: true)
-    let previewFile = PreviewFile(chinese: Locale.preferredLanguages.first?.hasPrefix("zh") == true)
+    let previewFile = PreviewFile(language: ReaderLanguage.system)
     private var retryURL: URL?
     private let scroll = PreviewScrollView()
     private(set) var stream: PreviewStream?
@@ -123,7 +123,7 @@ final class LeafglidePreview: NSViewController, QLPreviewingController {
     }
 
     private nonisolated static func prepare(
-        _ url: URL, page: Int?, matching: Stamp?, zh: Bool, op: BlockOperation, width: CGFloat
+        _ url: URL, page: Int?, matching: Stamp?, language: ReaderLanguage, op: BlockOperation, width: CGFloat
     ) throws -> Prepared {
         func check() -> Bool { op.isCancelled }
         func render(_ source: Source, section: Bool = false) throws -> PreviewLayout {
@@ -131,7 +131,7 @@ final class LeafglidePreview: NSViewController, QLPreviewingController {
             // A slice can start in the middle of a table, without its
             // Markdown delimiter row. Never fuse those rows into one paragraph.
             let doc = try MarkdownAdapter.preview(source, preserveBreaks: section, cancelled: check)
-            return try format(doc, zh, op, width: width)
+            return try format(doc, language, op, width: width)
         }
         if page == nil {
             do {
@@ -189,7 +189,7 @@ final class LeafglidePreview: NSViewController, QLPreviewingController {
         text.reset()
     }
 
-    private func fetch(_ index: Int?, url: URL, stamp: Stamp, zh: Bool) {
+    private func fetch(_ index: Int?, url: URL, stamp: Stamp, language: ReaderLanguage) {
         pendingRead?.cancel()
         pendingRead = nil
         guard let index, let stream else { return }
@@ -198,14 +198,14 @@ final class LeafglidePreview: NSViewController, QLPreviewingController {
         let width = max(1, scroll.contentSize.width - 62)
         op.addExecutionBlock { [weak self, weak op, weak stream] in
             guard let op, !op.isCancelled else { return }
-            let result = Self.result(url, page: index, matching: stamp, zh: zh, op: op, width: width)
+            let result = Self.result(url, page: index, matching: stamp, language: language, op: op, width: width)
             DispatchQueue.main.async { [weak self, weak stream] in
                 guard let self, let stream, self.stream === stream, self.pendingRead === op, !op.isCancelled
                 else { return }
                 self.pendingRead = nil
                 if result.notice != nil {
                     self.resetDocument()
-                    self.present(result, url: url, zh: zh)
+                    self.present(result, url: url, language: language)
                 } else {
                     stream.insert(result.layout, at: index, measured: result.measured) {
                         let next = PreviewTextView(usingTextLayoutManager: true)
@@ -219,21 +219,21 @@ final class LeafglidePreview: NSViewController, QLPreviewingController {
     }
 
     private nonisolated static func result(
-        _ url: URL, page: Int?, matching: Stamp?, zh: Bool, op: BlockOperation, width: CGFloat
+        _ url: URL, page: Int?, matching: Stamp?, language: ReaderLanguage, op: BlockOperation, width: CGFloat
     ) -> Prepared {
         do {
-            var result = try prepare(url, page: page, matching: matching, zh: zh, op: op, width: width)
+            var result = try prepare(url, page: page, matching: matching, language: language, op: op, width: width)
             if result.count > 1, !op.isCancelled {
                 result.measured = autoreleasepool { result.layout.measure(contentWidth: width) }
             }
             return result
         } catch {
-            let reason = PreviewNotice(error, chinese: zh)
+            let reason = PreviewNotice(error, language: language)
             return Prepared(layout: PreviewLayout(message: reason.display), notice: reason)
         }
     }
 
-    private func present(_ result: Prepared, url: URL, zh: Bool) {
+    private func present(_ result: Prepared, url: URL, language: ReaderLanguage) {
         retryURL = result.notice?.action == .retry ? url : nil
         previewFile.present(
             url, action: result.notice?.action ?? .reader, count: result.count, source: result.source)
@@ -241,7 +241,7 @@ final class LeafglidePreview: NSViewController, QLPreviewingController {
         if let stamp = result.stamp, result.count > 1 {
             let flow = PreviewStream(scroll: scroll, count: result.count, totalBytes: result.totalBytes)
             stream = flow
-            flow.request = { [weak self] in self?.fetch($0, url: url, stamp: stamp, zh: zh) }
+            flow.request = { [weak self] in self?.fetch($0, url: url, stamp: stamp, language: language) }
             flow.insert(result.layout, at: 0, measured: result.measured) { text }
         } else {
             text.present(result.layout, notice: result.notice, retry: previewFile.retry)
@@ -259,14 +259,14 @@ final class LeafglidePreview: NSViewController, QLPreviewingController {
         operation = op
         view.layoutSubtreeIfNeeded()
         let width = text.contentWidth
-        let zh = Locale.preferredLanguages.first?.hasPrefix("zh") == true
+        let language = ReaderLanguage.system
         op.completionBlock = { DispatchQueue.main.async { reply.finish() } }
         op.addExecutionBlock { [weak self, weak op] in
             guard let op, !op.isCancelled else { return }
-            let result = Self.result(url, page: nil, matching: nil, zh: zh, op: op, width: width)
+            let result = Self.result(url, page: nil, matching: nil, language: language, op: op, width: width)
             DispatchQueue.main.async { [weak self] in
                 guard let self, !op.isCancelled, self.operation === op else { return }
-                self.present(result, url: url, zh: zh)
+                self.present(result, url: url, language: language)
                 let ms = (CACurrentMediaTime() - started) * 1000
                 os_signpost(
                     .event, log: trace, name: "preview_ready", signpostID: token,
@@ -281,7 +281,7 @@ final class LeafglidePreview: NSViewController, QLPreviewingController {
         }
     }
     nonisolated static func format(
-        _ doc: Snapshot, _ zh: Bool, _ op: BlockOperation, width: CGFloat
+        _ doc: Snapshot, _ language: ReaderLanguage, _ op: BlockOperation, width: CGFloat
     ) throws -> PreviewLayout {
         let out = NSMutableAttributedString()
         var tables = [PreviewTable]()
@@ -330,10 +330,10 @@ final class LeafglidePreview: NSViewController, QLPreviewingController {
             case .table:
                 font = .monospacedSystemFont(ofSize: 13, weight: .regular)
             case .formula(let code):
-                str = "TeX · " + (zh ? "源码" : "Source") + "\n$$" + code + "$$"
+                str = "TeX · " + language.text("源码", "Source") + "\n$$" + code + "$$"
                 font = .monospacedSystemFont(ofSize: 13, weight: .regular)
             case .diagram(let code):
-                str = "Mermaid · " + (zh ? "源码" : "Source") + "\n" + code
+                str = "Mermaid · " + language.text("源码", "Source") + "\n" + code
                 font = .monospacedSystemFont(ofSize: 13, weight: .regular)
             case .rule: str = "──────────────────"
             case .quote(let label):
@@ -445,7 +445,7 @@ final class LeafglidePreview: NSViewController, QLPreviewingController {
                         row.replaceCharacters(in: r, with: NSAttributedString(attachment: a))
                     } else {
                         row.replaceCharacters(
-                            in: r, with: "[" + item.placeholder(zh) + "] " + doc.body.substring(with: span.range)
+                            in: r, with: "[" + item.placeholder(language) + "] " + doc.body.substring(with: span.range)
                         )
                     }
                 default: break
@@ -457,7 +457,7 @@ final class LeafglidePreview: NSViewController, QLPreviewingController {
             }
             out.append(row)
         }
-        if out.length == 0 { out.append(NSAttributedString(string: zh ? "此文档为空" : "Empty document")) }
+        if out.length == 0 { out.append(NSAttributedString(string: language.text("此文档为空", "Empty document"))) }
         var layout = try PreviewLayout(out, cancelled: { op.isCancelled })
         layout.thumbnails = thumbnails
         try layout.format(tables: tables, width: width, cancelled: { op.isCancelled })

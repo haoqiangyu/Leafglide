@@ -16,19 +16,6 @@ extension View {
     }
 }
 
-// Interpolate the space allocated to the sidebar. A plain animated
-// SwiftUI frame can jump the neighbouring NSView straight to its final size.
-private struct SidebarReveal: ViewModifier, Animatable {
-    var width: CGFloat
-    var animatableData: CGFloat {
-        get { width }
-        set { width = newValue }
-    }
-    func body(content: Content) -> some View {
-        content.frame(width: max(0, width.rounded()), alignment: .trailing).clipped()
-    }
-}
-
 struct Root: View {
     @ObservedObject var d: Desk
     @ObservedObject var library = Library.shared
@@ -43,30 +30,24 @@ struct Root: View {
         VStack(spacing: 0) {
             Toolbar(d: d)
             Divider()
-            HStack(spacing: 0) {
-                let available = d.active.url != nil || d.folder.ref != nil
-                let side = available && d.sidebar && !d.showingResults
-                let expanded = side || d.showingResults
-                let outline = side || (available && retiringOutline && !expanded && !reducedMotion)
+            let available = d.active.url != nil || d.folder.ref != nil
+            let visible = d.sidebar || d.showingResults
+            let side = available && d.sidebarVisible && !d.showingResults
+            let outline = side || (available && retiringOutline && !visible && !reducedMotion)
+            SidebarSplit(available: available, visible: visible, preferredWidth: $d.sidebarWidth,
+                         preview: $d.sidebarPreview, canPreview: d.jump == nil && !dragging && !d.defaultsOpen && !d.settings,
+                         collapse: d.toggleSidebar) {
                 // Keep the segmented control attached across document closes.
                 // Rebuilding it leaves AppKit observation contexts on macOS 27.
                 ZStack {
                     if outline || mountedSidebar {
-                        Sidebar(d: d, visible: outline).presented(outline)
+                        Sidebar(d: d, visible: outline).presented(outline).hideHints(!side)
                             .onAppear { mountedSidebar = true }
                     }
                     if d.usedResults {
-                        FindResults(d: d).presented(d.showingResults)
+                        FindResults(d: d).presented(d.showingResults).hideHints(!d.showingResults)
                     }
                 }
-                .frame(width: 236)
-                .overlay(alignment: .trailing) { Divider() }
-                .modifier(SidebarReveal(width: expanded ? 236 : 0))
-                .allowsHitTesting(expanded)
-                .accessibilityHidden(!expanded)
-                // Animate explicit switches only, never the first file open.
-                .animation(reducedMotion ? nil : .easeInOut(duration: 0.20), value: d.sidebar)
-                .animation(reducedMotion ? nil : .easeInOut(duration: 0.20), value: d.showingResults)
                 .task(id: side) {
                     if side {
                         retiringOutline = true
@@ -75,19 +56,20 @@ struct Root: View {
                         if !Task.isCancelled { retiringOutline = false }
                     }
                 }
+            } detail: {
                 VStack(spacing: 0) {
                     // Keep the native scroll container attached after first
                     // use. Repeatedly removing it leaves AppKit observers.
-                    let multiple = d.tabs.count > 1
-                    if multiple || mountedTabs {
-                        Tabs(d: d).presented(multiple)
-                            .frame(height: multiple ? 44 : 0).clipped()
+                    let showsTabs = d.showsTabs
+                    if showsTabs || mountedTabs {
+                        Tabs(d: d).presented(showsTabs)
+                            .frame(height: showsTabs ? 44 : 0).clipped()
                             .onAppear { mountedTabs = true }
                     }
-                    if multiple { Divider() }
+                    if showsTabs { Divider() }
                     if d.doc != nil && (d.find || d.active.usedFind) {
-                        FindBar(d: d).id(d.active.id).presented(d.find)
-                            .frame(height: d.find ? 42 : 0).clipped()
+                        FindBar(d: d).id(d.active.id).presented(d.find).hideHints(!d.find)
+                            .frame(height: d.find ? (d.lineInput == nil ? 42 : 80) : 0).clipped()
                         if d.find { Divider() }
                     }
                     if d.doc == nil && d.needsBanner {
@@ -105,10 +87,12 @@ struct Root: View {
             }
         }
         .background(library.dark ? Color(white: 0.112) : Color.white)
+        .toolbarHints(enabled: d.jump == nil && !d.settings && !d.defaultsOpen && d.review == nil && !dragging)
         .accessibilityHidden(d.jump != nil)
         .overlay(alignment: .top) {
             if d.jump != nil || mountedJump {
                 JumpOverlay(session: d.jump ?? .inactive)
+                    .toolbarHints(enabled: d.jump != nil)
                     .presented(d.jump != nil)
                     .onAppear { mountedJump = true }
             }
@@ -124,6 +108,9 @@ struct Root: View {
             d.window?.appearance = new.theme == 0 ? nil : NSAppearance(named: new.theme == 1 ? .aqua : .darkAqua)
             if old.preserve != new.preserve { d.load(reparse: true) }
             if old.hidden != new.hidden { d.folder.schedule() }
+            if d.globalSearchVisible && (old.hidden != new.hidden || old.preserve != new.preserve || old.language != new.language) {
+                d.jump?.refreshGlobalSearch()
+            }
             // Mounted file, outline and results panes observe the desk.
             // Their native views also need fresh appearance inputs.
             if old.language != new.language || old.theme != new.theme { d.objectWillChange.send() }
@@ -137,6 +124,8 @@ struct Root: View {
         .sheet(isPresented: $d.defaultsOpen) { MarkdownDefaultsView() }
         .tint(library.tint)
         .environment(\.colorScheme, library.dark ? .dark : .light)
+        .environment(\.locale, Locale(identifier: library.language.code))
+        .environment(\.layoutDirection, library.language.rightToLeft ? .rightToLeft : .leftToRight)
         .ignoresSafeArea()
     }
     // Keep notices centered on the reading pane, clear of the sidebar,
@@ -147,6 +136,7 @@ struct Root: View {
             if home || mountedWelcome {
                 // Reuse the scroll container only after its first appearance.
                 // Hidden rows must release their bookmarks and menu actions.
+                if home { MarkdownSetupHint(desk: d) }
                 Welcome(d: d, visible: home).presented(home)
                     .frame(height: home ? nil : 0).clipped()
                     .onAppear { mountedWelcome = true }
@@ -168,8 +158,8 @@ struct Root: View {
                         if d.accessIssue != .missing {
                             Button(library.editorTitle) { d.editor() }.disabled(d.editorRequest != nil)
                         }
-                        Button(L("关闭标签", "Close tab")) { d.close(d.active) }
-                    }
+                        Button(L("关闭标签", "Close tab")) { d.closeTab(d.active) }
+                    }.buttonStyle(ReaderAction(.secondary))
                 }.frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if !home {
                 Spacer().frame(maxWidth: .infinity)
@@ -245,15 +235,17 @@ private struct NativePage: NSViewRepresentable {
 // binding so they cannot retain a button action and its search session.
 struct Tool: View {
     let icon: String, title: String, action: () -> Void
+    let shortcut: ToolbarKey?
     @State private var hover = false
     @Environment(\.isEnabled) private var enabled
-    init(_ icon: String, _ title: String, _ action: @escaping () -> Void) {
+    init(_ icon: String, _ title: String, shortcut: ToolbarKey? = nil, _ action: @escaping () -> Void) {
+        self.shortcut = shortcut
         self.icon = icon
         self.title = title
         self.action = action
     }
     var body: some View {
-        Button(action: action) {
+        let button = Button(action: action) {
             Group {
                 if icon == "textformat.size" {
                     Text("Aa").font(.system(size: 15, weight: .medium, design: .serif))
@@ -265,36 +257,111 @@ struct Tool: View {
                     hover && enabled ? Color.primary.opacity(0.07) : .clear, in: RoundedRectangle(cornerRadius: 6)
                 )
                 .contentShape(Rectangle())
-        }.buttonStyle(.plain).onHover { [binding = $hover] in binding.wrappedValue = $0 }.help(title).accessibilityLabel(title)
+        }.buttonStyle(.plain).onHover { [binding = $hover] in binding.wrappedValue = $0 }.accessibilityLabel(title)
+        if let shortcut {
+            button.toolbarHint(title, shortcut)
+        } else {
+            button.help(title)
+        }
     }
 }
+struct MatchCaseButton: View {
+    let selected: Bool
+    var shortcut: ToolbarKey = .matchCase
+    let action: () -> Void
+
+    var body: some View {
+        Tool("textformat.size", L("区分大小写", "Match case"), shortcut: shortcut, action)
+            .foregroundStyle(selected ? Library.shared.tint : Color.secondary)
+            .background(selected ? Library.shared.tint.opacity(0.14) : .clear, in: RoundedRectangle(cornerRadius: 6))
+            .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
+
+private struct SidebarGlyph: View {
+    let pinned: Bool
+
+    var body: some View {
+        RoundedRectangle(cornerRadius: 3, style: .continuous)
+            .stroke(lineWidth: 1.3)
+            .frame(width: 16, height: 13)
+            .overlay(alignment: .leading) {
+                let bar = RoundedRectangle(cornerRadius: 1.25, style: .continuous)
+                Group {
+                    if pinned { bar.fill() }
+                    else { bar.strokeBorder(lineWidth: 1) }
+                }
+                .frame(width: 3.5, height: 8)
+                .padding(.leading, 2.5)
+            }
+    }
+}
+
+// Use the window's standard zoom so AppKit remembers the unzoomed frame
+// independently for every window, including changes via the Window menu.
+private struct WindowDragArea: NSViewRepresentable {
+    func makeNSView(context: Context) -> Surface { Surface(frame: .zero) }
+    func updateNSView(_ view: Surface, context: Context) {}
+
+    final class Surface: NSView {
+        override var mouseDownCanMoveWindow: Bool { false }
+        override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
+        override func hitTest(_ point: NSPoint) -> NSView? {
+            // Let SwiftUI handle the filename's context menu.
+            if let event = NSApp.currentEvent,
+               event.type == .rightMouseDown || (event.type == .leftMouseDown && event.modifierFlags.contains(.control)) {
+                return nil
+            }
+            return super.hitTest(point)
+        }
+
+        override func mouseDown(with event: NSEvent) {
+            guard let window, window.attachedSheet == nil, !window.styleMask.contains(.fullScreen) else { return }
+            if event.clickCount == 2 {
+                window.zoom(nil)
+            } else if event.clickCount == 1 {
+                window.performDrag(with: event)
+            }
+        }
+    }
+}
+
 private struct Toolbar: View {
     @ObservedObject var d: Desk
     @ObservedObject var library = Library.shared
     var body: some View {
         HStack(spacing: 5) {
-            Tool("sidebar.left", L("切换侧栏", "Toggle sidebar")) { d.toggleSidebar() }.disabled(
-                d.active.url == nil && d.folder.ref == nil)
-            Tool("chevron.left", L("后退", "Back")) { d.history(true) }
+            let available = d.active.url != nil || d.folder.ref != nil
+            let pinned = available && (d.sidebar || d.showingResults)
+            let toggleTitle = L("显示/隐藏侧边栏", "Toggle sidebar")
+            Button { d.toggleSidebar() } label: {
+                SidebarGlyph(pinned: pinned).frame(width: 29, height: 28).contentShape(Rectangle())
+            }.buttonStyle(.plain)
+                .toolbarHint(toggleTitle, .sidebar, highlight: true)
+                .accessibilityLabel(toggleTitle)
+                .disabled(!available)
+                .accessibilityAddTraits(pinned ? .isSelected : [])
+            Tool("chevron.backward", L("后退", "Back"), shortcut: .back) { d.history(true) }
                 .disabled(d.active.back.isEmpty)
                 .contextMenu {
                     Button(L("查看后退历史…", "Show back history…")) { d.openJumpHistory(.back) }
                         .disabled(d.active.back.isEmpty)
                 }
-                .help(L("后退 (⌘[) · 跳转历史 (⌘Y)", "Back (⌘[) · Navigation history (⌘Y)"))
-            Tool("chevron.right", L("前进", "Forward")) { d.history(false) }
+                .accessibilityHint(L("后退 (⌘[) · 跳转历史 (⌘Y)", "Back (⌘[) · Navigation history (⌘Y)"))
+            Tool("chevron.forward", L("前进", "Forward"), shortcut: .forward) { d.history(false) }
                 .disabled(d.active.forward.isEmpty)
                 .contextMenu {
                     Button(L("查看前进历史…", "Show forward history…")) { d.openJumpHistory(.forward) }
                         .disabled(d.active.forward.isEmpty)
                 }
-                .help(L("前进 (⌘]) · 跳转历史 (⌘Y)", "Forward (⌘]) · Navigation history (⌘Y)"))
+                .accessibilityHint(L("前进 (⌘]) · 跳转历史 (⌘Y)", "Forward (⌘]) · Navigation history (⌘Y)"))
             Divider().frame(height: 16).padding(.horizontal, 6)
             Button { d.panel(includingFolders: true) } label: {
                 Label(L("打开", "Open"), systemImage: "folder").labelStyle(.titleAndIcon)
             }
-            .buttonStyle(QuietAction(prominent: true))
-            .help(L("打开文件或文件夹", "Open files or a folder"))
+            .buttonStyle(ReaderAction(.toolbar))
+            .toolbarHint(L("打开文件或文件夹", "Open files or a folder"), .open)
             .accessibilityLabel(L("打开文件或文件夹", "Open files or a folder"))
             Spacer(minLength: 6)
             if d.statusInTitle {
@@ -312,6 +379,7 @@ private struct Toolbar: View {
                 .padding(.horizontal, 8).padding(.vertical, 5)
                 .background(library.tint.opacity(0.10), in: RoundedRectangle(cornerRadius: 7))
                 .accessibilityLabel(message)
+                .overlay(WindowDragArea().accessibilityHidden(true))
                 .help(message)
             } else {
                 HStack(spacing: 6) {
@@ -324,7 +392,9 @@ private struct Toolbar: View {
                     }
                     Text(d.active.url == nil ? "Leafglide" : d.active.name).font(.system(size: 13, weight: .semibold))
                         .lineLimit(1).truncationMode(.middle)
-                }.help(d.active.url?.path ?? "Leafglide").contextMenu {
+                }
+                .overlay(WindowDragArea().accessibilityHidden(true))
+                .help(d.active.url?.path ?? "Leafglide").contextMenu {
                     Button(L("复制路径", "Copy path")) { if let url = d.active.url { d.copy(url.path, kind: .path) } }
                     Button(L("在 Finder 中显示", "Reveal in Finder")) { d.reveal() }
                 }
@@ -334,9 +404,10 @@ private struct Toolbar: View {
                     Label(L("改动", "Changes"), systemImage: "plus.forwardslash.minus")
                         .foregroundStyle(library.tint)
                 }
-                .buttonStyle(QuietAction()).fixedSize()
-                .help(L("查看最近一次改动 (⌥⌘R)", "Review recent changes (⌥⌘R)"))
+                .buttonStyle(ReaderAction(.quiet)).fixedSize()
+                .accessibilityHint(L("查看最近一次改动 (⌥⌘R)", "Review recent changes (⌥⌘R)"))
                 .accessibilityLabel(L("查看最近一次改动", "Review recent changes"))
+                .toolbarHint(L("查看最近一次改动", "Review recent changes"), .changes)
                 .popover(isPresented: Binding(
                     get: { d.review != nil }, set: { if !$0 { d.review = nil } }
                 ), arrowEdge: .bottom) {
@@ -344,55 +415,34 @@ private struct Toolbar: View {
                 }
             }
             Spacer(minLength: 6)
-            if d.loading && d.doc == nil {
-                Tool("xmark.circle", L("取消读取", "Cancel reading")) { d.cancel() }
-            } else {
-                if d.loading { Tool("xmark.circle", L("取消刷新", "Cancel refresh")) { d.cancel() } }
-                Tool("list.bullet.indent", L("跳转到标题或行 (⌘J)", "Go to heading or line (⌘J)")) { d.openJump() }
-                    .disabled(d.doc == nil)
+            if d.loading {
+                Tool("xmark.circle", d.doc == nil ? L("取消读取", "Cancel reading") : L("取消刷新", "Cancel refresh"),
+                     shortcut: .cancel) { d.cancel() }
+                    .keyboardShortcut(ToolbarKey.cancel.keyboardShortcut)
             }
-            Tool("magnifyingglass", L("查找", "Find")) { d.showFind(!d.find) }.disabled(d.doc == nil)
+            Tool("magnifyingglass", L("查找", "Find"), shortcut: .find) { d.showFind(!d.find) }
+                .disabled(d.doc == nil)
             Tool(
                 d.source ? "book" : "chevron.left.forwardslash.chevron.right",
-                d.source ? L("返回阅读", "Back to reader") : L("查看源码", "View source")
+                d.source ? L("返回阅读", "Back to reader") : L("查看源码", "View source"), shortcut: .source
             ) { d.toggleMode() }.disabled(d.doc == nil)
-            Tool("textformat.size", L("阅读设置", "Reading settings")) { d.settings.toggle() }
+            Tool("textformat.size", L("阅读设置", "Reading settings"), shortcut: .settings) { d.settings.toggle() }
                 .popover(isPresented: $d.settings, arrowEdge: .bottom) { ReadingSettings(library: d.library, desk: d) }
-            Menu {
-                Button(L("复制原始 Markdown", "Copy original Markdown")) {
-                    if let text = d.doc?.source.text { d.copy(text, kind: .source) }
-                }.disabled(d.doc == nil)
-                Button(L("选择整个文档", "Select entire document")) { d.reader.selectAll(true) }.disabled(d.doc == nil)
-                Divider()
-                historyAction
-                Button(L("在新窗口打开", "Open in new window")) {
-                    if let ref = d.active.place?.ref { app.make().open(ref) }
-                }
-                Button(library.editorTitle) { d.editor() }.disabled(d.editorRequest != nil)
-                if library.editor != nil {
-                    Button(L("选择其他编辑器…", "Choose another editor…")) { d.editor(choose: true) }
-                        .disabled(d.editorRequest != nil)
-                }
-                Button(L("在 Finder 中显示", "Reveal in Finder")) { d.reveal() }
-                Divider()
-                Button(L("允许访问文件夹…", "Allow folder access…")) { d.panel(folder: true, grant: true) }
-                Button(L("加载本篇外链图片", "Load remote images")) { d.loadRemote() }.disabled(d.doc == nil)
-                Button(L("刷新", "Reload")) { d.load(manual: true) }
-                Toggle(d.followTitle, isOn: Binding(
-                    get: { d.active.follow }, set: { d.setFollowing($0) })
-                ).disabled(d.doc == nil)
-            } label: {
-                Image(systemName: "ellipsis.circle").font(.system(size: 15)).frame(width: 28, height: 28)
-            }
-            .iconMenuStyle().frame(width: 30).disabled(d.active.url == nil)
-            .accessibilityLabel(L("更多操作", "More actions")).help(L("更多操作", "More actions"))
+            let moreTitle = L("更多操作", "More actions")
+            MoreActions(desk: d, title: moreTitle)
+                .frame(width: 30, height: 28)
+                .toolbarHint(moreTitle, .more, highlight: true)
+                .disabled(d.active.url == nil || d.jump != nil)
             Divider().frame(height: 16).padding(.horizontal, 6)
-            Tool("plus", L("新建标签页", "New tab")) { d.newTab() }
-        }.padding(.leading, 83).padding(.trailing, 14).frame(height: 48)
+            Tool("plus", L("新建标签页", "New tab"), shortcut: .tab) { d.newTab() }
+        }
+        // AppKit places the traffic lights according to the system language,
+        // independently of the language selected inside Leafglide.
+        .padding(NSApp.userInterfaceLayoutDirection == (library.language.rightToLeft ? .rightToLeft : .leftToRight)
+                 ? .leading : .trailing, 69)
+        .padding(.horizontal, 14).frame(height: 48)
+            .background(WindowDragArea().accessibilityHidden(true))
             .background(Color(nsColor: .windowBackgroundColor).opacity(0.55))
-    }
-    private var historyAction: some View {
-        Button(L("跳转历史…", "Navigation history…")) { d.openJumpHistory() }.disabled(!d.hasJumpHistory)
     }
 }
 
@@ -403,6 +453,10 @@ private struct Tabs: View {
         var ids = Set<UUID>()
     }
     @State private var visible = Visibility()
+    private struct LayoutKey: Hashable {
+        let revision: UInt64
+        let width: CGFloat
+    }
     private struct Target: Equatable {
         let id: UUID
         let width: CGFloat
@@ -422,8 +476,9 @@ private struct Tabs: View {
                 ScrollViewReader { proxy in
                     ScrollView(.horizontal, showsIndicators: false) {
                         LazyHStack(spacing: 4) {
-                            ForEach(d.tabs.count > 1 ? d.tabLabels : []) { tab in
-                                TabButton(d: d, tab: tab, selected: d.active.id == tab.id)
+                            ForEach(d.showsTabs ? d.tabLabels : []) { tab in
+                                TabButton(d: d, tab: tab, selected: d.active.id == tab.id,
+                                          folder: d.folder.ref?.url)
                                     .frame(width: max(1, width))
                                     #if LEAF_BENCH
                                         .background {
@@ -446,10 +501,10 @@ private struct Tabs: View {
                                     .id(tab.id)
                             }
                         }
-                        // SwiftUI keeps layout identifiers for discarded children
-                        // for the lifetime of this lazy stack. Keep the native
-                        // scroll view, but retire the index when tabs change.
-                        .id(d.tabRevision)
+                        // The lazy stack caches discarded tabs and estimates offscreen
+                        // positions using old widths. Reset its index when the tabs
+                        // or their width change, keeping the scroll view itself.
+                        .id(LayoutKey(revision: d.tabRevision, width: width))
                         .scrollTargetLayout().padding(.horizontal, 5)
                     }
                     .coordinateSpace(name: "tabStrip")
@@ -458,7 +513,7 @@ private struct Tabs: View {
                         initial: true
                     ) {
                         old, new in
-                        guard d.tabs.count > 1 else { visible.ids.removeAll(); return }
+                        guard d.showsTabs else { visible.ids.removeAll(); return }
                         if old.width == new.width, old.count == new.count, old.revision == new.revision,
                             old.id != new.id,
                             visible.ids.contains(new.id) { return }
@@ -466,8 +521,10 @@ private struct Tabs: View {
                     }
                 }
             }
-            Divider().frame(height: 18)
-            TabSwitcher(desk: d).frame(width: 34, height: 28)
+            if d.tabs.count > 1 {
+                Divider().frame(height: 18)
+                TabSwitcher(desk: d).frame(width: 34, height: 28)
+            }
         }.frame(height: 44)
     }
 }
@@ -476,6 +533,16 @@ private struct TabButton: View {
     let d: Desk
     let tab: TabLabel
     let selected: Bool
+    let folder: URL?
+
+    private var outside: Bool {
+        guard let folder, let url = tab.url else { return false }
+        return !url.standardizedFileURL.pathComponents.starts(with: folder.standardizedFileURL.pathComponents)
+    }
+    private var hint: String {
+        if outside { return L("文件夹外的文档", "Outside this folder") }
+        return ""
+    }
     @State private var hovering = false
     @State private var overClose = false
     var body: some View {
@@ -484,7 +551,7 @@ private struct TabButton: View {
                 if let live = d.tabs.first(where: { $0.id == tab.id }) { d.activate(live) }
             } label: {
                 HStack(spacing: 5) {
-                    Image(systemName: tab.url == nil ? "leaf" : "doc.text")
+                    Image(systemName: tab.url == nil ? "leaf" : outside ? "arrow.up.right.square" : "doc.text")
                         .foregroundStyle(selected ? d.library.tint : Color.secondary)
                     VStack(alignment: .leading, spacing: 0) {
                         Text(tab.name).fontWeight(selected ? .semibold : .regular).truncationMode(.middle)
@@ -511,11 +578,12 @@ private struct TabButton: View {
                 .contentShape(Rectangle())
             }
             .accessibilityLabel(tab.title)
+            .accessibilityHint(hint)
             .accessibilityAddTraits(selected ? .isSelected : [])
             .accessibilityIdentifier("Leafglide.Tab." + tab.id.uuidString)
-            .help(tab.url?.path ?? tab.name)
+            .help((hint.isEmpty ? "" : hint + "\n") + (tab.url?.path ?? tab.name))
             Button {
-                if let live = d.tabs.first(where: { $0.id == tab.id }) { d.close(live) }
+                if let live = d.tabs.first(where: { $0.id == tab.id }) { d.closeTab(live) }
             } label: {
                 Image(systemName: "xmark").font(.system(size: 10, weight: .medium))
                     .foregroundStyle(selected || hovering ? Color.primary : Color.secondary)
@@ -578,7 +646,7 @@ private struct Banner: View {
             } else {
                 RecoveryMessage(d: d)
             }
-        }.controlSize(.small).padding(.horizontal, 16).padding(.vertical, 8).background(
+        }.buttonStyle(ReaderAction(.secondary)).controlSize(.small).padding(.horizontal, 16).padding(.vertical, 8).background(
             d.preparing && !d.copying ? d.library.tint.opacity(0.07) : Color.orange.opacity(0.09))
     }
 }
@@ -594,7 +662,13 @@ private struct RecoveryMessage: View {
             }
             VStack(alignment: .leading, spacing: 6) {
                 status
-                actions.padding(.leading, 25)
+                ViewThatFits(in: .horizontal) {
+                    actions.fixedSize()
+                    VStack(alignment: .leading, spacing: 6) {
+                        recoveryActions
+                        fileActions
+                    }
+                }.padding(.leading, 25)
             }.frame(maxWidth: .infinity, alignment: .leading)
         }
     }
@@ -613,10 +687,22 @@ private struct RecoveryMessage: View {
     }
     private var actions: some View {
         HStack(spacing: 7) {
-            if d.lastReadable {
+            recoveryActions
+            fileActions
+        }
+    }
+    @ViewBuilder private var recoveryActions: some View {
+        if d.lastReadable {
+            HStack(spacing: 7) {
                 Button(L("复制原文", "Copy source")) { d.copyLastReadable() }
                     .help(L("复制上次可读版本的完整 Markdown", "Copy all Markdown from the last readable version"))
+                Button(L("另存为…", "Save As…")) { d.saveLastReadable() }
+                    .help(L("将上次可读版本保存为副本", "Save a copy of the last readable version"))
             }
+        }
+    }
+    private var fileActions: some View {
+        HStack(spacing: 7) {
             if d.canLocate {
                 if d.doc != nil { Button(L("重新定位…", "Locate…")) { d.locate() } }
                 if d.doc == nil || d.accessIssue == .permission { grant }
@@ -625,7 +711,7 @@ private struct RecoveryMessage: View {
             if d.lastReadable {
                 Menu {
                     if d.canLocate && d.accessIssue != .permission { grant }
-                    Button(L("关闭标签", "Close tab")) { d.close(d.active) }
+                    Button(L("关闭标签", "Close tab")) { d.closeTab(d.active) }
                 } label: {
                     Image(systemName: "ellipsis.circle").frame(width: 24, height: 22)
                 }.iconMenuStyle().fixedSize()
@@ -650,7 +736,7 @@ private struct Metadata: View {
                     Label(L("文档属性", "Front matter"), systemImage: d.meta ? "chevron.down" : "chevron.right")
                 }.buttonStyle(.plain)
                 Spacer()
-                Button(L("复制", "Copy")) { d.copy(text, kind: .metadata) }.buttonStyle(QuietAction())
+                Button(L("复制", "Copy")) { d.copy(text, kind: .metadata) }.buttonStyle(ReaderAction(.quiet))
             }
             if d.meta, let revision = d.doc?.revision {
                 MetadataPane(d: d, revision: revision, style: d.library.style).id(revision).frame(height: 150)
@@ -711,44 +797,85 @@ private struct MetadataPane: NSViewRepresentable {
 }
 private struct FindBar: View {
     @ObservedObject var d: Desk
+    private var scope: some View {
+        let title = L("查找范围", "Find scope")
+        return HStack(spacing: 4) {
+            Image(systemName: d.lineInput == nil ? "magnifyingglass" : "number")
+            Text(d.lineInput != nil ? L("源码行", "Source line") : d.source ? L("源码", "Source") : L("正文", "Text"))
+                .lineLimit(1)
+            Image(systemName: "chevron.down").font(.system(size: 9, weight: .semibold))
+        }
+        .font(.system(size: 11, weight: .medium)).padding(.horizontal, 5).frame(height: 28)
+        .accessibilityHidden(true)
+        .overlay { MoreActions(kind: .findScope, desk: d, title: title) }
+        .toolbarHint(title, .findScope, highlight: true)
+        .disabled(!d.find || d.jump != nil)
+        .accessibilityHint(d.source ? L("查找 Markdown 原文", "Search Markdown source")
+            : L("搜索「公式」或「图表」可定位相应内容", "Find “Equation” or “diagram” to locate embedded content"))
+    }
     var body: some View {
-        HStack(spacing: 5) {
-            Label(d.source ? L("源码", "Source") : L("正文", "Text"), systemImage: "magnifyingglass")
-                .font(.system(size: 11, weight: .medium)).foregroundStyle(.secondary).fixedSize()
-                .help(d.source ? L("查找 Markdown 原文", "Search Markdown source")
-                    : L("搜索「公式」或「图表」可定位相应内容", "Find “Equation” or “diagram” to locate embedded content"))
-            Divider().frame(height: 16)
-            QueryField(
-                desk: d, request: d.focusRequest, visible: d.find, query: d.query,
-                hint: L("查找", "Find")
-            )
-            .frame(minWidth: 60, maxWidth: .infinity)
-            Text(
-                d.query.isEmpty
-                    ? ""
-                    : d.searching
-                        ? (d.hits.isEmpty ? "…" : "1 / …")
-                        : d.hits.isEmpty ? L("无结果", "No results") : "\(d.match+1) / \(d.hits.count)"
-            ).font(.system(size: d.hits.count >= 100_000 ? 11 : 12).monospacedDigit())
-                .foregroundStyle(.secondary).lineLimit(1).fixedSize(horizontal: true, vertical: false)
-            Button {
-                d.exact.toggle()
-            } label: {
-                Text("Aa").font(.system(size: 13, weight: .medium)).frame(width: 29, height: 28)
-                    .contentShape(Rectangle())
-            }.buttonStyle(.plain)
-                .foregroundStyle(d.exact ? d.library.tint : Color.primary)
-                .background(d.exact ? d.library.tint.opacity(0.14) : Color.clear, in: RoundedRectangle(cornerRadius: 6))
-                .help(L("区分大小写", "Match case")).accessibilityLabel(L("区分大小写", "Match case"))
-                .accessibilityAddTraits(d.exact ? .isSelected : [])
-            Tool("list.bullet", L("查找结果侧栏 (⇧⌘F)", "Find results sidebar (⇧⌘F)")) {
-                d.toggleResults()
-            }.foregroundStyle(d.showingResults ? d.library.tint : Color.primary)
-                .background(d.showingResults ? d.library.tint.opacity(0.14) : Color.clear, in: RoundedRectangle(cornerRadius: 6))
-                .accessibilityAddTraits(d.showingResults ? .isSelected : [])
-            Tool("chevron.up", L("上一项", "Previous")) { d.next(-1) }.disabled(d.hits.isEmpty)
-            Tool("chevron.down", L("下一项", "Next")) { d.next(1) }.disabled(d.hits.isEmpty)
-            Tool("xmark", L("关闭查找", "Close find")) { d.showFind(false) }
-        }.padding(.horizontal, 12).frame(height: 42)
+        VStack(spacing: 0) {
+            HStack(spacing: 5) {
+                scope
+                Divider().frame(height: 16)
+                QueryField(
+                    desk: d, request: d.focusRequest, visible: d.find, query: d.lineInput ?? d.query,
+                    hint: L("查找", "Find")
+                )
+                .frame(minWidth: 60, maxWidth: .infinity)
+                if d.lineInput == nil {
+                    findControls
+                } else {
+                    Button(L("按原文查找", "Find literally")) { d.findLiteral() }
+                        .buttonStyle(ReaderAction(.quiet)).fixedSize()
+                        .toolbarHint(L("按原文查找", "Find literally"), .literal)
+                        .keyboardShortcut(ToolbarKey.literal.keyboardShortcut)
+                        .disabled(d.jump != nil || !d.find)
+                }
+                Tool("xmark", L("关闭查找", "Close find"), shortcut: .escape) { d.showFind(false) }
+            }.padding(.horizontal, 12).frame(height: 42)
+            if let command = d.lineCommand, let doc = d.doc {
+                HStack(spacing: 8) {
+                    if case .line(let index) = command {
+                        let preview = doc.source.previewLine(index)
+                        Button { d.confirmLine() } label: {
+                            HStack(spacing: 10) {
+                                Text(L("源码第 \(index + 1) 行", "Source line \(index + 1)"))
+                                    .foregroundStyle(d.library.tint).fixedSize()
+                                Text(verbatim: preview.isEmpty ? L("空行", "Blank line") : preview)
+                                    .font(.system(size: 12, design: .monospaced)).lineLimit(1)
+                                Spacer(minLength: 0)
+                                Image(systemName: "return").foregroundStyle(.secondary)
+                            }.contentShape(Rectangle())
+                        }.buttonStyle(.plain)
+                            .toolbarHint(L("跳转到源码行…", "Go to source line…"), .submit, highlight: true)
+                    } else {
+                        Text(L("请输入 1 至 \(doc.source.lineBytes.count) 的行号",
+                               "Enter a line from 1 to \(doc.source.lineBytes.count)"))
+                            .foregroundStyle(.secondary)
+                        Spacer(minLength: 0)
+                    }
+                }.font(.system(size: 12)).padding(.horizontal, 12).frame(height: 38)
+                    .background(.primary.opacity(0.035))
+            }
+        }
+    }
+    @ViewBuilder private var findControls: some View {
+        Text(
+            d.query.isEmpty
+                ? ""
+                : d.searching
+                    ? (d.hits.isEmpty ? "…" : "1 / …")
+                    : d.hits.isEmpty ? L("无结果", "No results") : "\(d.match+1) / \(d.hits.count)"
+        ).font(.system(size: d.hits.count >= 100_000 ? 11 : 12).monospacedDigit())
+            .foregroundStyle(.secondary).lineLimit(1).fixedSize(horizontal: true, vertical: false)
+        MatchCaseButton(selected: d.exact) { d.exact.toggle() }
+        Tool("list.bullet", L("查找结果侧栏", "Find results sidebar"), shortcut: .results) {
+            d.toggleResults()
+        }.foregroundStyle(d.showingResults ? d.library.tint : Color.primary)
+            .background(d.showingResults ? d.library.tint.opacity(0.14) : Color.clear, in: RoundedRectangle(cornerRadius: 6))
+            .accessibilityAddTraits(d.showingResults ? .isSelected : [])
+        Tool("chevron.up", L("上一项", "Previous"), shortcut: .previous) { d.next(-1) }.disabled(d.hits.isEmpty)
+        Tool("chevron.down", L("下一项", "Next"), shortcut: .next) { d.next(1) }.disabled(d.hits.isEmpty)
     }
 }

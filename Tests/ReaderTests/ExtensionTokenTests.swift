@@ -3,6 +3,78 @@ import XCTest
 @testable import ReaderCore
 
 extension DocumentTests {
+    func testEscapedJSONArraysStayMarkdown() throws {
+        let raw = #"""
+            "chapters": \[
+
+            \{
+
+            "no": 1,
+
+            "sections": \[\{"title": "示例"\}\]
+
+            \}
+
+            \],
+
+            "tags": \["甲", "乙"\],
+
+            "items": \[1, 2, 3\], "empty": \[\]
+
+            后续 \[x^2\]
+            """#
+        let doc = try parse(raw)
+        XCTAssertEqual(doc.objects.map(\.1), ["x^2"])
+        XCTAssertTrue(doc.copy().contains(#""sections": [{"title": "示例"}]"#))
+        XCTAssertTrue(doc.copy().contains(#""tags": ["甲", "乙"]"#))
+        XCTAssertTrue(doc.copy().contains(#""items": [1, 2, 3], "empty": []"#))
+        XCTAssertEqual(Search.matches(in: doc.body, query: "示例").count, 1)
+    }
+
+    func testBracketMathStopsAtBlankLinesAndRecovers() throws {
+        for eol in ["\n", "\r", "\r\n"] {
+            let raw = ["前 \\[开始", " \t ", "结束\\] $a$", "", "\\[", "x+y", "\\]", "", "$$a", "", "b$$"]
+                .joined(separator: eol)
+            let doc = try parse(raw)
+            XCTAssertEqual(doc.objects.map(\.1), ["a", eol + "x+y" + eol, "a" + eol + eol + "b"])
+            XCTAssertTrue(doc.copy().contains("[开始\n结束]"))
+        }
+    }
+
+    func testAmbiguousBracketEscapesFallBackWithoutHidingMath() throws {
+        let raw = #"""
+            版本 \[**v1\.0**\] 和 \[ \] 与 \[\]，后面 \[y\]
+
+            "结果": \[\{x \mid x > 0\}\] 和 \(a\) 以及 $b$
+
+            \[\begin{aligned}a &= b \\[2pt] c &= d\end{aligned}\]
+            """#
+        let doc = try parse(raw)
+        XCTAssertEqual(
+            doc.objects.map(\.1),
+            [
+                "y", #"\{x \mid x > 0\}"#, "a", "b", #"\begin{aligned}a &= b \\[2pt] c &= d\end{aligned}"#,
+            ])
+        XCTAssertTrue(doc.copy().contains("版本 [v1.0] 和 [ ] 与 []"))
+    }
+
+    func testBracketMathBesideQuotedLabelsAndEscapedObjects() throws {
+        let doc = try parse(
+            #"""
+            "point": \[1, \sqrt{2}\] and \[1,2\]
+
+            \[\{"x", "y"\}\] and \[\{"id": 1\}\]
+
+            \[unclosed \[\frac{1}{2}\] and \[\unknown{x}\]
+            """#)
+        XCTAssertEqual(
+            doc.objects.map(\.1),
+            [
+                #"1, \sqrt{2}"#, "1,2", #"\{"x", "y"\}"#, #"\frac{1}{2}"#, #"\unknown{x}"#,
+            ])
+        XCTAssertTrue(doc.copy().contains(#"[{"id": 1}]"#))
+    }
+
     func testLargeDollarFormulaDoesNotHideTheRestOfTheDocument() throws {
         for fragment in ["x", "α ", #"\$"#] {
             let tex = String(repeating: fragment, count: 100_000) + "y"

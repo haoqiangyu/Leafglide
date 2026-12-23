@@ -182,7 +182,7 @@ final class QuickLookTests: XCTestCase {
             .encoding, .complexity, .unstable, .missing, .permission, .unreadable,
         ]
         for zh in [true, false] {
-            let messages = conditions.map { PreviewNotice($0, chinese: zh).display.string }
+            let messages = conditions.map { PreviewNotice($0, language: zh ? .chinese : .english).display.string }
             XCTAssertEqual(Set(messages).count, conditions.count)
             XCTAssertTrue(messages.allSatisfy { $0.contains("Leafglide") && $0.count < 150 })
             XCTAssertTrue(messages[0].contains("UTF-8"))
@@ -294,9 +294,9 @@ extension QuickLookTests {
         }
         wait(for: [complete], timeout: 6)
         XCTAssertEqual(preview.previewFile.title, "C03.md")
-        XCTAssertEqual(PreviewNotice(Failure.complexity, chinese: true).action, .reader)
-        XCTAssertEqual(PreviewNotice(Failure.permission, chinese: true).action, .retry)
-        XCTAssertEqual(PreviewNotice(Failure.unstable, chinese: true).action, .retry)
+        XCTAssertEqual(PreviewNotice(Failure.complexity, language: .chinese).action, .reader)
+        XCTAssertEqual(PreviewNotice(Failure.permission, language: .chinese).action, .retry)
+        XCTAssertEqual(PreviewNotice(Failure.unstable, language: .chinese).action, .retry)
         preview.viewWillDisappear()
         XCTAssertEqual(preview.view.subviews.count, 1)
     }

@@ -110,19 +110,48 @@ struct NoticeView: View {
     }
 }
 
-struct QuietAction: ButtonStyle {
-    var prominent = false
+// Use one filled action for the main task, neutral buttons for other commands,
+// and quiet labels for inline controls. Destructive actions keep their role.
+// Keyboard shortcuts are independent of emphasis (e.g. Return dismisses a sheet).
+struct ReaderAction: ButtonStyle {
+    enum Emphasis { case primary, secondary, quiet, toolbar }
+    let emphasis: Emphasis
+    init(_ emphasis: Emphasis) { self.emphasis = emphasis }
+
     @State private var hover = false
     @Environment(\.isEnabled) private var enabled
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.controlSize) private var size
+    @Environment(\.colorSchemeContrast) private var contrast
+
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.system(size: 12, weight: .medium))
-            .padding(.horizontal, 7).frame(minHeight: 26)
-            .foregroundStyle(hover || configuration.isPressed ? Library.shared.tint : (prominent ? Color.primary : Color.primary.opacity(0.68)))
-            .background(Library.shared.tint.opacity(configuration.isPressed ? 0.16 : hover ? 0.09 : 0),
-                        in: RoundedRectangle(cornerRadius: 6))
+        let quiet = emphasis == .quiet || emphasis == .toolbar
+        let filled = emphasis == .primary
+        let small = quiet || size == .small || size == .mini
+        let pressed = enabled && configuration.isPressed
+        let active = enabled && (hover || pressed)
+        let destructive = configuration.role == .destructive
+        let accent = destructive ? Color(red: 0.76, green: 0.13, blue: 0.15) : Library.shared.tint
+        let ink: Color = filled ? (scheme == .dark && !destructive ? .black : .white)
+            : active ? accent : emphasis == .quiet ? .primary.opacity(0.72) : .primary
+        let background: Color = filled ? accent : active ? accent.opacity(pressed ? 0.18 : 0.10)
+            : quiet ? .clear : .primary.opacity(scheme == .dark ? 0.12 : 0.06)
+        let shape = RoundedRectangle(cornerRadius: small ? 6 : 7, style: .continuous)
+        return configuration.label
+            .font(.system(size: small ? 12 : 13, weight: filled ? .semibold : .medium))
+            .foregroundStyle(ink)
+            .padding(.horizontal, small ? 7 : 12)
+            .frame(minHeight: small ? 26 : 30)
+            .background(background, in: shape)
+            .overlay {
+                if filled && active {
+                    shape.fill(ink.opacity(pressed ? 0.18 : 0.08))
+                } else if !filled && !quiet {
+                    shape.strokeBorder(Color.primary.opacity(contrast == .increased ? 0.45 : 0.09))
+                }
+            }
             .contentShape(Rectangle())
-            .opacity(enabled ? 1 : 0.55)
+            .opacity(enabled ? 1 : 0.5)
             .onHover { [binding = $hover] in binding.wrappedValue = $0 }
     }
 }

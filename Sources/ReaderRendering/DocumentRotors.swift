@@ -289,7 +289,7 @@ final class RotorRowFilter {
         // Neither the current row nor the total can supply this many digits.
         if radix / 10 > count { return nil }
         // Fixed words in the two generated labels cannot depend on row numbers.
-        if radix == 1 && query.utf8.allSatisfy({ $0 < 128 }) {
+        if (style.chinese || style.language == .english) && radix == 1 && query.utf8.allSatisfy({ $0 < 128 }) {
             let words = style.chinese ? 0 : "row of".utf16.reduce(UInt32(0)) { $0 | Self.bit($1) }
             if letters & ~words != 0 { return nil }
         }

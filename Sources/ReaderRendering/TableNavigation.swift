@@ -18,10 +18,14 @@ enum TableCommand: Int {
 
 extension ReadingView {
     public static func tableMenu(chinese: Bool) -> NSMenu {
-        let menu = NSMenu(title: chinese ? "表格" : "Table")
-        func add(_ command: TableCommand, _ zh: String, _ en: String, key: String = "") {
+        tableMenu(language: chinese ? .chinese : .english)
+    }
+
+    public static func tableMenu(language: ReaderLanguage) -> NSMenu {
+        let menu = NSMenu(title: language.text("表格", "Table"))
+        func add(_ command: TableCommand, _ zh: String, _ en: ReaderMessage, key: String = "") {
             let item = menu.addItem(
-                withTitle: chinese ? zh : en, action: #selector(Page.performTableCommand(_:)), keyEquivalent: key)
+                withTitle: language.text(zh, en), action: #selector(Page.performTableCommand(_:)), keyEquivalent: key)
             item.tag = command.rawValue
             if !key.isEmpty { item.keyEquivalentModifierMask = [.command, .option] }
         }

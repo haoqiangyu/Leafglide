@@ -8,50 +8,38 @@ struct PreviewNotice {
     let detail: String
     let action: Action
 
-    init(_ error: Error, chinese zh: Bool) {
+    init(_ error: Error, language: ReaderLanguage) {
         switch error {
         case Failure.complexity:
             action = .reader
-            title = zh ? "文档结构超出预览范围" : "Too complex for Quick Look"
+            title = language.text("文档结构超出预览范围", "Too complex for Quick Look")
             detail =
-                zh
-                ? "快速查看无法完整排版这篇文档。请尝试用 Leafglide 打开。"
-                : "Quick Look can’t lay out the full document. Try opening it in Leafglide."
+                language.text("快速查看无法完整排版这篇文档。请尝试用 Leafglide 打开。", "Quick Look can’t lay out the full document. Try opening it in Leafglide.")
         case Failure.missing:
             action = .retry
-            title = zh ? "找不到文件" : "File not found"
+            title = language.text("找不到文件", "File not found")
             detail =
-                zh
-                ? "将文件放回原处后重试。若已改名或移动，请在访达中重新选择，用 Leafglide 打开。"
-                : "Restore the file and retry. If it moved or was renamed, find it in Finder and open it with Leafglide."
+                language.text("将文件放回原处后重试。若已改名或移动，请在访达中重新选择，用 Leafglide 打开。", "Restore the file and retry. If it moved or was renamed, find it in Finder and open it with Leafglide.")
         case Failure.permission:
             action = .retry
-            title = zh ? "没有读取权限" : "Read access needed"
+            title = language.text("没有读取权限", "Read access needed")
             detail =
-                zh
-                ? "请检查文件的共享与权限，或在 Leafglide 中直接选择此文件。"
-                : "Check Sharing & Permissions in Finder or select this file directly in Leafglide."
+                language.text("请检查文件的共享与权限，或在 Leafglide 中直接选择此文件。", "Check Sharing & Permissions in Finder or select this file directly in Leafglide.")
         case Failure.encoding:
             action = .retry
-            title = zh ? "无法识别文字编码" : "Unsupported text encoding"
+            title = language.text("无法识别文字编码", "Unsupported text encoding")
             detail =
-                zh
-                ? "文件转为 UTF-8 后可重试。若另存了副本，请用 Leafglide 打开副本。"
-                : "Retry after converting this file to UTF-8. If you saved a copy, open that copy in Leafglide."
+                language.text("文件转为 UTF-8 后可重试。若另存了副本，请用 Leafglide 打开副本。", "Retry after converting this file to UTF-8. If you saved a copy, open that copy in Leafglide.")
         case Failure.unstable:
             action = .retry
-            title = zh ? "文件正在更新" : "File is changing"
+            title = language.text("文件正在更新", "File is changing")
             detail =
-                zh
-                ? "请等写入完成后重试。也可以在 Leafglide 中跟随更新。"
-                : "Try again when saving finishes, or follow updates in Leafglide."
+                language.text("请等写入完成后重试。也可以在 Leafglide 中跟随更新。", "Try again when saving finishes, or follow updates in Leafglide.")
         default:
             action = .retry
-            title = zh ? "暂时无法预览" : "Preview unavailable"
+            title = language.text("暂时无法预览", "Preview unavailable")
             detail =
-                zh
-                ? "请确认文件在本机可用，然后重试或用 Leafglide 打开。"
-                : "Check that the file is available on this Mac, then retry or open it in Leafglide."
+                language.text("请确认文件在本机可用，然后重试或用 Leafglide 打开。", "Check that the file is available on this Mac, then retry or open it in Leafglide.")
         }
     }
 

@@ -32,7 +32,7 @@ case "$tool" in
         case "$2" in
             id) echo mock-id ;;
             status) if [[ "$FAILURE" == rejected ]]; then echo Invalid; else echo Accepted; fi ;;
-            *) echo 1.0.0 ;;
+            *) echo 1.0.1 ;;
         esac ;;
     lipo) [[ "$2" == "-verify_arch" ]] ;;
     hdiutil)
@@ -109,7 +109,7 @@ def check():
             path.chmod(0o700)
         active = dist / "Leafglide.app"
         active.write_text("existing")
-        dmg = dist / "Leafglide-1.0.0-universal.dmg"
+        dmg = dist / "Leafglide-1.0.1-universal.dmg"
         digest = dmg.with_suffix(".dmg.sha256")
         dmg.write_text("old")
         digest.write_text("old digest")

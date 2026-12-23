@@ -8,19 +8,10 @@ public enum JumpQuery: Equatable {
     case line(Int)  // zero-based source line
     case invalidLine
 
-    public static func resolve(
-        _ input: String, headings: [Heading], lines: Int, cancelled: () -> Bool = { false }
-    ) throws -> Self {
-        try resolve(input, headings: headings, lines: lines, cancelled: cancelled) { _, _ in }
-    }
-
-    static func resolve(
-        _ input: String, headings: [Heading], lines: Int, cancelled: () -> Bool,
-        onMatch: (String, Range<String.Index>) -> Void
-    ) throws -> Self {
-        if cancelled() { throw CancellationError() }
+    /// A nil result leaves ordinary text (including bare numbers) to the caller.
+    public static func sourceLine(_ input: String, lines: Int) -> Self? {
+        guard input.first == ":" || input.first == "：" || input.first?.isWhitespace == true else { return nil }
         let key = input.trimmingCharacters(in: .whitespacesAndNewlines)
-        if key.isEmpty { return .all }
         if key.first == ":" || key.first == "：" {
             let suffix = key.dropFirst().trimmingCharacters(in: .whitespaces)
             if suffix.utf8.allSatisfy({ $0 >= 48 && $0 <= 57 }) {
@@ -28,6 +19,23 @@ public enum JumpQuery: Equatable {
                 return .line(n - 1)
             }
         }
+        return nil
+    }
+
+    public static func resolve(
+        _ input: String, headings: [Heading], lines: Int, cancelled: () -> Bool = { false }
+    ) throws -> Self {
+        try resolve(input, headings: headings, lines: lines, cancelled: cancelled) { _, _ in }
+    }
+
+    static func resolve(
+        _ input: String, headings: [Heading], lines: Int?, exact: Bool = false, cancelled: () -> Bool,
+        onMatch: (String, Range<String.Index>) -> Void
+    ) throws -> Self {
+        if cancelled() { throw CancellationError() }
+        let key = input.trimmingCharacters(in: .whitespacesAndNewlines)
+        if key.isEmpty { return .all }
+        if let lines, let command = sourceLine(key, lines: lines) { return command }
         // A paste can be much longer than every individual heading. Check the
         // key once. Case and width can still expand mixed text (e.g. ß → ss).
         let length = key.utf8.count >= 256 ? key.utf16.count : 0
@@ -43,7 +51,7 @@ public enum JumpQuery: Equatable {
                 if length > units * 8 { continue }
                 if simple && units < length && title.utf16.allSatisfy(Search.plainPattern) { continue }
             }
-            if let match = try Search.headingMatch(title, query: key, simple: simple, wide: &wide, cancelled: cancelled) {
+            if let match = try Search.headingMatch(title, query: key, simple: simple, wide: &wide, exact: exact, cancelled: cancelled) {
                 onMatch(title, match)
                 indices.append(i)
             }

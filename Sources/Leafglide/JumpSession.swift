@@ -2,8 +2,8 @@ import ReaderCore
 import SwiftUI
 
 extension Desk {
-    func openJump() {
-        if doc != nil { presentNavigation(.headings) }
+    func openGlobalSearch() {
+        if canSearchGlobally { presentNavigation(.global) }
     }
     func openTabSearch() {
         if tabs.count > 1 { presentNavigation(.tabs) }
@@ -27,11 +27,22 @@ extension Desk {
     }
 }
 
+enum NavigationMovement {
+    case first, last, shift(Int)
+    func apply(to index: Int, count: Int) -> Int {
+        guard count > 0 else { return 0 }
+        switch self {
+        case .first: return 0
+        case .last: return count - 1
+        case .shift(let delta): return min(count - 1, max(0, index + delta))
+        }
+    }
+}
+
 final class JumpSession: ObservableObject {
     private static let lane = WorkLane(limit: 1)
     private weak var desk: Desk?
-    private var revision: UUID?
-    enum Scope { case headings, tabs, recent, history }
+    enum Scope { case tabs, recent, history, global }
     let scope: Scope
     var switchingTabs: Bool { scope == .tabs }
     // Store no bookmark or document data. Resolve the current reference only
@@ -65,43 +76,25 @@ final class JumpSession: ObservableObject {
     weak var field: JumpField?
     weak var table: JumpTable?
     var searching: Bool { job != nil }
-    enum Movement {
-        case first, last, shift(Int)
-        func apply(to index: Int, count: Int) -> Int {
-            guard count > 0 else { return 0 }
-            switch self {
-            case .first: return 0
-            case .last: return count - 1
-            case .shift(let delta): return min(count - 1, max(0, index + delta))
-            }
-        }
-    }
-    private var pendingMoves = [Movement]()
+    private var pendingMoves = [NavigationMovement]()
     private var pendingChoice = false
+    @Published private(set) var exact = false
     private(set) var query = ""
     // A different query or revision can yield the same row count and
     // indices. A cell rendered for the previous publication is still stale.
     @Published private(set) var result: JumpQuery? = .all {
-        didSet {
-            listVersion &+= 1
-            if result == nil { highlights = HeadingHighlights() }
-        }
+        didSet { listVersion &+= 1 }
     }
-    private(set) var highlights = HeadingHighlights()
     var selection = 0
     var current: Desk? {
-        guard let desk, desk.jump === self, desk.active.id == tab,
-            scope != .headings || desk.doc?.revision == revision
-        else {
-            return nil
-        }
+        guard let desk, desk.jump === self, desk.active.id == tab else { return nil }
         return desk
     }
     // An empty observable value keeps the window's native scroll container
     // attached without keeping any dismissed session alive.
     static let inactive = JumpSession()
     private init() {
-        scope = .headings
+        scope = .tabs
         tab = UUID()
         origin = nil
     }
@@ -111,6 +104,7 @@ final class JumpSession: ObservableObject {
         tab = desk.active.id
         self.scope = scope
         switch scope {
+        case .global: break
         case .history:
             history = HistoryDestination.list(desk.active, document: desk.doc)
             filteredHistory = history
@@ -121,9 +115,6 @@ final class JumpSession: ObservableObject {
         case .tabs:
             rows = desk.tabLabels
             selection = rows.firstIndex { $0.id == desk.active.id } ?? 0
-        case .headings:
-            revision = desk.doc?.revision
-            selection = desk.headingIndex ?? 0
         }
         origin = desk.jump?.origin ?? NavigationFocus(desk)
     }
@@ -131,36 +122,21 @@ final class JumpSession: ObservableObject {
         switch result {
         case .all:
             switch scope {
+            case .global: return 0
             case .history: return filteredHistory.count
             case .recent: return recentURLs.count
             case .tabs: return rows.count
-            case .headings: return current?.doc?.headings.count ?? 0
             }
         case .matches(let indices): return indices.count
-        case .line: return 1
         default: return 0
         }
     }
     var status: String {
-        if scope != .headings {
-            if result == nil { return L("正在查找…", "Searching…") }
-            if scope == .history { return L("没有匹配的跳转位置", "No matching locations") }
-            return switchingTabs ? L("没有匹配的标签页", "No matching tabs")
-                : L("没有匹配的最近文件", "No matching recent files")
-        }
-        guard let doc = current?.doc else { return "" }
-        switch result {
-        case .none: return L("正在查找…", "Searching…")
-        case .invalidLine:
-            return L(
-                "请输入 1 至 \(doc.source.lineBytes.count) 的行号",
-                "Enter a line from 1 to \(doc.source.lineBytes.count)")
-        case .all where doc.headings.isEmpty:
-            return L("没有标题，可输入 :行号 跳转到源码", "No headings. Enter :line to go to source.")
-        default: return L("没有匹配的标题", "No matching headings")
-        }
+        if result == nil { return L("正在查找…", "Searching…") }
+        if scope == .history { return L("没有匹配的跳转位置", "No matching locations") }
+        return switchingTabs ? L("没有匹配的标签页", "No matching tabs")
+            : L("没有匹配的最近文件", "No matching recent files")
     }
-    func headingIndex(_ row: Int) -> Int? { scope == .headings ? resultIndex(row) : nil }
     private var filteredHistory = [HistoryDestination]()
     func historyResult(_ row: Int) -> HistoryDestination? {
         guard scope == .history, let i = resultIndex(row), filteredHistory.indices.contains(i) else { return nil }
@@ -196,6 +172,7 @@ final class JumpSession: ObservableObject {
         desk.reader.takeFocus()
     }
     fileprivate func retire() {
+        if scope == .global { desk?.folder.matches.reset() }
         job?.cancel()
         job = nil
         // A disappearing view may outlive the overlay. Release all search
@@ -210,12 +187,6 @@ final class JumpSession: ObservableObject {
         filteredHistory = []
         result = nil
     }
-    var selectedHeadingID: String? {
-        guard !searching, let i = headingIndex(selection), let doc = current?.doc else { return nil }
-        return doc.headings[i].id
-    }
-    // Keep the native editor (including marked text) alive on an external
-    // save. No pending Return or result index may cross the revision boundary.
     func refreshTabs() {
         guard switchingTabs, let desk = current else { return }
         guard desk.tabs.count > 1 else { return dismiss() }
@@ -236,25 +207,34 @@ final class JumpSession: ObservableObject {
         // Discard any in-flight Return on reorder, rename or removal.
         resolve(query, target: selected.flatMap { urls.firstIndex(of: $0) })
     }
-    func refresh(_ doc: Snapshot, headingIndex: Int?) {
-        if scope == .history, let desk = current {
-            guard historyVersion == desk.active.historyVersion else { return dismiss() }
-            let index = searching ? nil : resultIndex(selection)
-            history = HistoryDestination.list(desk.active, document: doc)
-            result = nil
-            resolve(query, target: index)
-            return
-        }
-        guard scope == .headings else { return }
+    func refreshHistory(_ doc: Snapshot) {
+        guard scope == .history, let desk = current else { return }
+        guard historyVersion == desk.active.historyVersion else { return dismiss() }
+        let index = searching ? nil : resultIndex(selection)
+        history = HistoryDestination.list(desk.active, document: doc)
         result = nil
-        revision = doc.revision
-        resolve(query, target: headingIndex)
+        resolve(query, target: index)
     }
-    func update(_ input: String) {
-        if query != input { resolve(input, target: nil) }
+    func toggleCase() {
+        guard (field?.currentEditor() as? NSTextView)?.hasMarkedText() != true else { return }
+        update(query, exact: !exact)
+    }
+    func update(_ input: String, exact: Bool? = nil) {
+        guard current != nil, query != input || (exact ?? self.exact) != self.exact else { return }
+        if let exact { self.exact = exact }
+        if scope == .global {
+            query = input
+            refreshGlobalSearch()
+        } else {
+            resolve(input, target: nil)
+        }
+    }
+    func refreshGlobalSearch() {
+        guard scope == .global, let desk = current else { return }
+        desk.folder.matches.search(in: desk, text: query, matchCase: exact)
     }
     private func resolve(_ input: String, target: Int?) {
-        guard let d = current else { return }
+        guard current != nil else { return }
         query = input
         job?.cancel()
         job = nil
@@ -263,23 +243,18 @@ final class JumpSession: ObservableObject {
         selection = 0
         if scope == .history { filteredHistory = locations }
         if input.isEmpty {
-            highlights = HeadingHighlights()
             switch scope {
+            case .global: return
             case .history, .recent: selection = target ?? 0
             case .tabs: selection = rows.firstIndex { $0.id == tab } ?? 0
-            case .headings: selection = target ?? d.headingIndex ?? 0
             }
             result = .all
             return
         }
-        // Workers receive only labels, URLs or headings, never the open
-        // tabs, rendered views, document body or line index.
-        let searchFiles = scope != .headings
+        let searchHistory = scope == .history
         let locations = filteredHistory
         let urls: [URL?] = scope == .recent ? recentURLs : rows.map(\.url)
         let start = L("起始页", "Start")
-        let headings = searchFiles ? [] : (d.doc?.headings ?? [])
-        let lines = searchFiles ? 0 : (d.doc?.source.lineBytes.count ?? 0)
         let op = BlockOperation()
         job = op
         // Keep fast searches from tearing down and rebuilding the list between keystrokes.
@@ -288,19 +263,14 @@ final class JumpSession: ObservableObject {
             guard let self, let op, self.job === op, self.current != nil else { return }
             self.result = nil
         }
-        op.addExecutionBlock { [weak op, weak self] in
+        op.addExecutionBlock { [weak op, weak self, exact] in
             guard let op, !op.isCancelled else { return }
             let match: JumpQuery
-            let ranges: HeadingHighlights
             do {
-                if !locations.isEmpty {
-                    match = try HistoryDestination.search(input, rows: locations) { op.isCancelled }
-                    ranges = HeadingHighlights()
-                } else if searchFiles {
-                    match = try JumpQuery.resolveTabs(input, urls: urls, start: start) { op.isCancelled }
-                    ranges = HeadingHighlights()
+                if searchHistory {
+                    match = try HistoryDestination.search(input, rows: locations, exact: exact) { op.isCancelled }
                 } else {
-                    (match, ranges) = try HeadingHighlights.resolve(input, headings: headings, lines: lines) { op.isCancelled }
+                    match = try JumpQuery.resolveTabs(input, urls: urls, start: start, exact: exact) { op.isCancelled }
                 }
             } catch { return }
             DispatchQueue.main.async { [weak op, weak self] in
@@ -319,7 +289,6 @@ final class JumpSession: ObservableObject {
                 } else {
                     self.selection = 0
                 }
-                self.highlights = ranges
                 self.result = match
                 for movement in self.pendingMoves {
                     self.selection = movement.apply(to: self.selection, count: self.count)
@@ -330,8 +299,12 @@ final class JumpSession: ObservableObject {
         }
         Self.lane.submit(op)
     }
-    func navigate(_ movement: Movement) {
+    func navigate(_ movement: NavigationMovement) {
         guard current != nil, !pendingChoice else { return }
+        if scope == .global {
+            current?.folder.matches.navigate(movement)
+            return
+        }
         if searching {
             // Clamp each key against the incoming list, never the old rows.
             // Home and End supersede all earlier movement.
@@ -351,6 +324,7 @@ final class JumpSession: ObservableObject {
     }
     func choose() {
         guard let desk = current else { return }
+        if scope == .global { return desk.submitFolderMatch() }
         if job != nil {
             pendingChoice = true
             return
@@ -370,28 +344,9 @@ final class JumpSession: ObservableObject {
             app.recent(ref, in: desk)
             return
         }
-        if switchingTabs {
-            guard let row = tabResult(selection), let dest = desk.tabs.first(where: { $0.id == row.label.id })
-            else { return }
-            dismiss(restore: dest === desk.active)
-            desk.activate(dest)
-            return
-        }
-        guard let doc = desk.doc else { return }
-        if case .line(let number) = result, doc.source.lineOffsets.indices.contains(number) {
-            dismiss(restore: false)
-            if !desk.source || !desk.alreadyAt(doc.source.lineOffsets[number], headingStart: true) { desk.record() }
-            if !desk.source { desk.toggleMode() }
-            // Entering source may commit an external save held behind a selection.
-            guard let fresh = desk.doc, fresh.source.lineOffsets.indices.contains(number) else {
-                desk.notify(L("文档已更改，找不到该行", "The document changed and that line is no longer available"))
-                return
-            }
-            desk.reader.jump(to: fresh.source.lineOffsets[number])
-            desk.reader.takeFocus()
-        } else if let index = headingIndex(selection) {
-            dismiss(restore: false)
-            desk.visit(doc.headings[index])
-        }
+        guard let row = tabResult(selection), let dest = desk.tabs.first(where: { $0.id == row.label.id })
+        else { return }
+        dismiss(restore: dest === desk.active)
+        desk.activate(dest)
     }
 }

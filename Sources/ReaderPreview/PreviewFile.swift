@@ -31,26 +31,26 @@ private final class PreviewRetryButton: NSButton {
 
 /// Only read failures add an action, inside the notice itself.
 @MainActor final class PreviewFile: NSObject {
-    private let zh: Bool
+    private let language: ReaderLanguage
     private(set) var retry: NSButton?
     private(set) var title = ""
     var onRetry: (() -> Void)?
     private(set) var count = 0
     private(set) var source = false
 
-    init(chinese: Bool) { zh = chinese }
+    init(language: ReaderLanguage) { self.language = language }
 
     func present(_ url: URL?, action: PreviewNotice.Action = .reader, count: Int = 0, source: Bool = false) {
         let needsRetry = action == .retry
         if needsRetry && retry == nil {
             let button = PreviewRetryButton(frame: .zero)
             button.isBordered = false
-            button.title = zh ? "重新读取" : "Retry"
+            button.title = language.text("重新读取", "Retry")
             button.target = self
             button.action = #selector(retryFile)
             button.focusRingType = .exterior
             button.font = .systemFont(ofSize: 13, weight: .medium)
-            button.setAccessibilityHelp(zh ? "重新读取当前文件" : "Try reading the current file again")
+            button.setAccessibilityHelp(language.text("重新读取当前文件", "Try reading the current file again"))
             retry = button
         }
         retry?.isHidden = !needsRetry

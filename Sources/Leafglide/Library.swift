@@ -151,10 +151,9 @@ final class Library: ObservableObject {
             if options.language != oldValue.language { menuUpdate?() }
         }
     }
-    var chinese: Bool {
-        options.language == 1
-            || (options.language == 0 && Locale.preferredLanguages.first?.hasPrefix("zh") == true)
-    }
+    var language: ReaderLanguage { ReaderLanguage(rawValue: options.language) ?? .system }
+    var chinese: Bool { language == .chinese }
+    var compactSettings: Bool { chinese || language == .english || language.code == "zh-Hant" }
     // SwiftUI may keep an existing row mounted across theme switches.
     // Resolve the accent when painted, even if no row data has changed.
     private static let readingAccent = Color(nsColor: NSColor(name: nil) { appearance in
@@ -175,7 +174,7 @@ final class Library: ObservableObject {
         s.font = options.font
         s.wrap = options.wrap
         s.dark = dark
-        s.chinese = chinese
+        s.language = language
         s.remote = options.remote
         return s
     }
@@ -237,6 +236,7 @@ final class Library: ObservableObject {
             desk.forgetClosed()
             desk.openingIntent = UUID()
             guard desk.folder.ref != nil else { continue }
+            if desk.globalSearchVisible { desk.jump?.dismiss() }
             desk.folder.close()
             desk.files = false
         }
@@ -421,7 +421,7 @@ extension ReadingStyle {
             : NSColor(srgbRed: 0.025, green: 0.38, blue: 0.29, alpha: 1)
     }
 }
-func L(_ zh: String, _ en: String) -> String { Library.shared.chinese ? zh : en }
+func L(_ zh: String, _ en: ReaderMessage) -> String { Library.shared.language.text(zh, en) }
 
 final class Tab: Identifiable {
     weak var openedFrom: Tab?

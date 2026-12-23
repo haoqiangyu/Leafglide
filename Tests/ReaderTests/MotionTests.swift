@@ -5,6 +5,36 @@ import XCTest
 @testable import ReaderRendering
 
 extension RenderingTests {
+    @MainActor func testSourceLineHighlightSurvivesFindBarResize() async throws {
+        let v = reader()
+        defer { v.closeDocument() }
+        let doc = try parse("title\r\n\r\n" + String(repeating: "长行 ", count: 90) + "\n")
+        var style = ReadingStyle()
+        style.wrap = true
+        v.show(doc, source: true, style: style, anchor: nil)
+        let lines = doc.source.lineOffsets
+        func checkRow(_ row: Int) throws {
+            XCTAssertEqual(v.highlightedSourceRow, row)
+            let tile = try XCTUnwrap(v.tiles[v.model.index(lines[row])])
+            let mark = try XCTUnwrap(tile.subviews.first { $0.layer?.backgroundColor != nil && !($0 is RunView) })
+            XCTAssertEqual(mark.frame, tile.bounds)
+            XCTAssertEqual(v.selection.length, 0)
+            XCTAssertTrue(v.matches.isEmpty)
+        }
+        v.jumpToSourceLine(at: lines[1])
+        v.setFrameSize(NSSize(width: 963, height: 831))
+        try checkRow(1)
+        v.jumpToSourceLine(at: lines[2] + 4)
+        v.setFrameSize(NSSize(width: 650, height: 831))
+        try checkRow(2)
+        v.jump(to: 0, flash: false)
+        XCTAssertNil(v.highlightedSourceRow)
+        v.jumpToSourceLine(at: lines[3])
+        try checkRow(3)
+        try await Task.sleep(nanoseconds: 2_250_000_000)
+        XCTAssertNil(v.highlightedSourceRow)
+    }
+
     @MainActor func testBlankSourceJumpFeedback() throws {
         let v = reader()
         let window = NSWindow(contentRect: v.frame, styleMask: .borderless, backing: .buffered, defer: false)

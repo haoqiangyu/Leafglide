@@ -17,12 +17,12 @@ struct FindResults: View {
             HStack {
                 Text(L("查找结果", "Find results")).font(.system(size: 13, weight: .semibold))
                 Spacer()
-                Tool("xmark", L("收起结果，保留查找", "Hide results and keep finding")) { d.toggleResults() }
+                Tool("xmark", L("收起结果，保留查找", "Hide results and keep finding"), shortcut: .results) { d.toggleResults() }
             }.padding(.leading, 16).padding(.trailing, 8).frame(height: 42)
             Divider()
             ResultList(
                 desk: d, version: version, page: populated ? first..<end : 0..<0, visible: populated,
-                current: d.match, chinese: d.library.chinese, dark: d.library.dark
+                current: d.match, language: d.library.language, dark: d.library.dark
             )
             .presented(populated)
             .overlay {
@@ -40,7 +40,8 @@ struct FindResults: View {
                         .font(.system(size: 13, weight: .medium)).padding(.top, 11)
                         if !d.query.isEmpty && d.exact && !d.searching {
                             Button(L("忽略大小写再试", "Try ignoring case")) { d.exact = false }
-                                .buttonStyle(QuietAction()).padding(.top, 4)
+                                .buttonStyle(ReaderAction(.quiet)).toolbarHint(L("忽略大小写再试", "Try ignoring case"), .matchCase)
+                                .padding(.top, 4)
                         }
                         Spacer()
                     }
@@ -49,16 +50,18 @@ struct FindResults: View {
             if populated { Divider() }
             ZStack {
                 HStack(spacing: 1) {
-                    Tool("chevron.left", L("上一页结果", "Previous results page")) {
+                    Tool("chevron.backward", L("上一页结果", "Previous results page"), shortcut: .previousPage) {
                         d.selectResult(first - Self.pageSize, version: version)
-                    }.disabled(first == 0)
+                    }.keyboardShortcut(ToolbarKey.previousPage.keyboardShortcut)
+                        .disabled(first == 0 || !paging || d.jump != nil)
                     Spacer(minLength: 0)
                     NumberJump(desk: d, version: version, index: d.match, visible: paging)
                     Spacer(minLength: 0)
-                    Tool("chevron.right", L("下一页结果", "Next results page")) {
+                    Tool("chevron.forward", L("下一页结果", "Next results page"), shortcut: .nextPage) {
                         d.selectResult(end, version: version)
-                    }.disabled(end == count)
-                }.padding(.horizontal, 6).presented(paging)
+                    }.keyboardShortcut(ToolbarKey.nextPage.keyboardShortcut)
+                        .disabled(end == count || !paging || d.jump != nil)
+                }.padding(.horizontal, 6).presented(paging).hideHints(!paging)
                 if populated && !paging {
                     Text(L("↑ ↓  切换结果", "↑ ↓  Move between results"))
                         .font(.system(size: 11)).foregroundStyle(.secondary)
@@ -81,7 +84,7 @@ private struct NumberJump: View {
             ResultNumber(desk: desk, version: version, index: index, input: input, visible: visible)
                 .frame(width: 82)
                 .help(L("输入结果序号后按回车", "Enter a result number and press Return"))
-            Tool("return", L("跳至该结果", "Go to result")) { input.submit() }
+            Tool("return", L("跳至该结果", "Go to result"), shortcut: .submit) { input.submit() }
         }
     }
 }
@@ -197,8 +200,9 @@ final class FindResultCell: NSTableCellView {
         let width = max(0, bounds.width - 32)
         let labelWidth = (ordinal.stringValue as NSString).size(withAttributes: [.font: ordinal.font!]).width
         let badgeWidth = min(width, ceil(labelWidth) + 6)
-        ordinal.frame = NSRect(x: 16 + width - badgeWidth, y: 44, width: badgeWidth, height: 15)
-        heading.frame = NSRect(x: 16, y: 44, width: max(0, width - badgeWidth - 8), height: 15)
+        let rtl = desk?.library.language.rightToLeft == true
+        ordinal.frame = NSRect(x: rtl ? 16 : 16 + width - badgeWidth, y: 44, width: badgeWidth, height: 15)
+        heading.frame = NSRect(x: rtl ? 24 + badgeWidth : 16, y: 44, width: max(0, width - badgeWidth - 8), height: 15)
         preview.frame = NSRect(x: 16, y: 8, width: width, height: 33)
     }
     func configure(_ excerpt: FindExcerpt, index: Int, version: UInt, desk: Desk) {
@@ -237,7 +241,7 @@ final class FindResultTable: NSTableView, NSTableViewDataSource, NSTableViewDele
     weak var desk: Desk?
     var version: UInt = 0
     var page = 0..<0
-    var chinese = false
+    var language = ReaderLanguage.english
     var dark = false
     var current = -1
     private let reuse = NSUserInterfaceItemIdentifier("Leafglide.FindResult")
@@ -247,7 +251,7 @@ final class FindResultTable: NSTableView, NSTableViewDataSource, NSTableViewDele
         let index = page.lowerBound + row
         guard let desk, desk.resultsVersion == version, page.contains(index),
             desk.hits.indices.contains(index),
-            let excerpt = desk.reader.coordinates?.excerpt(for: desk.hits[index], chinese: chinese)
+            let excerpt = desk.reader.coordinates?.excerpt(for: desk.hits[index], language: language)
         else { return nil }
         let cell = makeView(withIdentifier: reuse, owner: self) as? FindResultCell ?? FindResultCell(frame: .zero)
         cell.identifier = reuse
@@ -292,7 +296,7 @@ private struct ResultList: NSViewRepresentable {
     let page: Range<Int>
     let visible: Bool
     let current: Int
-    let chinese: Bool
+    let language: ReaderLanguage
     let dark: Bool
 
     func makeNSView(context: Context) -> NSScrollView {
@@ -328,14 +332,14 @@ private struct ResultList: NSViewRepresentable {
         guard let table = scroll.documentView as? FindResultTable else { return }
         let reload =
             table.desk !== desk || table.version != version || table.page != page
-            || table.chinese != chinese || table.dark != dark
+            || table.language != language || table.dark != dark
         guard reload || table.current != current else { return }
         table.current = current
         if reload {
             table.desk = desk
             table.version = version
             table.page = page
-            table.chinese = chinese
+            table.language = language
             table.dark = dark
             table.setAccessibilityLabel(L("查找结果", "Find results"))
             table.reloadData()

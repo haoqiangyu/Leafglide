@@ -69,7 +69,7 @@ struct ChangeReview: View {
                         .fixedSize(horizontal: false, vertical: true)
                     Spacer()
                     if desk.visibleChanges != nil {
-                        Button(L("查看最新", "Show latest")) { desk.openChanges() }
+                        Button(L("查看最新", "Show latest")) { desk.openChanges() }.buttonStyle(ReaderAction(.primary))
                     }
                 }.padding(18)
             } else {
@@ -83,9 +83,9 @@ struct ChangeReview: View {
                         Text(L("刷新会清除当前选区。", "Refreshing clears the current selection."))
                             .foregroundStyle(.secondary)
                         Spacer()
-                        Button(L("保留选区", "Keep selection")) { desk.review = nil }
+                        Button(L("保留选区", "Keep selection")) { desk.review = nil }.buttonStyle(ReaderAction(.secondary))
                         Button(L("立即刷新", "Refresh now")) { desk.applyReviewedChange(changes.revision) }
-                            .disabled(desk.copying || desk.loading)
+                            .buttonStyle(ReaderAction(.primary)).disabled(desk.copying || desk.loading)
                     } else if desk.busy || desk.copying {
                         Text(L("清除选区并结束复制后可跳转。", "Finish copying and clear the selection to jump."))
                     } else {
@@ -96,6 +96,7 @@ struct ChangeReview: View {
             }
         }
         .frame(width: 482)
+        .onExitCommand { desk.review = nil }
         .background(Color(nsColor: .windowBackgroundColor))
         .tint(tint)
     }
@@ -145,11 +146,15 @@ struct ChangeReview: View {
         let range = removed ? r.displayedBefore : r.displayedAfter
         let first = range.lowerBound + 1
         let position = range.count == 1 ? "\(first)" : "\(first)–\(range.upperBound)"
+        if desk.library.language == .english && range.count > 1 {
+            if removed { return "Removed · Old lines \(position)" }
+            return (r.displayedBefore.isEmpty ? "Added" : "Changed") + " · Lines \(position)"
+        }
         if removed {
-            return L("删除 · 原第 \(position) 行", "Removed · Old \(range.count == 1 ? "line" : "lines") \(position)")
+            return L("删除 · 原第 \(position) 行", "Removed · Old line \(position)")
         }
         let action = r.displayedBefore.isEmpty ? L("新增", "Added") : L("修改", "Changed")
-        return action + L(" · 第 \(position) 行", " · \(range.count == 1 ? "Line" : "Lines") \(position)")
+        return action + L(" · 第 \(position) 行", " · Line \(position)")
     }
     // These are bounded excerpts only. Comparing UTF-8 per Character also
     // reveals a spelling change between composed and decomposed Unicode.

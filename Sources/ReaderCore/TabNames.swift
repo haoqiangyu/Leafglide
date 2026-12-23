@@ -102,10 +102,11 @@ extension JumpQuery {
     /// prefer a matching file name to incidental hits in ancestor directories.
     /// Never resolve bookmarks or read file attributes on this path.
     public static func resolveTabs(
-        _ input: String, urls: [URL?], start: String, cancelled: () -> Bool = { false }
+        _ input: String, urls: [URL?], start: String, exact: Bool = false, cancelled: () -> Bool = { false }
     ) throws -> Self {
         if cancelled() { throw CancellationError() }
-        let options: String.CompareOptions = [.caseInsensitive, .widthInsensitive, .diacriticInsensitive]
+        var options: String.CompareOptions = [.widthInsensitive, .diacriticInsensitive]
+        if !exact { options.insert(.caseInsensitive) }
         let locale = Locale(identifier: "en_US_POSIX")
         func fold(_ s: String) -> String { s.folding(options: options, locale: locale) }
         let text = input.trimmingCharacters(in: .whitespacesAndNewlines)

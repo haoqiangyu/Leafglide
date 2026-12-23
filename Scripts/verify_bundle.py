@@ -1,6 +1,7 @@
-"""Verify the final, nested code signatures and read-only privileges."""
+"""Verify the final, nested code signatures and sandbox privileges."""
 from pathlib import Path
 import notices
+import localizations
 import plistlib
 import subprocess
 import sys
@@ -44,19 +45,28 @@ def verify(app):
             'Expected Viewer registration')
     ext = plist(extension/'Contents/Info.plist')
     require(ext['CFBundleIdentifier'] == 'app.leafglide.reader.preview', 'Unexpected preview identifier')
+    for bundle in (info, ext):
+        require(bundle.get('LeafglideLanguages') == localizations.registry, 'Incorrect language registry')
+        require(bundle.get('CFBundleLocalizations') == localizations.languages, 'Incorrect supported languages')
+        require(bundle['CFBundleShortVersionString'] == info['CFBundleShortVersionString'], 'Version mismatch')
+    for preview, relative, data in localizations.resources():
+        target = (extension / 'Contents' if preview else files) / 'Resources' / relative
+        require(target.is_file() and target.read_bytes() == data, f'Incorrect localization: {target}')
     require(ext['CFBundleVersion'] == info['CFBundleVersion'], 'Extension build number mismatch')
     for target in (app,extension):
         flags = signature(target)
         require(flags.get('com.apple.security.app-sandbox'), 'Expected a sandbox')
-        require(flags.get('com.apple.security.files.user-selected.read-only'), 'Missing user-selected read access')
-        require(not flags.get('com.apple.security.files.user-selected.read-write'), 'Unexpected write access')
+        require(bool(flags.get('com.apple.security.files.user-selected.read-only')) == (target == extension),
+                'Expected read-only access for Quick Look only')
+        require(bool(flags.get('com.apple.security.files.user-selected.read-write')) == (target == app),
+                'Expected user-selected write access for the reader only')
         require(not flags.get('com.apple.security.get-task-allow'), 'Debuggable build')
         require(bool(flags.get('com.apple.security.network.client')) == (target == app),
                 'Unexpected network entitlements')
     resources = files / 'Resources'
-    for name in ('LICENSE', 'COPYING.md'):
-        require((resources / name).read_bytes() == (Path(__file__).resolve().parents[1] / name).read_bytes(),
-                f'Incorrect license file: {name}')
+    for name in ('LICENSE', 'COPYING.md', 'Resources/Getting Started.md', 'Resources/使用指南.md'):
+        require((resources / Path(name).name).read_bytes() == (Path(__file__).resolve().parents[1] / name).read_bytes(),
+                f'Incorrect bundled file: {name}')
     require(not any(list(resources.glob(pattern)) for pattern in ('C[0-9]*.md', 'S[0-9]*.md',
                                                                    'Q[0-9]*.md', 'W[0-9]*.md', 'loop*.md')),
             'Benchmark corpus present in a user build')

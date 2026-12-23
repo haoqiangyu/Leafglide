@@ -58,10 +58,36 @@ final class FolderIndexTests: XCTestCase {
         try fm.createDirectory(at: sub, withIntermediateDirectories: true)
         try Data().write(to: dir.appendingPathComponent("README.md"))
         let rows = try scan(dir).rows
-        XCTAssertEqual(Tree.index(of: sub, in: rows, root: dir), 0)
+        XCTAssertNil(Tree.index(of: sub, in: rows, root: dir))
         XCTAssertNil(Tree.index(of: sub.appendingPathComponent("README.md"), in: rows, root: dir))
         XCTAssertNil(Tree.index(of: dir.appendingPathComponent("readme.md"), in: rows, root: dir))
         XCTAssertNil(Tree.index(of: sub, in: [], root: dir))
+    }
+
+    func testEmptyBranchesDisappearFromBrowsingAndSearch() throws {
+        let root = try directory()
+        let docs = root.appendingPathComponent("docs", isDirectory: true)
+        let nested = docs.appendingPathComponent("nested", isDirectory: true)
+        for name in ["empty", "notes", "docs/nested", "docs/hidden", "ignored/node_modules"] {
+            try fm.createDirectory(at: root.appendingPathComponent(name), withIntermediateDirectories: true)
+        }
+        for file in ["notes/read.txt", "docs/hidden/.draft.md", "ignored/node_modules/read.md"] {
+            try Data().write(to: root.appendingPathComponent(file))
+        }
+        let initial = try scan(root)
+        XCTAssertTrue(initial.rows.isEmpty)
+        XCTAssertTrue(initial.directories.contains(nested))
+        XCTAssertTrue(try scan(root, initial.index, query: "docs").rows.isEmpty)
+        XCTAssertEqual(try scan(root, initial.index, expanded: [docs], hidden: true).rows.map(\.name), ["docs", "hidden"])
+        let file = nested.appendingPathComponent("now.MARKDOWN")
+        try Data().write(to: file)
+        let updated = try scan(root, initial.index)
+        XCTAssertEqual(updated.rows.map(\.name), ["docs"])
+        XCTAssertEqual(try scan(root, updated.index, query: "nest").rows.map(\.name), ["nested"])
+        let expanded = try scan(root, updated.index, expanded: [docs, nested])
+        XCTAssertEqual(expanded.rows.map(\.url), [docs, nested, file])
+        try fm.removeItem(at: file)
+        XCTAssertTrue(try scan(root, expanded.index, expanded: [docs, nested]).rows.isEmpty)
     }
 
     func testNamesOnlyAndHiddenSettingWithWarmIndex() throws {
@@ -73,7 +99,7 @@ final class FolderIndexTests: XCTestCase {
         }
         let start = try scan(dir)
         XCTAssertEqual(start.rows.map(\.name), ["Z", "file2.MD", "file10.md"])
-        XCTAssertEqual(start.directories, [dir])
+        XCTAssertEqual(start.directories, [dir, sub])
         let expanded = try scan(dir, start.index, expanded: [sub], hidden: true)
         XCTAssertEqual(expanded.rows.map(\.level), [0, 1, 0, 0, 0])
         XCTAssertTrue(expanded.rows.contains { $0.name == ".private.md" })
@@ -96,7 +122,7 @@ final class FolderIndexTests: XCTestCase {
         XCTAssertEqual(try scan(dir, after, query: ".md").rows.map(\.name), ["second.md"])
         after.invalidate(sub)
         let collapsed = try scan(dir, after)
-        XCTAssertEqual(collapsed.directories, [dir])
+        XCTAssertEqual(collapsed.directories, [dir, sub])
         XCTAssertEqual(collapsed.index.count, 2)
         try fm.removeItem(at: sub)
         XCTAssertTrue(try scan(dir, collapsed.index).rows.isEmpty)
@@ -135,8 +161,10 @@ final class FolderIndexTests: XCTestCase {
         XCTAssertEqual(match.rows.count, 300)
         XCTAssertLessThan(match.index.count, 600)
         let reset = try scan(root, match.index)
-        XCTAssertFalse(reset.limitedMonitoring)
-        XCTAssertEqual(reset.index.count, 300)
+        XCTAssertTrue(reset.limitedMonitoring)
+        XCTAssertEqual(reset.directories.count, Tree.watchLimit)
+        XCTAssertEqual(reset.rows.count, 300)
+        XCTAssertLessThan(reset.index.count, 600)
     }
     func testVeryWideDirectoryKeepsSortedPrefixAndFindsLateMatches() throws {
         let root = try directory()

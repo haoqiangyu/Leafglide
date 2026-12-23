@@ -50,7 +50,8 @@
                     where view.window === window && !view.isHiddenOrHasHiddenAncestor {
                         guard view.identifier?.rawValue == expected, view.active else { continue }
                         let rect = view.convert(view.bounds, to: nil)
-                        if rect.height > 0 && rect.midX < 236 && rect.midY >= 36
+                        let offset = desk.library.language.rightToLeft ? window.frame.width - rect.midX : rect.midX
+                        if rect.height > 0 && offset < desk.sidebarWidth && rect.midY >= 36
                             && rect.midY < window.frame.height - 89
                         {
                             return rect

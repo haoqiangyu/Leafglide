@@ -9,11 +9,11 @@ struct PreviewImages {
         case thumbnail(CGImage)
         case remote, unavailable, limited
 
-        func placeholder(_ zh: Bool) -> String {
+        func placeholder(_ language: ReaderLanguage) -> String {
             switch self {
-            case .remote: return zh ? "外链图片未加载" : "Remote image not loaded"
-            case .limited: return zh ? "图片超出预览预算" : "Image exceeds preview limit"
-            default: return zh ? "图片不可用" : "Image unavailable"
+            case .remote: return language.text("外链图片未加载", "Remote image not loaded")
+            case .limited: return language.text("图片超出预览预算", "Image exceeds preview limit")
+            default: return language.text("图片不可用", "Image unavailable")
             }
         }
     }

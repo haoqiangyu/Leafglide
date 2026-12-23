@@ -15,7 +15,14 @@ extension App: NSMenuItemValidation {
             menuItem.title = desk?.followTitle ?? L("跟随新增内容", "Follow new content")
             menuItem.state = desk?.active.follow == true ? .on : .off
         } else if command == "findResults" {
+            menuItem.state = desk?.globalSearchVisible == true ? .on : .off
+        } else if command == "matchCase" {
+            menuItem.state = (desk?.jump?.exact ?? desk?.exact) == true && enabled(command, in: desk) ? .on : .off
+        } else if command == "resultsPane" {
             menuItem.state = desk?.showingResults == true ? .on : .off
+        } else if command == "outlinePane" || command == "filesPane" {
+            let selected = desk?.sidebar == true && desk?.showingResults == false && desk?.files == (command == "filesPane")
+            menuItem.state = selected && enabled(command, in: desk) ? .on : .off
         } else if command == "side" {
             menuItem.state = (desk?.sidebar == true || desk?.showingResults == true) && enabled("side", in: desk) ? .on : .off
         }
@@ -50,18 +57,22 @@ extension App: NSMenuItemValidation {
         }
         if desk?.window?.attachedSheet != nil { return false }
         switch key {
+        case "guide": return Library.shared.language.guide != nil
         case "settings", "defaults", "tab", "open", "folder": return true
         case "recentSearch": return !Library.shared.recent.isEmpty
         default: break
         }
         guard let desk else { return false }
         switch key {
-        case "focusOutline": return !desk.outline.isEmpty
-        case "folderSearch": return desk.folder.ref != nil
+        case "focusOutline", "outlineSearch": return desk.hasHeadings
+        case "findResults": return desk.canSearchGlobally
+        case "matchCase": return desk.jump != nil || (desk.find && desk.doc != nil && desk.lineInput == nil)
+        case "resultsPane": return desk.doc != nil && desk.lineInput == nil && desk.jump == nil
+        case "next", "previous": return desk.doc != nil && desk.lineInput == nil
         case "changes": return desk.visibleChanges != nil
         case "duplicate", "reveal", "refresh": return desk.active.url != nil
         case "editor", "chooseEditor": return desk.active.url != nil && desk.editorRequest == nil
-        case "side": return desk.active.url != nil || desk.folder.ref != nil
+        case "side", "outlinePane", "filesPane": return desk.active.url != nil || desk.folder.ref != nil
         case "nextTab", "prevTab", "tabSearch": return desk.tabs.count > 1
         case "reopenTab": return desk.canReopen
         case "back": return !desk.active.back.isEmpty
@@ -72,7 +83,7 @@ extension App: NSMenuItemValidation {
             return desk.doc?.headings.indices.contains(index) == true
         case "all": return desk.doc.map { desk.source ? !$0.source.text.isEmpty : $0.body.length > 0 } ?? false
         case "findSelection": return desk.canFindSelection
-        case "raw", "follow", "find", "findResults", "next", "previous", "source", "jump": return desk.doc != nil
+        case "raw", "follow", "find", "source", "sourceLine": return desk.doc != nil
         default: return false
         }
     }
@@ -89,7 +100,7 @@ extension App: NSWindowDelegate {
             existing.makeKeyAndOrderFront(nil)
             return
         }
-        let panel = ThirdPartyView(chinese: Library.shared.chinese)
+        let panel = ThirdPartyView(language: Library.shared.language)
         let window = NSWindow(contentRect: panel.frame,
                               styleMask: [.titled, .closable, .miniaturizable, .resizable],
                               backing: .buffered, defer: false)

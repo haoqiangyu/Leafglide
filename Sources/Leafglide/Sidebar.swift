@@ -7,26 +7,39 @@ struct Sidebar: View {
     @State private var mountedOutline = false
     var body: some View {
         VStack(spacing: 0) {
-            Picker("", selection: $d.files) {
+            Picker(L("侧栏", "Sidebar"), selection: $d.files) {
                 Text(L("目录", "Outline")).tag(false)
                 Text(L("文件", "Files")).tag(true)
-            }.pickerStyle(.segmented).labelsHidden().padding(14)
-            // Repeatedly attaching a field editor and table under SwiftUI
-            // accumulates observations. Reuse this pair until the folder closes.
+            }
+            .pickerStyle(.segmented).labelsHidden().sidebarModeHints()
+            .padding(.horizontal, 12).frame(height: 52)
+            if !d.files && d.hasHeadings {
+                outlineSearch
+                    .background(.primary.opacity(0.055), in: RoundedRectangle(cornerRadius: 7))
+                    .padding(.horizontal, 12).padding(.bottom, 8)
+            }
             ZStack {
                 if d.folder.ref != nil || (visible && d.files) {
-                    Files(d: d, tree: d.folder, visible: visible && d.files)
-                        .presented(visible && d.files)
+                    let showFiles = visible && d.files
+                    Files(d: d, tree: d.folder, visible: showFiles)
+                        .presented(showFiles)
+                        .hideHints(!showFiles)
                 }
                 let show = visible && !d.files && !d.outline.isEmpty
                 if show || mountedOutline {
                     OutlineList(desk: d, visible: show, version: d.outlineVersion,
-                                active: show ? d.outlineRow : nil, focus: d.outlineFocus,
-                                dark: d.library.dark, chinese: d.library.chinese)
+                                active: show ? d.outlineRow : nil, cursor: d.outlineCursor, focus: d.outlineFocus,
+                                dark: d.library.dark, language: d.library.language)
                         .presented(show)
+                        .allowsHitTesting(!d.filteringOutline)
                         .onAppear { mountedOutline = true }
                 }
-                if visible && !d.files && d.outline.isEmpty {
+                if visible && !d.files && d.hasHeadings && d.outline.isEmpty {
+                    Text(d.filteringOutline ? L("正在查找…", "Searching…") : L("没有匹配的标题", "No matching headings"))
+                        .foregroundStyle(.secondary).multilineTextAlignment(.center)
+                        .padding(14).frame(maxHeight: .infinity, alignment: .top)
+                }
+                if visible && !d.files && !d.hasHeadings {
                     VStack {
                         Spacer()
                         Image(systemName: "list.bullet.indent").font(.title).foregroundStyle(.tertiary)
@@ -51,6 +64,43 @@ struct Sidebar: View {
             }
         }.background(Color(nsColor: .windowBackgroundColor))
     }
+
+    @ViewBuilder private var outlineSearch: some View {
+        let title = L("搜索目录", "Search outline")
+        if d.outlineSearchOpen {
+            HStack(spacing: 6) {
+                Image(systemName: "magnifyingglass").foregroundStyle(.secondary).accessibilityHidden(true)
+                QueryField(desk: d, request: d.outlineRequest, visible: visible,
+                           query: d.outlineFilter, hint: title, outline: true)
+                if !d.outlineFilter.isEmpty {
+                    if !d.filteringOutline && !d.outline.matchRows.isEmpty {
+                        Text("\(d.outlineMatch + 1)/\(d.outline.matchRows.count)")
+                            .font(.caption.monospacedDigit()).foregroundStyle(.secondary).fixedSize()
+                    }
+                    Button { d.filterOutline(""); d.openOutlineSearch() } label: {
+                        Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
+                            .frame(width: 20, height: 24).contentShape(Rectangle())
+                    }.buttonStyle(.plain).accessibilityLabel(L("清除筛选", "Clear filter"))
+                        .toolbarHint(L("清除筛选", "Clear filter"), .clearFilter, highlight: true)
+                        .keyboardShortcut(ToolbarKey.clearFilter.keyboardShortcut)
+                        .disabled(!d.outlineSearchVisible || d.jump != nil)
+                }
+                MatchCaseButton(selected: d.outlineExact, shortcut: .outlineCase) { d.toggleOutlineCase() }
+                    .keyboardShortcut(ToolbarKey.outlineCase.keyboardShortcut)
+                    .disabled(!d.outlineSearchVisible || d.jump != nil)
+            }.padding(.leading, 8).padding(.trailing, 2).frame(height: 29)
+        } else {
+            Button { d.openOutlineSearch() } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: "magnifyingglass")
+                    Text(title).lineLimit(1)
+                    Spacer(minLength: 0)
+                }
+                .foregroundStyle(.secondary).padding(.horizontal, 8).frame(height: 29).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain).accessibilityLabel(title).toolbarHint(title, .outlineSearch, highlight: true)
+        }
+    }
 }
 private struct Files: View {
     @ObservedObject var d: Desk
@@ -61,69 +111,94 @@ private struct Files: View {
     }
     @ViewBuilder var contents: some View {
         if let root = tree.ref {
-            HStack {
+            HStack(spacing: 3) {
                 Image(systemName: "folder").foregroundStyle(.secondary)
                 Text(root.url.lastPathComponent).font(.headline).lineLimit(1).truncationMode(.middle)
+                    .help(root.url.path)
                 Spacer(minLength: 0)
-                if tree.loading {
-                    Tool("stop.circle", L("停止扫描", "Stop scanning")) { tree.stopLoading() }
-                } else {
-                    Tool("arrow.clockwise", L("刷新文件夹", "Refresh folder")) { tree.refresh() }
-                }
-                Menu {
-                    Button(L("打开其他文件夹…", "Open another folder…")) { d.panel(folder: true) }
-                    Button(L("在 Finder 中显示", "Reveal in Finder")) {
-                        NSWorkspace.shared.activateFileViewerSelecting([root.url])
-                    }
-                    Divider()
-                    Button(L("关闭文件夹", "Close folder")) { d.closeFolder() }
-                } label: {
-                    Image(systemName: "ellipsis").frame(width: 29, height: 28)
-                }
-                .iconMenuStyle().frame(width: 30)
-                .accessibilityLabel(L("文件夹操作", "Folder actions")).help(L("文件夹操作", "Folder actions"))
-            }.padding(.horizontal, 16)
-            HStack(spacing: 6) {
-                Image(systemName: "magnifyingglass").foregroundStyle(.secondary).accessibilityHidden(true)
-                FolderSearch(desk: d, visible: visible, filter: tree.filter, request: tree.requestFocus)
-                if !tree.filter.isEmpty {
-                    Button {
-                        tree.clear(revealing: d.active.url)
-                        tree.requestFocus = UUID()
-                    } label: {
-                        Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
-                            .frame(width: 20, height: 24).contentShape(Rectangle())
-                    }.buttonStyle(.plain).accessibilityLabel(L("清除筛选", "Clear filter"))
-                } else {
-                    Text("⌥⌘F").font(.system(size: 11)).foregroundStyle(.secondary).accessibilityHidden(true)
-                }
-            }.padding(.horizontal, 8).frame(height: 29)
-                .background(.primary.opacity(0.055), in: RoundedRectangle(cornerRadius: 7))
-                .padding(.horizontal, 12).padding(.vertical, 8)
+                let title = L("文件夹操作", "Folder actions")
+                MoreActions(kind: .folder, desk: d, title: title)
+                    .frame(width: 34, height: 32)
+                    .toolbarHint(title, .folderActions, highlight: true)
+                    .disabled(!d.folderVisible)
+            }.padding(.leading, 16).padding(.trailing, 9)
+            fileTree(visible: visible).padding(.top, 6)
+        } else {
+            OpenDocuments(d: d)
+        }
+    }
+
+    private func fileTree(visible: Bool) -> some View {
+        VStack(spacing: 0) {
             if !tree.error.isEmpty {
-                Text(tree.error).font(.caption).foregroundStyle(.secondary).padding(.horizontal, 12)
-            }
-            if !tree.filter.isEmpty {
-                HStack {
-                    Text(tree.ready ? L("\(tree.rows.count) 项", tree.rows.count == 1 ? "1 result" : "\(tree.rows.count) results") : L("查找中…", "Searching…"))
-                    Spacer()
-                    if tree.ready && !tree.rows.isEmpty { Text(L("↑ ↓ 选择   ↩ 打开", "↑ ↓ Select   ↩ Open")) }
-                }.font(.system(size: 11)).foregroundStyle(.secondary).padding(.horizontal, 16).frame(height: 23)
+                Text(tree.error).font(.caption).foregroundStyle(.secondary)
+                    .padding(.horizontal, 12).padding(.bottom, 6)
             }
             ZStack(alignment: .top) {
                 FolderList(desk: d, visible: visible, version: tree.version, cursor: tree.cursor, active: d.active.url,
-                           dark: d.library.dark, chinese: d.library.chinese)
-                    .opacity(tree.filter == tree.displayedFilter ? 1 : 0.45)
+                           dark: d.library.dark, language: d.library.language)
                 if tree.rows.isEmpty && tree.ready && tree.error.isEmpty {
-                    Text(tree.filter.isEmpty ? L("没有 Markdown 文件", "No Markdown files") : L("没有匹配的文件", "No matches"))
+                    Text(L("没有 Markdown 文件", "No Markdown files"))
                         .foregroundStyle(.secondary).padding(.top, 14)
                 }
             }
-        } else {
-            Spacer()
-            Button(L("打开文件夹…", "Open folder…")) { d.panel(folder: true) }
-            Spacer()
         }
+    }
+}
+
+/// Show only documents the user has already opened. Reading a single file
+/// never implies permission to enumerate its parent or watch its siblings.
+private struct OpenDocuments: View {
+    @ObservedObject var d: Desk
+
+    var body: some View {
+        let title = L("已打开的文档", "Open documents")
+        Text(title).font(.callout.weight(.medium)).foregroundStyle(.secondary)
+            .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 16).padding(.bottom, 6)
+        ScrollViewReader { proxy in
+            ScrollView {
+                LazyVStack(spacing: 2) {
+                    ForEach(d.tabLabels) { tab in
+                        if let url = tab.url {
+                            let active = tab.id == d.active.id
+                            Button {
+                                if let live = d.tabs.first(where: { $0.id == tab.id }) {
+                                    d.activate(live)
+                                    d.reader.takeFocus()
+                                }
+                            } label: {
+                                HStack(spacing: 9) {
+                                    Image(systemName: active ? "book" : "doc.text")
+                                        .frame(width: 16).foregroundStyle(active ? d.library.tint : Color.secondary)
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(tab.name).fontWeight(active ? .semibold : .regular)
+                                        Text(tab.parent ?? url.readerFolder())
+                                            .font(.caption).foregroundStyle(.secondary)
+                                    }.lineLimit(1).truncationMode(.middle)
+                                }
+                                .padding(.horizontal, 9).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                                .background(active ? d.library.tint.opacity(0.12) : .clear,
+                                            in: RoundedRectangle(cornerRadius: 6))
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain).help(url.path)
+                            .accessibilityLabel(tab.title).accessibilityAddTraits(active ? .isSelected : [])
+                            .contextMenu {
+                                Button(L("在 Finder 中显示", "Reveal in Finder")) {
+                                    NSWorkspace.shared.activateFileViewerSelecting([url])
+                                }
+                            }
+                        }
+                    }
+                }.padding(.horizontal, 9)
+            }
+            .onChange(of: d.active.id, initial: true) { _, id in proxy.scrollTo(id) }
+        }
+        Button { d.panel(folder: true) } label: {
+            Label(L("打开文件夹…", "Open folder…"), systemImage: "folder")
+        }.buttonStyle(ReaderAction(.toolbar))
+            .toolbarHint(L("打开文件夹…", "Open folder…"), .openFolder)
+            .padding(.vertical, 10)
     }
 }
 
@@ -154,9 +229,6 @@ struct Welcome: View {
                         Text(L("也可拖入文件或文件夹", "Or drop files or folders here"))
                             .foregroundStyle(.secondary).font(.callout).padding(.top, 18).padding(.leading, 4)
                     }
-                    Button(action: d.showMarkdownDefaults) {
-                        Label(MarkdownDefaultsView.commandTitle, systemImage: "macwindow")
-                    }.buttonStyle(QuietAction(prominent: true)).padding(.top, compact ? 6 : 12)
                 }.frame(width: compact ? nil : (tight ? 224 : 262))
                 if !compact { Divider().frame(height: 300) }
                 VStack(alignment: .leading, spacing: 10) {
@@ -177,7 +249,7 @@ struct Welcome: View {
                                     L("已清空列表，保留阅读位置和原文件", "List cleared. Reading positions and files are unchanged."),
                                     tone: .success)
                             }
-                            .buttonStyle(QuietAction())
+                            .buttonStyle(ReaderAction(.quiet))
                             .help(L("清空列表，保留阅读位置和原文件", "Keep reading positions and files"))
                         }
                     }.padding(.horizontal, 10)
@@ -203,11 +275,7 @@ struct Welcome: View {
                                         }
                                     }
                                 }
-                                if library.recent.isEmpty,
-                                    let file = Bundle.main.url(
-                                        forResource: library.chinese ? "使用指南" : "Getting Started", withExtension: "md"
-                                    )
-                                {
+                                if library.recent.isEmpty, let file = library.language.guide {
                                     RecentRow(ref: Reference(file), open: { app.open(file, in: d) })
                                 }
                             }
@@ -227,7 +295,7 @@ struct Welcome: View {
                 Image(systemName: icon).font(.system(size: 15, weight: .medium))
                 Text(name).fontWeight(.medium).lineLimit(1)
                 Spacer(minLength: 4)
-                Text(key).font(.system(size: 12)).opacity(0.82)
+                Text(verbatim: key).environment(\.layoutDirection, .leftToRight).font(.system(size: 12)).opacity(0.82)
             }.padding(.horizontal, 14).frame(height: 42)
                 .foregroundStyle(primary ? (library.dark ? Color.black : Color.white) : Color.primary)
                 .background(
@@ -258,8 +326,7 @@ private struct RecentRow: View {
                     .foregroundStyle(Library.shared.tint).frame(width: 24).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(ref.url.lastPathComponent).fontWeight(.medium).lineLimit(1).truncationMode(.middle)
-                    let folder = parent ?? (ref.url.path.hasPrefix(Bundle.main.bundlePath)
-                        ? "Leafglide" : ref.url.deletingLastPathComponent().lastPathComponent)
+                    let folder = parent ?? ref.url.readerFolder()
                     Text(source ? L("源码 · \(folder)", "Source · \(folder)") : folder)
                     .font(.caption).foregroundStyle(Color.primary.opacity(0.68)).lineLimit(1)
                     .truncationMode(source || parent != nil ? .tail : .head)

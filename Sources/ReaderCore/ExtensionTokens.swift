@@ -31,7 +31,6 @@ struct ExtensionTokens {
     // succeed before this boundary. Do not rescan long malformed suffixes.
     private var noNote = 0
     private var noParen = 0
-    private var noBracket = false
     private var noDoubleDollar = false
     private var noCode = [Int]()
 
@@ -104,19 +103,87 @@ struct ExtensionTokens {
         return nil
     }
 
-    // All three paired forms require a nonempty body. Only the two
-    // display forms can cross a line break.
+    // Exported JSON can escape both brackets and braces. Look for an object
+    // key, not just a brace: a TeX set can also begin with \{ and a quote.
+    private func isJSONArray(_ open: Int, _ first: Int, _ close: Int) -> Bool {
+        var j = first
+        if bytes[j] == 92 { j += 1 }
+        if j < close && bytes[j] == 123 {
+            j += 1
+            while j < close && whitespace(j) { j += 1 }
+            guard j < close && bytes[j] == 34 else { return false }
+            j += 1
+            while j < close && bytes[j] != 34 { j += bytes[j] == 92 ? 2 : 1 }
+            j += 1
+            while j < close && whitespace(j) { j += 1 }
+            return j < close && bytes[j] == 58
+        }
+
+        // A number list by itself can be math. Require a quoted field name
+        // and validate the whole list so e.g. "point": \[1, \sqrt{2}\] survives.
+        var k = open
+        while k > start && (bytes[k - 1] == 32 || bytes[k - 1] == 9) { k -= 1 }
+        guard k > start && bytes[k - 1] == 58 else { return false }
+        k -= 1
+        while k > start && (bytes[k - 1] == 32 || bytes[k - 1] == 9) { k -= 1 }
+        guard k > start && bytes[k - 1] == 34 else { return false }
+        if bytes[first] == 34 { return true }
+        switch bytes[first] {
+        case 45, 48...57, 102, 110, 116:  // Number, false, null, true.
+            var array = Data(bytes[(open + 1)..<close])
+            array.append(93)
+            return (try? JSONSerialization.jsonObject(with: array)) != nil
+        default: return false
+        }
+    }
+
+    // A new opener starts a fresh candidate, so even malformed runs are linear.
+    // On rejection leave the original escapes to cmark, including any formatting.
+    private func bracketEnd(_ i: Int) -> Int? {
+        var j = i + 2
+        var first: Int?
+        var lineBreak = false
+        while j < end {
+            if Source.isLineEnd(bytes, at: j) {
+                if lineBreak { return nil }
+                lineBreak = true
+            } else if !whitespace(j) {
+                lineBreak = false
+                if bytes[j] == 92 && j + 1 < end {
+                    switch bytes[j + 1] {
+                    case 93:
+                        guard let first, !isJSONArray(i, first, j) else { return nil }
+                        return j
+                    case 91: return nil
+                    case 34, 42, 43, 45, 46, 61, 94, 96, 126:
+                        // Markdown punctuation escapes unsupported by SwiftMath.
+                        return nil
+                    case 92:  // TeX row break, possibly followed by [spacing].
+                        first = first ?? j
+                        j += 2
+                        continue
+                    default: break
+                    }
+                }
+                first = first ?? j
+            }
+            j += 1
+        }
+        return nil
+    }
+
     private mutating func pairEnd(_ i: Int, dollar: Bool, display: Bool) -> Int? {
-        if dollar ? noDoubleDollar : (display ? noBracket : i < noParen) { return nil }
+        if display && !dollar { return bracketEnd(i) }
+        if dollar ? noDoubleDollar : i < noParen { return nil }
         let a: UInt8 = dollar ? 36 : 92
-        let b: UInt8 = dollar ? 36 : (display ? 93 : 41)
+        let b: UInt8 = dollar ? 36 : 41
         var j = i + 2
         while j < end {
             if !display && newline(j) { break }
             if j > i + 2 && bytes[j] == a && j + 1 < end && bytes[j + 1] == b { return j }
             j += 1
         }
-        if dollar { noDoubleDollar = true } else if display { noBracket = true } else { noParen = j }
+        if dollar { noDoubleDollar = true } else { noParen = j }
         return nil
     }
 

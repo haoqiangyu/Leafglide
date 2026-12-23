@@ -11,6 +11,10 @@ public struct FindExcerpt {
 
 extension ReadingCoordinates {
     public func excerpt(for hit: NSRange, chinese: Bool) -> FindExcerpt? {
+        excerpt(for: hit, language: chinese ? .chinese : .english)
+    }
+
+    public func excerpt(for hit: NSRange, language: ReaderLanguage) -> FindExcerpt? {
         guard hit.location >= 0, hit.location < text.length,
             hit.length > 0, hit.length <= text.length - hit.location
         else { return nil }
@@ -18,7 +22,7 @@ extension ReadingCoordinates {
         let section: String
         if source {
             let line = document.source.lineOffsets.floorIndex(hit.location) + 1
-            section = chinese ? "第 \(line) 行" : "Line \(line)"
+            section = language.text("第 \(line) 行", "Line \(line)")
         } else {
             let block = document.block(at: hit.location)
             if document.blocks.indices.contains(block), case .table(let grid) = document.blocks[block].kind,
@@ -27,9 +31,9 @@ extension ReadingCoordinates {
                 let row =
                     grid.rows.indices.floorIndex(hit.location) { grid.rows.bounds(of: $0)?.location ?? 0 } + 1
                 if row == 1 {
-                    section = chinese ? "表头 · 第 1 行" : "Table header · Row 1"
+                    section = language.text("表头 · 第 1 行", "Table header · Row 1")
                 } else {
-                    section = chinese ? "表格 · 第 \(row) 行" : "Table · Row \(row)"
+                    section = language.text("表格 · 第 \(row) 行", "Table · Row \(row)")
                 }
             } else if let heading = document.heading(at: block), !heading.title.isEmpty {
                 // Limit scalar work before counting graphemes. A long run of
@@ -39,13 +43,13 @@ extension ReadingCoordinates {
                 if needsLimit && label == "…" {
                     let offset = document.blocks[heading.block].source.lowerBound
                     let line = document.source.lineBytes.floorIndex(offset) + 1
-                    section = chinese ? "H\(heading.level) · 第 \(line) 行" : "H\(heading.level) · Line \(line)"
+                    section = language.text("H\(heading.level) · 第 \(line) 行", "H\(heading.level) · Line \(line)")
                 } else {
                     let title = label.prefix(48)
                     section = String(title) + (title.endIndex < label.endIndex ? "…" : "")
                 }
             } else {
-                section = chinese ? "正文" : "Document"
+                section = language.text("正文", "Document")
             }
         }
 
@@ -73,7 +77,7 @@ extension ReadingCoordinates {
                     result += text.substring(with: NSRange(location: cursor, length: r.location - cursor))
                 }
                 result +=
-                    r.length == 1 ? (chinese ? "公式" : "Equation") : (chinese ? "Mermaid 图表" : "Mermaid diagram")
+                    r.length == 1 ? language.text("公式", "Equation") : language.text("Mermaid 图表", "Mermaid diagram")
                 cursor = NSMaxRange(r)
             }
             if cursor < upper {

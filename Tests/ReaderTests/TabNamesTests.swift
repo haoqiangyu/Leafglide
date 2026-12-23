@@ -4,6 +4,12 @@ import XCTest
 @testable import ReaderCore
 
 final class TabNamesTests: XCTestCase {
+    func testMatchCaseInNamesAndParents() throws {
+        let urls = ["/Docs/Leaf.md", "/Docs/leaf.md", "/Leaf/plan.md"].map { URL(fileURLWithPath: $0) }
+        XCTAssertEqual(try JumpQuery.resolveTabs("Leaf", urls: urls, start: "Start"), .matches([0, 1, 2]))
+        XCTAssertEqual(try JumpQuery.resolveTabs("Leaf", urls: urls, start: "Start", exact: true), .matches([0, 2]))
+    }
+
     func testOnlyRepeatedNamesShowContext() {
         let a = URL(fileURLWithPath: "/A/资料/报告 100%.md")
         let b = URL(fileURLWithPath: "/B/资料/报告 100%.md")

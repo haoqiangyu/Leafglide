@@ -8,7 +8,11 @@ public struct ReadingStyle: Equatable {
     public var font = ""
     public var wrap = false
     public var dark = false
-    public var chinese = true
+    public var language = ReaderLanguage.chinese
+    public var chinese: Bool {
+        get { language == .chinese }
+        set { language = newValue ? .chinese : .english }
+    }
     public var remote = false
     public init() {}
     var green: NSColor {
@@ -30,7 +34,7 @@ public struct ReadingStyle: Equatable {
             ? label("返回脚注 \(n) 的引用处", "Return to reference \(n)")
             : label("跳到脚注 \(n)", "Go to footnote \(n)")
     }
-    func label(_ zh: String, _ en: String) -> String { chinese ? zh : en }
+    func label(_ zh: String, _ en: ReaderMessage) -> String { language.text(zh, en) }
 }
 
 // Read in bounded windows. Repeated backwards NSString searches are

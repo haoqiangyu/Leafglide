@@ -55,7 +55,8 @@
             for i in 0..<32 {
                 let directory = root.appendingPathComponent("docs \(i)/sub", isDirectory: true)
                 try fm.createDirectory(at: directory, withIntermediateDirectories: true)
-                if i == 3 { try Data("# Match".utf8).write(to: directory.appendingPathComponent("needle 嵌套.md")) }
+                let name = i == 3 ? "needle 嵌套.md" : "index.md"
+                try Data("# Match".utf8).write(to: directory.appendingPathComponent(name))
             }
             for name in [".git", "node_modules", "build", ".build"] {
                 let dir = root.appendingPathComponent(name, isDirectory: true)

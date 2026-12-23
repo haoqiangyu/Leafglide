@@ -293,6 +293,8 @@ public final class ReaderScroller: NSScrollView {
     var selection: NSRange { NSRange(location: min(base, focus), length: abs(base - focus)) }
     var matches: SearchHits = [], current = -1
     weak var jumpInk: NSView?
+    private(set) var highlightedSourceRow: Int?
+    private var clearRowWork: DispatchWorkItem?
     public var onFootnote: ((Span) -> Bool)?
     @discardableResult
     func activateLink(_ span: Span) -> Bool {
@@ -352,6 +354,7 @@ public final class ReaderScroller: NSScrollView {
     // gesture. Moving down also counts, even when still following the end.
     public private(set) var navigationVersion: UInt = 0
     func navigated(leaveEnd: Bool = true) {
+        clearSourceRow()
         navigationVersion &+= 1
         if leaveEnd { onBrowse?() }
     }
@@ -477,11 +480,12 @@ public final class ReaderScroller: NSScrollView {
         let saved = switching ? (savedSelection(preserve: preserveBreaks) ?? parkedSelection) : nil
         if !sameRevision { expandedPreviews.removeAll() }
         if changed { parkedSelection = nil }
-        if changed || style.chinese != self.style.chinese { page.documentElement.reset() }
+        if changed || style.language != self.style.language { page.documentElement.reset() }
         let preserving = !changed && !restore
         let hit = preserving ? visibleMatchAnchor() : nil
         let old = preserving ? (hit ?? capture()) : nil
         if changed || restore {
+            clearSourceRow()
             invalidatePointer()
             deferredFlash = false
             matches = []
@@ -523,6 +527,7 @@ public final class ReaderScroller: NSScrollView {
     // particularly when the final section is shorter than the window.
     private var destination: (anchor: Anchor, block: Int, index: Int, top: CGFloat)?
     public func closeDocument() {
+        clearSourceRow()
         invalidatePointer()
         if RunView.poolSuspended { RunView.purge() }
         parkedSelection = nil
@@ -732,6 +737,25 @@ public final class ReaderScroller: NSScrollView {
         }
         return coordinates?.anchor(at: pos, y: model.top(i) + dy - viewport.minY)
     }
+    // Closing Find resizes the viewport after the jump. Keep the logical
+    // row across that layout pass, including blank rows and wrapped pieces.
+    public func jumpToSourceLine(at offset: Int) {
+        guard modelSource, let doc else { return }
+        jump(to: offset, flash: false)
+        let row = doc.source.lineOffsets.floorIndex(offset)
+        highlightedSourceRow = row
+        for tile in tiles.values where tile.piece.row == row { tile.showSourceHighlight(true) }
+        let clear = DispatchWorkItem { [weak self] in self?.clearSourceRow() }
+        clearRowWork = clear
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2, execute: clear)
+    }
+    private func clearSourceRow() {
+        guard let row = highlightedSourceRow else { return }
+        clearRowWork?.cancel()
+        clearRowWork = nil
+        highlightedSourceRow = nil
+        for tile in tiles.values where tile.piece.row == row { tile.showSourceHighlight(false) }
+    }
     public func jump(to position: Int, y: CGFloat = 20, flash: Bool = true) {
         guard let doc else { return }
         navigated()
@@ -753,6 +777,7 @@ public final class ReaderScroller: NSScrollView {
     /// and return the resolved offset for the find bar.
     public func restoreHistory(_ anchor: Anchor?, folds: Set<Int>) -> Int {
         guard let doc, let coordinates else { return 0 }
+        clearSourceRow()
         let pos = coordinates.restore(anchor)
         verticalColumn = nil
         if !interacting && selection.length == 0 {
@@ -1259,6 +1284,15 @@ public final class ReaderScroller: NSScrollView {
         if large, let onLargeCopy { return onLargeCopy(prepare) }
         onCopy?(prepare())
     }
+    /// A table's keyboard cursor can be active with no text selected.
+    @discardableResult public func cancelSelection() -> Bool {
+        guard !interacting, selection.length > 0 || cell != nil else { return false }
+        cell = nil
+        base = focus
+        changedSelection()
+        return true
+    }
+
     func changedSelection() {
         parkedSelection = nil
         for tile in tiles.values { tile.updateSelection(onlySelection: true) }
@@ -1431,9 +1465,7 @@ public final class ReaderScroller: NSScrollView {
         }
         switch event.keyCode {
         case 53:
-            cell = nil
-            base = focus
-            changedSelection()
+            if !cancelSelection(), parkedSelection != nil { changedSelection() }
         case 115:
             navigated()
             move(0)

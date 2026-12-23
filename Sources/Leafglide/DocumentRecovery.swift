@@ -1,5 +1,6 @@
 import AppKit
 import ReaderCore
+import UniformTypeIdentifiers
 
 // Different Markdown editors can register different UTIs for the same
 // extension. Let the panel browse normally and filter on the filename.
@@ -36,6 +37,44 @@ extension Desk {
         guard lastReadable, let doc else { return }
         copy(doc.source.text, kind: .source)
     }
+
+    static let recoveryWrites = DispatchQueue(label: "app.leafglide.recovery", qos: .userInitiated)
+
+    func saveLastReadable() {
+        guard lastReadable, let source = doc?.source, let old = active.url,
+            let window, window.attachedSheet == nil else { return }
+        let tab = active.id
+        let panel = NSSavePanel()
+        panel.allowedContentTypes = [UTType(filenameExtension: old.pathExtension) ?? .plainText]
+        panel.nameFieldStringValue = old.lastPathComponent
+        panel.canCreateDirectories = true
+        // Keep the revision the user saw, even if the watcher reloads during the sheet.
+        panel.beginSheetModal(for: window) { [weak self] response in
+            guard response == .OK, let destination = panel.url else { return }
+            self?.saveRecoveryCopy(source, to: destination, replacing: old, tab: tab)
+        }
+    }
+
+    func saveRecoveryCopy(_ source: Source, to destination: URL, replacing old: URL, tab: UUID) {
+        Self.recoveryWrites.async { [weak self] in
+            let result = Result { try source.writeRecoveryCopy(to: destination) }
+            DispatchQueue.main.async { [weak self] in
+                guard let self else { return }
+                switch result {
+                case .success:
+                    guard self.active.id == tab, self.active.url == old else { return }
+                    self.notify(L("已保存副本", "Copy saved"), tone: .success)
+                    guard self.doc?.revision == source.revision else { return }
+                    self.reconnect(destination, replacing: old, tab: tab, savedDigest: source.digest)
+                case .failure(let error):
+                    if let window = self.window {
+                        NSAlert(error: error).beginSheetModal(for: window)
+                    }
+                }
+            }
+        }
+    }
+
     var canLocate: Bool {
         guard !error.isEmpty else { return false }
         switch accessIssue {
@@ -64,7 +103,12 @@ extension Desk {
 
     // The candidate gets an independent lease. The original tab, file
     // presenter, history and readable snapshot remain intact until commit.
-    func reconnect(_ url: URL, replacing old: URL, tab: UUID) {
+    struct Replacement {
+        let lease: Scope
+        let savedDigest: Data?
+    }
+
+    func reconnect(_ url: URL, replacing old: URL, tab: UUID, savedDigest: Data? = nil) {
         guard active.id == tab, active.url == old, DocumentPicker.accepts(url)
         else { return }
         let scope = Scope(url)
@@ -76,10 +120,10 @@ extension Desk {
             notify(L("请在复制完成后重新定位", "Locate the file after copying finishes"))
             return
         }
-        load(manual: true, replacement: scope)
+        load(manual: true, replacement: Replacement(lease: scope, savedDigest: savedDigest))
     }
 
-    func migrateLocation(_ old: URL, to ref: Reference) {
+    func migrateLocation(_ old: URL, to ref: Reference, savedCopy: Bool = false) {
         if old != ref.url {
             // A resolved bookmark may spell the same path differently. Carry
             // the ranges forward, then validate their digests on restoration.
@@ -89,13 +133,17 @@ extension Desk {
         }
         active.place?.ref = ref
         updateTabNames()
-        for tab in tabs {
+        for tab in tabs where !savedCopy || tab === active {
             for i in tab.back.indices where tab.back[i].ref.url == old { tab.back[i].ref = ref }
             for i in tab.forward.indices where tab.forward[i].ref.url == old { tab.forward[i].ref = ref }
         }
         SnapshotCache.shared.remove(old, for: active.id)
         if ref.url != old { SnapshotCache.shared.remove(ref.url, for: active.id) }
-        library.moved(old, to: ref)
+        if savedCopy && accessIssue != .missing {
+            library.note(ref)
+        } else {
+            library.moved(old, to: ref)
+        }
         window?.representedURL = ref.url
         window?.title = ref.url.lastPathComponent
         objectWillChange.send()

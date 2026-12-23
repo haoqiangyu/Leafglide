@@ -65,7 +65,7 @@ extension QuickLookTests {
                 let format = mode != "parse"
                 let show = mode == "display"
                 let width: CGFloat = mode == "columns" ? 10000 : text.contentWidth
-                let layout = format ? try LeafglidePreview.format(doc, true, BlockOperation(), width: width) : nil
+                let layout = format ? try LeafglidePreview.format(doc, .chinese, BlockOperation(), width: width) : nil
                 let styled = CACurrentMediaTime()
                 if show, let layout {
                     text.present(layout)
@@ -121,8 +121,8 @@ extension QuickLookTests {
         let source = try Source(Data(markdown.utf8), url: file("sample"))
         let doc = try MarkdownAdapter.preview(source, cancelled: { false })
         let job = BlockOperation()
-        let narrow = try LeafglidePreview.format(doc, true, job, width: 95)
-        let wide = try LeafglidePreview.format(doc, true, job, width: 250000)
+        let narrow = try LeafglidePreview.format(doc, .chinese, job, width: 95)
+        let wide = try LeafglidePreview.format(doc, .chinese, job, width: 250000)
         XCTAssertEqual(narrow.tables.count, 4)
         XCTAssertFalse(narrow.breaks.isEmpty)
         XCTAssertEqual(narrow.breaks, wide.breaks)
@@ -163,7 +163,7 @@ extension QuickLookTests {
             XCTAssertEqual(Array(text.original(selection).utf8), Array("e\u{301}🍃\t│\tliteral │".utf8))
         }
         job.cancel()
-        XCTAssertThrowsError(try LeafglidePreview.format(doc, true, job, width: 95)) {
+        XCTAssertThrowsError(try LeafglidePreview.format(doc, .chinese, job, width: 95)) {
             XCTAssertTrue($0 is CancellationError)
         }
     }

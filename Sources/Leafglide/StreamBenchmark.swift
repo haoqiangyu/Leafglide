@@ -82,9 +82,9 @@
             }
             try await Task.sleep(nanoseconds: 100_000_000)
             if navigation {
-                desk.openJump()
+                desk.openOutlineSearch()
                 try await Task.sleep(nanoseconds: 100_000_000)
-                guard let editor = desk.jump?.field?.currentEditor() as? NSTextView else { fail("focus") }
+                guard let editor = desk.window?.firstResponder as? NSTextView, editor.isFieldEditor else { fail("focus") }
                 editor.insertText("S0", replacementRange: NSRange(location: 0, length: 0))
             }
             var checks = 0
@@ -149,20 +149,20 @@
                     }
                     if navigation {
                         for _ in 0..<100 {
-                            if desk.jump?.searching == false, desk.jump?.table?.numberOfRows == i { break }
+                            if !desk.filteringOutline, desk.outline.matchRows.count == i { break }
                             try await Task.sleep(nanoseconds: 2_000_000)
                         }
-                        guard let jump = desk.jump, jump.current === desk, jump.count == i,
-                            jump.table?.numberOfRows == i,
-                            jump.field?.currentEditor()?.string == "S0", i >= 3
+                        guard desk.outlineSearchVisible, desk.outline.matchRows.count == i,
+                            (desk.window?.firstResponder as? NSTextView)?.string == "S0", i >= 3
                         else { fail("lost query") }
-                        if checks == 0 { jump.move(2) }
-                        guard jump.selection == 2, jump.selectedHeadingID == "s0003" else {
+                        if checks == 0 { desk.moveOutlineMatch(.shift(2)) }
+                        guard desk.outlineMatch == 2, let row = desk.outlineCursor,
+                            desk.outline[row].id == "s0003" else {
                             fail("moved selection")
                         }
                         checks += 1
                         if i == count {
-                            jump.choose()
+                            desk.chooseOutlineMatch()
                             guard desk.jump == nil, let target = desk.headingIndex,
                                 doc.headings[target].title == "S0003",
                                 desk.reader.pointVisible(doc.blocks[doc.headings[target].block].range.location)

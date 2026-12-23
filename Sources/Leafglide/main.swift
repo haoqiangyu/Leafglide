@@ -6,39 +6,26 @@ import os
 
 final class ReaderWindow: NSWindow {
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
-        if event.keyCode == 53, let jump = app.desks.first(where: { $0.window === self })?.jump {
-            if (firstResponder as? NSTextView)?.hasMarkedText() == true {
-                return super.performKeyEquivalent(with: event)
-            }
-            jump.dismiss()
-            return true
+        if event.keyCode == 53, event.modifierFlags.intersection([.command, .control, .option, .shift]).isEmpty,
+            let desk = app.desks.first(where: { $0.window === self }) {
+            // Holding Escape must not dismiss every layer in the window.
+            if event.isARepeat || desk.handleEscape() { return true }
+            return super.performKeyEquivalent(with: event)
         }
-        if event.keyCode == 53, let outline = firstResponder as? OutlineTable {
-            outline.keyDown(with: event)
-            return true
-        }
-        if event.keyCode == 53, let desk = app.desks.first(where: { $0.window === self }), desk.folderVisible {
-            let editor = firstResponder as? NSTextView
-            let field = editor?.delegate as? QueryField.Field
-            if firstResponder is FolderTable || (editor?.hasMarkedText() == false && field?.delegate is FolderSearch.Coordinator) {
-                desk.cancelFolderSearch()
+        if event.modifierFlags.intersection([.command, .shift, .control, .option]) == .command,
+            let key = event.charactersIgnoringModifiers, key.count == 1, let number = Int(key),
+            (1...9).contains(number), attachedSheet == nil,
+            (firstResponder as? NSTextView)?.hasMarkedText() != true,
+            let desk = app.desks.first(where: { $0.window === self }), desk.tabs.count > 1 {
+            let index = number == 9 ? desk.tabs.count - 1 : number - 1
+            if desk.tabs.indices.contains(index) {
+                desk.jump?.dismiss(restore: false)
+                desk.activate(desk.tabs[index])
                 return true
             }
         }
         if event.modifierFlags.contains(.command), event.charactersIgnoringModifiers == "+" {
             app.resize(1)
-            return true
-        }
-        if event.keyCode == 53, (firstResponder as? NSTextView)?.hasMarkedText() != true, let d = app.current,
-            d.find
-        {
-            d.showFind(false)
-            return true
-        }
-        if event.keyCode == 53, (firstResponder as? NSTextView)?.isFieldEditor != true,
-            (firstResponder as? NSTextView)?.hasMarkedText() != true,
-            let desk = app.desks.first(where: { $0.window === self }), desk.clearHiddenSelection()
-        {
             return true
         }
         return super.performKeyEquivalent(with: event)
@@ -139,7 +126,22 @@ final class App: NSObject, NSApplicationDelegate {
         if desks.isEmpty { _ = make() } else { current?.window?.makeKeyAndOrderFront(nil) }
         return true
     }
-    func applicationWillTerminate(_ notification: Notification) { Library.shared.flush() }
+    func readerDidClose(hadDocuments: Bool) {
+        guard desks.isEmpty || hadDocuments else { return }
+        // Let windowWillClose finish first. A new Finder open may have arrived
+        // by then. Auxiliary panels and empty start tabs alone need no process.
+        DispatchQueue.main.async {
+            guard self.incoming.isEmpty, self.desks.allSatisfy({ desk in
+                desk.openings.isEmpty && desk.drops.isEmpty && desk.window?.attachedSheet == nil
+                    && !desk.tabs.contains { $0.url != nil }
+            }) else { return }
+            NSApp.terminate(nil)
+        }
+    }
+    func applicationWillTerminate(_ notification: Notification) {
+        Desk.recoveryWrites.sync {}
+        Library.shared.flush()
+    }
     func applicationSupportsSecureRestorableState(_ app: NSApplication) -> Bool { true }
     @discardableResult func make(_ session: Session? = nil, load: Bool = true) -> Desk {
         let desk = Desk(session)
@@ -164,6 +166,7 @@ final class App: NSObject, NSApplicationDelegate {
             w.cascadeTopLeft(from: NSPoint(x: previous.frame.minX + 20, y: previous.frame.maxY - 22))
         }
         windows.append(w)
+        if !desk.tabs.isEmpty { refreshDocumentSearches() }
         w.makeKeyAndOrderFront(nil)
         if load { desk.start() }
         return desk
@@ -197,9 +200,12 @@ final class App: NSObject, NSApplicationDelegate {
                 button.representedObject = action
             }
         }
+        func toolbarItem(_ menu: NSMenu, _ title: String, _ key: ToolbarKey, _ command: String) {
+            item(menu, title, key.key, command, key.modifiers)
+        }
         let a = menu("Leafglide")
         item(a, L("关于 Leafglide", "About Leafglide"), "", "orderFrontStandardAboutPanel:")
-        item(a, L("阅读设置…", "Reading settings…"), ",", "settings")
+        toolbarItem(a, L("阅读设置…", "Reading settings…"), .settings, "settings")
         item(a, MarkdownDefaultsView.commandTitle, "", "defaults")
         a.addItem(.separator())
         item(a, L("隐藏 Leafglide", "Hide Leafglide"), "h", "hide:")
@@ -209,16 +215,16 @@ final class App: NSObject, NSApplicationDelegate {
         item(a, L("退出 Leafglide", "Quit Leafglide"), "q", "terminate:")
         let f = menu(L("文件", "File"))
         item(f, L("新建窗口", "New window"), "n", "window")
-        item(f, L("新建标签页", "New tab"), "t", "tab")
+        toolbarItem(f, L("新建标签页", "New tab"), .tab, "tab")
         item(f, L("重新打开关闭的标签页", "Reopen closed tab"), "t", "reopenTab", [.command, .shift])
-        item(f, L("打开文件…", "Open file…"), "o", "open")
-        item(f, L("打开文件夹…", "Open folder…"), "o", "folder", [.command, .shift])
+        toolbarItem(f, L("打开文件…", "Open file…"), .open, "open")
+        toolbarItem(f, L("打开文件夹…", "Open folder…"), .openFolder, "folder")
         item(f, L("搜索最近文件…", "Search recent files…"), "o", "recentSearch", [.command, .option])
         let recent = NSMenu()
         f.addItem(withTitle: L("最近打开", "Open recent"), action: nil, keyEquivalent: "").submenu = recent
         let parents = Paths.tabParents(Library.shared.recent.map(\.url))
         for ref in Library.shared.recent {
-            let parent = parents[ref.url] ?? ref.url.deletingLastPathComponent().lastPathComponent
+            let parent = parents[ref.url] ?? ref.url.readerFolder()
             item(recent, ref.url.lastPathComponent + " — " + parent, "", "recent")
             recent.items.last?.representedObject = ref
             recent.items.last?.toolTip = ref.url.path
@@ -234,7 +240,7 @@ final class App: NSObject, NSApplicationDelegate {
         }
         item(f, L("在 Finder 中显示", "Reveal in Finder"), "", "reveal")
         item(f, L("重新载入", "Reload"), "r", "refresh")
-        item(f, L("查看最近改动", "Review recent changes"), "r", "changes", [.command, .option])
+        toolbarItem(f, L("查看最近改动", "Review recent changes"), .changes, "changes")
         f.addItem(.separator())
         item(f, L("关闭标签页", "Close tab"), "w", "close")
         item(f, L("关闭窗口", "Close window"), "w", "performClose:", [.command, .shift])
@@ -247,31 +253,40 @@ final class App: NSObject, NSApplicationDelegate {
         item(edit, L("全选", "Select all"), "a", "selectAll:")
         item(edit, L("选择整个文档", "Select entire document"), "a", "all", [.command, .shift])
         item(edit, L("复制原始 Markdown", "Copy original Markdown"), "", "raw")
-        let table = ReadingView.tableMenu(chinese: Library.shared.chinese)
+        let table = ReadingView.tableMenu(language: Library.shared.language)
         edit.addItem(withTitle: table.title, action: nil, keyEquivalent: "").submenu = table
         edit.addItem(.separator())
-        item(edit, L("查找", "Find"), "f", "find")
+        toolbarItem(edit, L("查找", "Find"), .find, "find")
         item(edit, L("查找所选文本", "Find selected text"), "e", "findSelection")
-        item(edit, L("查找结果侧栏", "Find results sidebar"), "f", "findResults", [.command, .shift])
-        item(edit, L("查找下一个", "Find next"), "g", "next")
-        item(edit, L("查找上一个", "Find previous"), "g", "previous", [.command, .shift])
+        item(edit, L("全局搜索", "Global search") + "…", "f", "findResults", [.command, .shift])
+        toolbarItem(edit, L("区分大小写", "Match case"), .matchCase, "matchCase")
+        toolbarItem(edit, L("查找下一个", "Find next"), .next, "next")
+        toolbarItem(edit, L("查找上一个", "Find previous"), .previous, "previous")
         let view = menu(L("显示", "View"))
+        toolbarItem(view, L("切换侧栏", "Toggle sidebar"), .sidebar, "side")
+        // Keep the shortcut from earlier versions and their user guides.
         item(view, L("切换侧栏", "Toggle sidebar"), "s", "side", [.command, .control])
-        item(view, L("阅读 / 源码", "Reader / source"), "/", "source")
+        view.items.last?.allowsKeyEquivalentWhenHidden = true
+        view.items.last?.isHidden = true
+        toolbarItem(view, L("目录", "Outline"), .outline, "outlinePane")
+        toolbarItem(view, L("文件", "Files"), .files, "filesPane")
+        toolbarItem(view, L("查找结果侧栏", "Find results sidebar"), .results, "resultsPane")
+        view.addItem(.separator())
+        toolbarItem(view, L("阅读 / 源码", "Reader / source"), .source, "source")
         item(view, L("跟随新增内容", "Follow new content"), "l", "follow", [.command, .option])
         item(view, L("放大", "Zoom in"), "=", "plus")
         item(view, L("缩小", "Zoom out"), "-", "minus")
         item(view, L("实际大小", "Actual size"), "0", "reset")
         item(view, L("全屏", "Full screen"), "f", "toggleFullScreen:", [.command, .control])
         let go = menu(L("前往", "Go"))
-        item(go, L("后退", "Back"), "[", "back")
-        item(go, L("前进", "Forward"), "]", "forward")
+        toolbarItem(go, L("后退", "Back"), .back, "back")
+        toolbarItem(go, L("前进", "Forward"), .forward, "forward")
         item(go, L("跳转历史…", "Navigation history…"), "y", "jumpHistory")
         go.addItem(.separator())
-        item(go, L("按文件名查找…", "Find file by name…"), "f", "folderSearch", [.command, .option])
         item(go, L("搜索已打开的标签页…", "Search open tabs…"), "p", "tabSearch")
+        toolbarItem(go, L("搜索目录", "Search outline"), .outlineSearch, "outlineSearch")
         item(go, L("定位当前章节目录", "Focus document outline"), "j", "focusOutline", [.command, .option])
-        item(go, L("跳转到标题或行…", "Go to heading or line…"), "j", "jump")
+        item(go, L("跳转到源码行…", "Go to source line…"), "l", "sourceLine")
         item(go, L("下一标题", "Next heading"), "]", "down", [.command, .option])
         item(go, L("上一标题", "Previous heading"), "[", "up", [.command, .option])
         let win = menu(L("窗口", "Window"))
@@ -281,7 +296,7 @@ final class App: NSObject, NSApplicationDelegate {
         item(win, L("上一个标签", "Previous tab"), "[", "prevTab", [.shift, .command])
         NSApp.windowsMenu = win
         let help = menu(L("帮助", "Help"))
-        item(help, MarkdownDefaultsView.commandTitle, "", "defaults")
+        item(help, L("使用指南", "User guide"), "", "guide")
         item(help, L("第三方声明", "Third-party notices"), "", "notices")
         NSApp.mainMenu = main
     }
@@ -323,22 +338,39 @@ final class App: NSObject, NSApplicationDelegate {
             return
         }
         let d = current ?? make()
-        if !["jump", "tabSearch", "recentSearch", "jumpHistory"].contains(key) {
+        if ["outlineSearch", "focusOutline", "sourceLine", "findResults", "matchCase",
+            "outlinePane", "filesPane", "resultsPane"].contains(key),
+            (d.window?.firstResponder as? NSTextView)?.hasMarkedText() == true { return }
+        if key == "matchCase" {
+            if let jump = d.jump { jump.toggleCase() } else { d.exact.toggle() }
+            return
+        }
+        if key == "findResults" {
+            d.openGlobalSearch()
+            return
+        }
+        if !["tabSearch", "recentSearch", "jumpHistory"].contains(key) {
             d.jump?.dismiss(restore: false)
         }
         switch key {
-        case "jump": d.openJump()
+        case "outlinePane":
+            d.active.findResults = false
+            d.sidebar = true
+            d.files = false
+        case "filesPane": d.showFolder()
+        case "resultsPane": d.toggleResults()
+        case "outlineSearch": d.openOutlineSearch()
+        case "sourceLine": d.beginLineInput()
         case "jumpHistory": d.openJumpHistory()
         case "focusOutline": d.focusOutline()
         case "tabSearch": d.openTabSearch()
         case "recentSearch": d.openRecentSearch()
-        case "folderSearch": d.showFolder(focus: true)
-        case "open": d.panel()
+        case "open": d.panel(includingFolders: true)
         case "folder": d.panel(folder: true)
         case "tab": d.newTab()
         case "reopenTab": d.reopenTab()
         case "duplicate": if let ref = d.active.place?.ref { make().open(ref) }
-        case "close": d.close(d.active)
+        case "close": d.closeTab(d.active)
         case "settings": d.settings.toggle()
         case "editor": d.editor()
         case "chooseEditor": d.editor(choose: true)
@@ -351,7 +383,6 @@ final class App: NSObject, NSApplicationDelegate {
         case "findSelection": d.findSelection()
         case "next", "previous": d.next(key == "next" ? 1 : -1)
         case "side": d.toggleSidebar()
-        case "findResults": d.toggleResults()
         case "source": d.toggleMode()
         case "follow": d.setFollowing(!d.active.follow)
         case "plus", "minus", "reset": resize(key == "reset" ? 0 : key == "plus" ? 1 : -1)
@@ -366,6 +397,8 @@ final class App: NSObject, NSApplicationDelegate {
             let i = d.tabs.firstIndex(where: { $0 === d.active }) ?? 0
             d.activate(d.tabs[(i + d.tabs.count + (key == "nextTab" ? 1 : -1)) % d.tabs.count])
         case "defaults": d.showMarkdownDefaults()
+        case "guide":
+            if let url = Library.shared.language.guide { open(url, in: d) }
         default: break
         }
     }
@@ -374,6 +407,7 @@ final class App: NSObject, NSApplicationDelegate {
 extension Desk {
     func closeFolder() {
         openingIntent = UUID()
+        if globalSearchVisible { jump?.dismiss() }
         folder.close()
         files = false
         library.save()
@@ -382,7 +416,7 @@ extension Desk {
         openingIntent = UUID()
         if startup { start() }
         folder.open(Reference(url))
-        showFolder(focus: false)
+        showFolder()
         library.save()
     }
     func panel(folder: Bool = false, grant: Bool = false, includingFolders: Bool = false) {
@@ -398,8 +432,8 @@ extension Desk {
         if grant {
             p.directoryURL = active.url?.deletingLastPathComponent()
             p.message = L(
-                "选择包含相关图片或文档的文件夹，授予只读访问权限。",
-                "Select the folder containing linked documents or images for read-only access.")
+                "选择包含相关图片或文档的文件夹。",
+                "Select the folder containing linked documents or images.")
         }
         let tab = active.id
         let document = active.url
