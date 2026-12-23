@@ -755,6 +755,7 @@ final class Desk: NSObject, ObservableObject, NSWindowDelegate {
         let prepareSource = source
         let sameSource = doc?.source.url == url && parsedBreaks == preserve
         let old = reparse || manual || !sameSource ? nil : doc?.source.digest
+        let refreshing = old != nil && !opening && replacement == nil
         if old != nil { candidate.current = doc?.source.byteReference }
         let returning = doc == nil && replacement == nil ? active.displayedRevision : nil
         let removed = replacement == nil && watch?.itemWasRemoved == true
@@ -775,14 +776,15 @@ final class Desk: NSObject, ObservableObject, NSWindowDelegate {
                 candidate.packet = nil
                 withExtendedLifetime(lease) {}
             }
-            func parse(_ s: Source) throws -> Snapshot {
+            func parse(_ s: Source, refreshing: Bool = false) throws -> Snapshot {
                 if op.isCancelled { throw CancellationError() }
                 #if LEAF_BENCH
                     DispatchQueue.main.async { [weak self] in self?.parseCount += 1 }
                 #endif
                 if s.prefersWorker, let worker = ParserService.bundledWorker {
                     return try ParserService.parse(
-                        s, preserveBreaks: preserve, executable: worker, cancelled: { op.isCancelled }
+                        s, preserveBreaks: preserve, executable: worker, refreshing: refreshing,
+                        cancelled: { op.isCancelled }
                     ) { peak in
                         #if LEAF_BENCH
                             DispatchQueue.main.async { Bench.shared.workerPeak = peak }
@@ -834,7 +836,7 @@ final class Desk: NSObject, ObservableObject, NSWindowDelegate {
                     return restored
                 }
                 candidate.packet = nil
-                return try parse(s)
+                return try parse(s, refreshing: refreshing)
             }
             // Disk always wins. Only a failed reactivation of the same tab
             // may consult its last displayed revision. Never publish a cached

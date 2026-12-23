@@ -30,7 +30,8 @@ public enum MarkdownAdapter {
 
     static func parse(
         _ source: Source, preserveBreaks: Bool = false, compact: Bool, indexAnchors: Bool = true,
-        blockLimit: Int? = nil, directParagraphs: Bool = useDirectParagraphs, beforeMarkdown: (() -> Void)? = nil,
+        blockLimit: Int? = nil, directParagraphs: Bool = useDirectParagraphs,
+        refreshing: Bool = false, beforeMarkdown: (() -> Void)? = nil,
         cancelled: @escaping () -> Bool = { false }
     ) throws -> Snapshot {
         var p = try Protection(source, cancelled: cancelled)
@@ -60,9 +61,11 @@ public enum MarkdownAdapter {
         if compact, let parts = try p.continuousBlocks(cancelled: cancelled) ?? p.sections(cancelled: cancelled) {
             var direct = directParagraphs && blockLimit == nil
             #if !LEAF_DIRECT_MIXED
-                // Keep mixed compacted worker documents on the established
-                // path pending display validation of immediate search jumps.
-                if source.prefersWorker && p.restoredCount > 0 && !p.plainRows.isEmpty { direct = false }
+                // Mixed plans regressed immediate search after switching documents.
+                // A verified update of an already displayed revision reuses its view.
+                if !refreshing && source.prefersWorker && p.restoredCount > 0 && !p.plainRows.isEmpty {
+                    direct = false
+                }
             #endif
             if let builder = try buildSections(parts, p, source, preserveBreaks, blockLimit, direct, cancelled) {
                 return try finish(builder)

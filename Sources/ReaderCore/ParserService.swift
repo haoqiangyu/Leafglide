@@ -46,6 +46,9 @@ public enum ParserService {
         }
         return status == KERN_SUCCESS ? UInt64(max(0, stats.ledger_phys_footprint_peak)) : 0
     }
+    // A fixed hint for the single-use child. No file identity or document
+    // data in argv. Older helpers can ignore it and use the same wire format.
+    private static let refreshArgument = "--refresh"
     public static func runWorker() -> Never {
         // An extra resource ceiling for unexpected non-cooperative parser work.
         let guardTimer = DispatchSource.makeTimerSource(queue: .global(qos: .userInitiated))
@@ -76,7 +79,8 @@ public enum ParserService {
                 // positioning index directly over the final UTF-16 buffer.
                 let snapshot = try MarkdownAdapter.parse(
                     source, preserveBreaks: header & 1 != 0,
-                    compact: true, indexAnchors: false)
+                    compact: true, indexAnchors: false,
+                    refreshing: CommandLine.arguments.dropFirst().elementsEqual([refreshArgument]))
                 if size >= threshold { _ = malloc_zone_pressure_relief(nil, 0) }
                 return try SnapshotPacket.Response(snapshot)
             }
@@ -91,7 +95,7 @@ public enum ParserService {
     // pipe lifetime and reaping must apply to image work as well as Markdown.
     static func exchange<T>(
         executable: URL, cancelled: @escaping () -> Bool, measured: ((Double) -> Void)?,
-        request: (Int32, Int32, FileHandle) throws -> T
+        refreshing: Bool = false, request: (Int32, Int32, FileHandle) throws -> T
     ) throws -> T {
         if cancelled() { throw CancellationError() }
         let proc = Process()
@@ -102,6 +106,7 @@ public enum ParserService {
         proc.standardOutput = output
         proc.standardError = FileHandle.nullDevice
         proc.environment = [:]
+        if refreshing { proc.arguments = [refreshArgument] }
         let fromChild = output.fileHandleForReading.fileDescriptor
         let toChild = input.fileHandleForWriting.fileDescriptor
         guard fcntl(toChild, F_SETNOSIGPIPE, 1) != -1 else { throw Failure.parser }
@@ -144,10 +149,12 @@ public enum ParserService {
     }
 
     public static func parse(
-        _ source: Source, preserveBreaks: Bool, executable: URL,
+        _ source: Source, preserveBreaks: Bool, executable: URL, refreshing: Bool = false,
         cancelled: @escaping () -> Bool, measured: ((Double) -> Void)? = nil
     ) throws -> Snapshot {
-        let packet = try exchange(executable: executable, cancelled: cancelled, measured: measured) {
+        let packet = try exchange(
+            executable: executable, cancelled: cancelled, measured: measured, refreshing: refreshing
+        ) {
             toChild, fromChild, handle in
             try sendNumber(toChild, UInt64(source.size) * 2 + (preserveBreaks ? 1 : 0))
             var text = source.text

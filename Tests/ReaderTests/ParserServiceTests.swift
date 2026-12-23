@@ -111,6 +111,33 @@ final class ParserServiceTests: XCTestCase {
         Bundle(for: ParserServiceTests.self).bundleURL.deletingLastPathComponent().appendingPathComponent(
             "LeafglideParser")
     }
+    func testMixedRefreshWorkerMatchesReferenceInBothBreakModes() throws {
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().appendingPathComponent("Fixtures/generated")
+        let item = try FileReader.read(root.appendingPathComponent("C03.md"))
+        XCTAssertTrue(item.prefersWorker)
+        var plan = try Protection(item)
+        try plan.compactLiterals(cancelled: { false })
+        plan.compactBlocks(item)
+        XCTAssertGreaterThan(plan.restoredCount, 0)
+        XCTAssertFalse(plan.plainRows.isEmpty)
+        for preserve in [false, true] {
+            let reference = try MarkdownAdapter.parse(
+                item, preserveBreaks: preserve, compact: true, directParagraphs: false)
+            let update = try ParserService.parse(
+                item, preserveBreaks: preserve, executable: executable, refreshing: true, cancelled: { false })
+            assertEquivalent(reference, update)
+            for pos in [0, reference.body.length / 2, reference.body.length - 1] {
+                let anchor = try XCTUnwrap(reference.anchor(pos))
+                XCTAssertEqual(reference.restore(anchor), update.restore(anchor))
+            }
+        }
+        XCTAssertThrowsError(
+            try ParserService.parse(
+                item, preserveBreaks: false, executable: executable, refreshing: true, cancelled: { true })
+        ) { XCTAssertTrue($0 is CancellationError) }
+    }
+
     func testWorkerRoundTripAndCancellation() throws {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
             .deletingLastPathComponent().appendingPathComponent("Fixtures/generated")
