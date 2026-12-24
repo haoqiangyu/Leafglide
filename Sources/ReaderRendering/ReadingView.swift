@@ -16,6 +16,11 @@ final class Page: Flipped, NSMenuItemValidation {
     }
     weak var owner: ReadingView?
     let documentElement = AccessibleDocument()
+    // Keyboard focus lands on the page group. VoiceOver asks that group
+    // for rotors before interacting with its full-document text child.
+    override func accessibilityCustomRotors() -> [NSAccessibilityCustomRotor] {
+        documentElement.accessibilityCustomRotors()
+    }
     override func accessibilityChildren() -> [Any]? {
         let visible = super.accessibilityChildren() ?? []
         return [documentElement] + visible

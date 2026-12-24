@@ -69,6 +69,7 @@ func run(_ fixture: String) throws {
     var role = "unavailable"
     var reached = false
     var selected = false
+    var pageRotors = 0
     for _ in 0..<16 {
         Thread.sleep(forTimeInterval: 0.15)
         guard app.isRunning else { break }
@@ -77,10 +78,20 @@ func run(_ fixture: String) throws {
         if let text = document(w) {
             reached = true
             selected = check(text)
-            if selected { break }
+            if selected {
+                if let parent = value(text, "AXParent"), CFGetTypeID(parent) == AXUIElementGetTypeID() {
+                    let page = parent as! AXUIElement
+                    if string(page, "AXRole") == "AXGroup" {
+                        pageRotors = (value(page, "AXCustomRotors") as? [Any])?.count ?? 0
+                    }
+                }
+                break
+            }
         }
     }
-    let result: [String: Any] = ["windowRole": role, "reached": reached, "verified": selected]
+    let result: [String: Any] = [
+        "windowRole": role, "reached": reached, "verified": selected, "pageRotors": pageRotors,
+    ]
     print("CLIENT_RESULT", String(decoding: try JSONSerialization.data(withJSONObject: result), as: UTF8.self))
     try pipe.fileHandleForWriting.write(contentsOf: Data("inspect\nsource\nsource\nnext\n".utf8))
 }

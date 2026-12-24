@@ -63,6 +63,25 @@ extension RenderingTests {
         XCTAssertTrue(ax.accessibilityCustomRotors().contains { $0.type == .link })
     }
 
+    @MainActor func testFocusedPageSharesDocumentRotorsAndResetsWithSourceAndRevision() throws {
+        let v = reader()
+        let page = v.page
+        let doc = try parse("# Start\n\n[Link](end.md)")
+        v.show(doc, source: false, style: ReadingStyle(), anchor: nil)
+        let original = page.accessibilityCustomRotors()
+        XCTAssertEqual(original.map(\.type), [.heading, .link])
+        let child = page.documentElement.accessibilityCustomRotors()
+        XCTAssertEqual(original.map(ObjectIdentifier.init), child.map(ObjectIdentifier.init))
+        v.show(doc, source: true, style: ReadingStyle(), anchor: nil)
+        XCTAssertTrue(page.accessibilityCustomRotors().isEmpty)
+        v.show(try parse("# Replacement"), source: false, style: ReadingStyle(), anchor: nil)
+        let current = page.accessibilityCustomRotors()
+        XCTAssertEqual(current.map(\.type), [.heading])
+        XCTAssertFalse(current.first === original.first)
+        v.closeDocument()
+        XCTAssertTrue(page.accessibilityCustomRotors().isEmpty)
+    }
+
     @MainActor func testAXRotorOrderFilterLoadAndExpiry() throws {
         let v = reader()
         let window = NSWindow(contentRect: v.frame, styleMask: .borderless, backing: .buffered, defer: false)
