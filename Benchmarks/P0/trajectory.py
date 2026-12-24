@@ -19,7 +19,7 @@ def locked():
 
 def trial(sample, file, wait, display):
     require_foreground()
-    app = args.root.resolve() / ('app-R' if shipping else 'app-D') / 'LeafglideBench.app'
+    app = args.root.resolve() / ('app-' + variant) / 'LeafglideBench.app'
     env = dict(LEAF_ALLOW_FOREGROUND='1', LEAF_LOCAL='1', LEAF_PROFILE='1', LEAF_SCROLL_WAIT=str(wait))
     if display:
         env['LEAF_LOCAL_HZ'] = '120'
@@ -41,7 +41,7 @@ def trial(sample, file, wait, display):
                               env=dict(os.environ, LEAF_STRESS=sample, **env), timeout=42)
         log = proc.stdout
     paused = 'DISPLAY paused' in log
-    record = dict(sample=sample, wait=wait, display=display, locked=before or locked(), paused=paused)
+    record = dict(version=variant, sample=sample, wait=wait, display=display, locked=before or locked(), paused=paused)
     if not paused:
         tag = 'TRACE ' if display else 'LOCAL '
         row, = [json.loads(line[len(tag):]) for line in log.splitlines() if line.startswith(tag)]
@@ -52,7 +52,7 @@ def trial(sample, file, wait, display):
             assert row['ok'] == 1 and len(row['frames']) == 960
         record.update(row)
     print(json.dumps(record), flush=True)
-    return not paused
+    return not paused and not (display and record['locked'])
 
 
 parser = argparse.ArgumentParser()
@@ -61,8 +61,12 @@ parser.add_argument('mode', choices=['check', 'display', 'replay'])
 parser.add_argument('--directory', type=Path, help='optional read-only real corpus sorted by size')
 parser.add_argument('--fixtures', nargs='*', default=['C03', 'C06', 'S05', 'S02'])
 parser.add_argument('--repeat', type=int, default=1)
+parser.add_argument('--variant', choices=['P', 'Q', 'R', 'D', 'L', 'F', 'T'], help='signed app label for display or replay')
 args = parser.parse_args()
 shipping = os.environ.get('LEAF_SHIPPING') == '1'
+variant = args.variant or ('R' if shipping else 'D')
+if args.variant and args.mode == 'check':
+    parser.error('--variant only selects a signed application')
 docs = [(name, None) for name in args.fixtures]
 if args.directory:
     for i, file in enumerate(candidates(args.directory), 1):

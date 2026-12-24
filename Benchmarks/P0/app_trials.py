@@ -16,7 +16,7 @@ require_foreground()
 
 
 def run(v, mode, sample, rounds, tag, **values):
-    if v == 'D' and os.environ.get('LEAF_SHIPPING') == '1':
+    if v == 'D' and sys.argv[2] != 'live-search' and os.environ.get('LEAF_SHIPPING') == '1':
         v = 'G' if os.environ.get('LEAF_GATE_TRIAL') == '1' else 'R'
     app = root / f'app-{v}/LeafglideBench.app/Contents/MacOS/Leafglide'
     lock = b'"CGSSessionScreenIsLocked"=Yes' in subprocess.check_output(['ioreg', '-n', 'Root', '-d1'])
@@ -34,6 +34,8 @@ def run(v, mode, sample, rounds, tag, **values):
     if proc.returncode:
         raise RuntimeError((v, mode, sample, values, proc.returncode, proc.stdout[-260:], proc.stderr[-260:]))
     data, = [json.loads(line[len(tag)+1:]) for line in proc.stdout.splitlines() if line.startswith(tag+' ')]
+    if sys.argv[2].startswith('live-'):
+        assert not lock and b'"CGSSessionScreenIsLocked"=Yes' not in subprocess.check_output(['ioreg', '-n', 'Root', '-d1'])
     print(json.dumps(dict(data, version=v, mode=mode, sample=sample, locked=lock, **stats)), flush=True)
     return data
 
@@ -88,6 +90,11 @@ elif sys.argv[2] == 'stream':
 elif sys.argv[2] == 'ime':
     data = run('D', 'ime', 'C03', 1, 'FIND', LEAF_FIND='1', LEAF_FIND_INPUT='1', LEAF_SUBMIT='1')
     assert data['flow'] and data['released']
+elif sys.argv[2] in ('live-navigation', 'live-navigation-repeat'):
+    order = 'PQQP' if sys.argv[2] == 'live-navigation' else 'QPPQPQQPQPPQPQQPQPPQ'
+    for v in order:
+        data = run(v, 'navigation', 'C03', 15, 'NAV', LEAF_NAV='1')
+        assert all(r['textKit2'] and r['visible'] and r['stable'] and r['outlined'] and r['anchor'] for r in data['rows'])
 elif sys.argv[2] == 'navigation':
     for version in 'ADDA':
         data = run(version, 'navigation', 'C03', 15, 'NAV', LEAF_NAV='1')
@@ -96,9 +103,15 @@ elif sys.argv[2] == 'nav-control':
     for v in 'ADDAADDA':
         data = run('jump', v, 'C03', 25, 'NAV', LEAF_NAV='1', PROBE_SWIFT=str(int(v=='A')))
         assert all(r['textKit2'] and r['visible'] and r['stable'] and r['outlined'] and r['anchor'] for r in data['rows'])
-elif sys.argv[2] == 'search-control':
+elif sys.argv[2] == 'dark-search':
     expected = json.loads(Path('Fixtures/search.json').read_text())['C03']['counts']
-    for v in 'ADDA':
+    data = run('Q', 'dark', 'C03', 1, 'FIND', LEAF_FIND='1', LEAF_SCREEN='dark', LEAF_SUBMIT='1')
+    assert data['released'] and [r['count'] for r in data['rows']] == expected
+    assert all(r['textKit2'] and r['sameRevision'] and r['wrapped'] and r['firstVisible']
+               and r['lastVisible'] for r in data['rows'])
+elif sys.argv[2] in ('search-control', 'live-search'):
+    expected = json.loads(Path('Fixtures/search.json').read_text())['C03']['counts']
+    for v in ('QDDQ' if sys.argv[2] == 'live-search' else 'ADDA'):
         data = run(v, v, 'C03', 13, 'FIND', LEAF_FIND='1')
         assert data['released'] and [r['count'] for r in data['rows']] == expected * 13
         assert all(r['textKit2'] and r['sameRevision'] and r['wrapped'] and r['firstVisible']

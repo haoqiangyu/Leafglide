@@ -43,7 +43,7 @@ def summarize(name):
                                            ('beforeParse', 'inputSent', 'workerReady'), ('decodeAndExit', 'received', 'model')]:
                     if start in times and stop in times:
                         stages[label] = times[stop] - times[start]
-                if name.startswith(('window-refresh', 'window-quotes')):
+                if name.startswith(('window-refresh', 'window-quotes', 'window-bright')):
                     stages.update(parseToModel=times['model'] - times['validated'],
                                   afterLayout=times['window'] - times['layout'],
                                   throughJump=r['coreWindowMs'] + r['searchMs'] + r['jumpMs'])
@@ -52,10 +52,10 @@ def summarize(name):
                 rows.append(dict(version=batch['version'], start=int(r['iteration']==0), **r, **stages))
         table(name+' 窗口', rows, ['fixture', 'version', 'start'], ['coreWindowMs', 'jumpMs', 'input', 'receive',
                                                     'beforeParse', 'decodeAndExit'], ['parserPeakMiB'])
-        if name.startswith(('window-refresh', 'window-quotes')):
+        if name.startswith(('window-refresh', 'window-quotes', 'window-bright')):
             table(name+' 窗口分段', rows, ['fixture', 'version', 'start'],
                   ['parseToModel', 'afterLayout', 'throughJump'] + (['treeToPacket'] if name.startswith('window-quotes') else []))
-    elif name in ('navigation','nav-control'):
+    elif name in ('navigation','nav-control','bright-navigation','bright-navigation-repeat'):
         rows = [dict(version=b['mode' if name=='nav-control' else 'version'], **r) for b in data for r in b['rows']]
         table(name, rows, ['version','op'], ['ms','readyMs'])
     elif name in ('jump','jump-mixed'):
@@ -76,7 +76,7 @@ def summarize(name):
                      for b in data for r in b['jumps']]
             table(name+' 刷新后立即跳转', jumps, ['mode'], ['move','draw','jump'])
             table(name+' 进程组', data, ['mode'], ['cpuSeconds'], ['groupMiB'])
-    elif name in ('search', 'search-control', 'search-gate'):
+    elif name in ('search', 'search-control', 'search-gate', 'search-bright'):
         table(name, [dict(mode=b['mode'], **r) for b in data for r in b['rows']], ['mode'], ['firstMs', 'countMs', 'previousMs'], ['peakMiB'])
     elif name == 'folder':
         table(name, data, ['sample', 'query', 'version', 'lanes'], ['total', 'first', 'cpuMs'], ['peakMiB'])

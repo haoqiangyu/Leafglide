@@ -4,6 +4,14 @@ cd "$(dirname "$0")/../.."
 out="$(cd "$1" && pwd)"
 dir="$out/appsrc"
 variant=R
+modes=0
+for mode in "${LEAF_LIVE_TRIAL:-}" "${LEAF_MIXED_TRIAL:-}" "${LEAF_GATE_TRIAL:-}" "${LEAF_QUOTE_TRIAL:-}" "${LEAF_ROTOR_TRIAL:-}"; do
+    if [[ -n "$mode" && "$mode" != 0 ]]; then modes=$((modes+1)); fi
+done
+if [[ "$modes" -gt 1 ]]; then
+    echo "Select only one measurement variant per build" >&2
+    exit 2
+fi
 if [[ "${LEAF_GATE_TRIAL:-}" == "1" ]]; then
     variant=G
     git archive 2507b88 Sources/ReaderCore Sources/Leafglide/{Desk,FolderMatches,LocalFileBenchmark,SearchBenchmark,RefreshBenchmark}.swift | tar -x -C "$dir"
@@ -26,6 +34,22 @@ from pathlib import Path
 import sys
 Path(sys.argv[2]).write_bytes(Path(sys.argv[1]).read_bytes() * 9 + b"\n\n## End\n\nGLIDE-END")
 PYTHON
+fi
+if [[ "${LEAF_ROTOR_TRIAL:-}" == 1 ]]; then
+    variant=T
+fi
+if [[ "${LEAF_LIVE_TRIAL:-}" == 1 || "${LEAF_LIVE_TRIAL:-}" == paint ]]; then
+    variant=L
+    if [[ "$LEAF_LIVE_TRIAL" == paint ]]; then variant=F; fi
+    python3 -B Benchmarks/P0/live_probe.py "$dir"
+else
+    cp Sources/ReaderRendering/{Tile,RunView}.swift "$dir/Sources/ReaderRendering/"
+    cp Sources/Leafglide/ScrollBenchmark.swift "$dir/Sources/Leafglide/"
+    if [[ "$variant" == T ]]; then
+        cp Sources/ReaderRendering/ReadingView.swift "$dir/Sources/ReaderRendering/"
+    else
+        git show 151f9de:Sources/ReaderRendering/ReadingView.swift > "$dir/Sources/ReaderRendering/ReadingView.swift"
+    fi
 fi
 cd "$dir"
 python3 - <<'PY'
