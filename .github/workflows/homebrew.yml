@@ -1,0 +1,114 @@
+name: Update Homebrew
+
+on:
+  release:
+    types: [published, released]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: leafglide-homebrew
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: >-
+      github.repository == 'haoqiangyu/Leafglide' &&
+      (github.event_name == 'workflow_dispatch' ||
+       (!github.event.release.draft && !github.event.release.prerelease))
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Verify the stable release and its DMG
+        id: release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$TAG" ]]; then
+            TAG=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)
+          fi
+          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Expected a stable vX.Y.Z release tag."
+            exit 1
+          fi
+          version=${TAG#v}
+          dmg="Leafglide-$version-universal.dmg"
+          cd "$RUNNER_TEMP"
+          for attempt in {1..6}; do
+            if gh release download "$TAG" -R "$GITHUB_REPOSITORY" --clobber \
+                -p "$dmg" -p "$dmg.sha256" && [[ -s "$dmg" && -s "$dmg.sha256" ]]; then
+              break
+            fi
+            if [[ "$attempt" == 6 ]]; then
+              echo "::error::Missing DMG or checksum for $TAG."
+              exit 1
+            fi
+            sleep 20
+          done
+          checksum=$(sha256sum "$dmg")
+          if [[ "$checksum" != "$(cat "$dmg.sha256")" ]]; then
+            echo "::error::The DMG does not match the published checksum."
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "sha256=${checksum%% *}" >> "$GITHUB_OUTPUT"
+
+      - name: Check out the Homebrew tap
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: haoqiangyu/homebrew-tap
+          ref: main
+          ssh-key: ${{ secrets.HOMEBREW_TAP_DEPLOY_KEY }}
+
+      - name: Publish the verified cask
+        shell: bash
+        env:
+          VERSION: ${{ steps.release.outputs.version }}
+          SHA256: ${{ steps.release.outputs.sha256 }}
+        run: |
+          set -euo pipefail
+          cask=Casks/leafglide.rb
+          if [[ -f "$cask" ]]; then
+            current=$(awk -F'"' '/^  version / {print $2}' "$cask")
+            [[ "$current" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+            if [[ "$current" == "$VERSION" ]]; then
+              if ! grep -Fxq "  sha256 \"$SHA256\"" "$cask"; then
+                echo "::error::Checksum changed for an existing version. Publish a new version."
+                exit 1
+              fi
+              echo "Leafglide $VERSION is already published."
+              exit 0
+            fi
+            if [[ "$(printf '%s\n' "$current" "$VERSION" | sort -V | tail -1)" != "$VERSION" ]]; then
+              echo "Keeping newer version $current."
+              exit 0
+            fi
+          fi
+
+          mkdir -p Casks
+          cat > "$cask" <<RUBY
+          cask "leafglide" do
+            version "$VERSION"
+            sha256 "$SHA256"
+
+            url "https://github.com/haoqiangyu/Leafglide/releases/download/v#{version}/Leafglide-#{version}-universal.dmg"
+            name "Leafglide"
+            desc "Markdown reader with Quick Look previews"
+            homepage "https://github.com/haoqiangyu/Leafglide"
+
+            depends_on macos: :sonoma
+
+            app "Leafglide.app"
+          end
+          RUBY
+          ruby -c "$cask"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -- "$cask"
+          git commit -m "Update Leafglide to $VERSION" -- "$cask"
+          git push origin HEAD:main
