@@ -5,6 +5,8 @@ import localizations
 import plistlib
 import subprocess
 import sys
+import tempfile
+import unicodedata
 
 def require(ok, message):
     if not ok:
@@ -21,6 +23,11 @@ def plist(path):
 
 def verify(app):
     files = app/'Contents'
+    # Check directory entries, not just existence: APFS can resolve different
+    # Unicode spellings to the same file while the signature seals one spelling.
+    for path in files.rglob('*'):
+        require(unicodedata.is_normalized('NFD', path.name),
+                f'Finder may change a signed path during installation: {path.relative_to(app)}')
     parser = files/'MacOS/LeafglideParser'
     extension = files/'PlugIns/ReaderPreview.appex'
     notices.verify(files/'Resources')
@@ -73,5 +80,24 @@ def verify(app):
     subprocess.run(['codesign','--verify','--deep','--strict',str(app)],check=True)
     print('Verified reader, parser and preview signatures, document roles and entitlements')
 
+def verify_install(dmg):
+    with tempfile.TemporaryDirectory() as directory:
+        mount = Path(directory) / 'volume'
+        mount.mkdir()
+        app = Path(directory) / 'Leafglide.app'
+        subprocess.run(['hdiutil', 'attach', '-readonly', '-nobrowse', '-noautoopen',
+                        '-mountpoint', mount, dmg], check=True)
+        try:
+            require((mount / 'Applications').readlink() == Path('/Applications'),
+                    'Incorrect Applications shortcut')
+            subprocess.run(['ditto', mount / 'Leafglide.app', app], check=True)
+        finally:
+            subprocess.run(['diskutil', 'eject', mount], check=True)
+        verify(app)
+        subprocess.run(['spctl', '--assess', '--type', 'execute', '--verbose=2', app], check=True)
+
 if __name__ == '__main__':
-    verify(Path(sys.argv[1]))
+    if sys.argv[1] == '--disk-image':
+        verify_install(Path(sys.argv[2]))
+    else:
+        verify(Path(sys.argv[1]))

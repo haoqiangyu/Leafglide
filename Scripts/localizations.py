@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 import plistlib
 import re
+import unicodedata
 
 root = Path(__file__).resolve().parents[1]
 manifest = root / 'Resources/Languages.json'
@@ -96,7 +97,9 @@ def resources(only=None):
         source = root / 'Resources' / folder
         raw, table = catalog(code, keys)
         quick_look[code] = table['Quick Look']
-        name = table['User guide'] + '.md'
+        # Finder decomposes filenames when copying from the DMG. Sign the
+        # same spelling it will install, while keeping the localized title.
+        name = unicodedata.normalize('NFD', table['User guide']) + '.md'
         if Path(name).name != name:
             raise ValueError(f'{code} invalid guide name')
         yield False, folder / name, (source / 'Guide.md').read_bytes()
@@ -181,6 +184,8 @@ def check(only):
     if readme_index() != (root / 'README.md').read_text(encoding='utf-8'):
         raise ValueError('Run sync to update the README language links')
     for _, path, data in resources(only):
+        if not unicodedata.is_normalized('NFD', str(path)):
+            raise ValueError(f'Finder may rename a signed resource: {path}')
         if not data.strip():
             raise ValueError(f'Empty resource: {path}')
     english = (root / 'docs/README.en.md').read_text(encoding='utf-8')

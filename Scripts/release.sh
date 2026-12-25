@@ -54,5 +54,6 @@ xcrun stapler staple "$dmg"
 xcrun stapler validate "$dmg"
 spctl --assess --type open --context context:primary-signature --verbose=2 "$dmg"
 hdiutil verify "$dmg"
+python3 -B Scripts/verify_bundle.py --disk-image "$dmg"
 (cd "$stage" && shasum -a 256 "$name" > "$name.sha256" && shasum -a 256 -c "$name.sha256")
 mv -f "$dmg" "$dmg.sha256" dist/

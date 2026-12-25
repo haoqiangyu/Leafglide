@@ -48,7 +48,9 @@ case "$tool" in
         if [[ "$2" == submit && "$FAILURE" != missing ]]; then echo '{}'; fi
         if [[ "$2" == staple ]]; then echo ticket >> "$3"; fi ;;
     spctl) [[ "$FAILURE" != assessment ]] ;;
-    python3|npm) : ;;
+    python3)
+        if [[ "$*" == *--disk-image* && "$FAILURE" == install ]]; then exit 6; fi ;;
+    npm) : ;;
     *) exit 5 ;;
 esac
 '''
@@ -115,7 +117,7 @@ def check():
         digest.write_text("old digest")
         calls = root / "calls"
         for failure in ["profile", "unsigned", "Leafglide.app", "LeafglideParser", "ReaderPreview.appex",
-                        ".dmg", "submit", "missing", "rejected", "staple", "validate", "assessment", "verify", "success"]:
+                        ".dmg", "submit", "missing", "rejected", "staple", "validate", "assessment", "verify", "install", "success"]:
             env = dict(PATH=str(tools), FAILURE=failure, LEAF_OUTPUT_DIR=str(root / "inherited"),
                        LEAF_ALLOW_FOREGROUND="unexpected", LEAF_BENCH="unexpected",
                        SIGN_IDENTITY="-" if failure == "unsigned" else "Developer ID Application: Test (DEMO)",
@@ -127,6 +129,7 @@ def check():
             assert set(dist.iterdir()) == {active, dmg, digest}
             if failure == "success":
                 assert run.returncode == 0, (trace, run.stderr)
+                assert "verify_bundle.py --disk-image" in trace
                 assert dmg.read_text() == "image\nticket\n"
                 assert digest.read_text().strip().endswith("  " + dmg.name)
                 subprocess.run([tools / "shasum", "-a", "256", "-c", digest.name], cwd=dist, check=True)
@@ -140,9 +143,10 @@ def check():
                     assert "notarytool submit" in trace and "stapler" not in trace
                 else:
                     phase = {"assessment": "spctl --assess", "verify": "hdiutil verify",
+                             "install": "verify_bundle.py --disk-image",
                              "submit": "xcrun notarytool submit"}.get(failure, "xcrun stapler " + failure)
                     assert phase in trace
-    print("Verified 14 isolated release paths with mocked signing, build and submission.")
+    print("Verified 15 isolated release paths with mocked signing, build and submission.")
 
 
 if __name__ == "__main__":
