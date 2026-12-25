@@ -28,7 +28,11 @@ Si vous ouvrez plusieurs documents à la fois, le dernier s’affiche en premier
 | Rouvrir le dernier onglet fermé | ⇧⌘T |
 | Fermer l’onglet ou la fenêtre | ⌘W ou ⇧⌘W |
 
-La fermeture du dernier document d’une fenêtre ferme cette fenêtre. Quand il ne reste aucun document ouvert, Leafglide quitte. Tant que la fenêtre reste ouverte et que l’historique est activé, vous pouvez récupérer jusqu’à dix onglets fermés. Effacer la liste des fichiers récents vide aussi cette liste temporaire.
+Leafglide quitte à la fermeture de la dernière fenêtre de lecture. Tant que la fenêtre reste ouverte et que l’historique est activé, vous pouvez récupérer jusqu’à dix onglets fermés. Effacer la liste des fichiers récents vide aussi cette liste temporaire.
+
+**⌘N** Nouvelle fenêtre · **⌘T** Nouvel onglet · **⇧⌘O** Ouvrir un dossier
+
+**Réglages de lecture → Général → Ouvrir un dossier**　Toujours demander / Fenêtre actuelle / Nouvelle fenêtre
 
 ## Lire et rechercher
 

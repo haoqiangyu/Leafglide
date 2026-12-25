@@ -23,7 +23,7 @@ Leafglide adalah pembaca Markdown khusus macOS 14 atau lebih baru. Buka dokumen 
 - Gunakan kerangka di bar samping untuk berpindah bagian. **File** menampilkan dokumen yang terbuka di jendela ini atau isi folder yang dipilih.
 - Cari teks dengan **⌘F**, buka judul dengan **⌘J**, dan kembali dengan **⌘[**. Tekan **⌘/** untuk melihat sumber Markdown.
 - Baca kode berwarna, catatan kaki, rumus, dan diagram Mermaid. Gulir tabel lebar ke samping dan salin satu sel atau seluruh tabel.
-- Dokumen di Leafglide hanya bisa dibaca. Tekan **⇧⌘E** untuk mengedit di app lain. Setelah file disimpan, Leafglide memuat ulang dokumen dan berusaha mengembalikan posisi baca. App keluar saat dokumen terakhir ditutup.
+- Dokumen di Leafglide hanya bisa dibaca. Tekan **⇧⌘E** untuk mengedit di app lain. Setelah file disimpan, Leafglide memuat ulang dokumen dan berusaha mengembalikan posisi baca. App keluar saat jendela terakhir ditutup.
 
 App utama membaca file UTF-8 hingga 32 MiB. Jumlah baris dan kedalaman struktur juga dibatasi. Lihat Cepat memuat file besar sesuai kebutuhan dan memperkirakan posisi gulir. Tata letak tabel atau kode bisa berbeda di batas antarbagian. Rumus dan diagram tampil sebagai kode sumber.
 

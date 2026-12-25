@@ -28,7 +28,11 @@ Al abrir varios documentos a la vez, se muestra el último y los demás se leen 
 | Reabrir la última pestaña cerrada | ⇧⌘T |
 | Cerrar la pestaña o la ventana | ⌘W o ⇧⌘W |
 
-Al cerrar el último documento de una ventana, se cierra esa ventana. Si ya no quedan documentos abiertos, Leafglide se cierra. Mientras la ventana siga abierta y el historial esté activo, puedes recuperar hasta diez pestañas cerradas. Borrar la lista de recientes también vacía esa lista temporal.
+Leafglide se cierra al cerrar la última ventana de lectura. Mientras la ventana siga abierta y el historial esté activo, puedes recuperar hasta diez pestañas cerradas. Borrar la lista de recientes también vacía esa lista temporal.
+
+**⌘N** Nueva ventana · **⌘T** Nueva pestaña · **⇧⌘O** Abrir carpeta
+
+**Ajustes de lectura → General → Abrir carpeta**　Preguntar siempre / Ventana actual / Nueva ventana
 
 ## Buscar y leer
 

@@ -20,7 +20,7 @@ Leafglide is a native, read-only Markdown reader for macOS 14 and later. One uni
 
 ## Reading and navigation
 
-- **Switch documents.** Without a folder open, Files lists the documents in this window. Leafglide quits when you close the last document.
+- **Windows and tabs.** Press ⌘N for a new window or ⌘T for a new tab. Open folders in a new window or the current one and save your choice on this Mac. Without a folder open, Files lists the documents in this window.
 - **Find your place.** Jump to a heading from the outline, search with **⌘F** and go back with **⌘[**. Each tab keeps its reading position.
 - **Inspect the source.** Press **⌘/** to switch between Markdown and the rendered page. Read highlighted code, footnotes, equations and Mermaid diagrams. Scroll wide tables and copy cells or whole tables.
 - **Edit externally.** Press **⇧⌘E** to open your editor. When you save, Leafglide reloads and tries to return to the same passage.

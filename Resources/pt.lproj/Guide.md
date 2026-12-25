@@ -28,7 +28,11 @@ Ao abrir vários documentos de uma vez, o último aparece primeiro e os demais s
 | Reabrir a última aba fechada | ⇧⌘T |
 | Fechar a aba ou a janela | ⌘W ou ⇧⌘W |
 
-Ao fechar o último documento de uma janela, a janela é fechada. Se não houver mais documentos abertos, o Leafglide é encerrado. Enquanto a janela estiver aberta e o histórico estiver ativo, você pode recuperar até dez abas fechadas. Limpar a lista de recentes também esvazia essa lista temporária.
+O Leafglide é encerrado quando você fecha a última janela de leitura. Enquanto a janela estiver aberta e o histórico estiver ativo, você pode recuperar até dez abas fechadas. Limpar a lista de recentes também esvazia essa lista temporária.
+
+**⌘N** Nova janela · **⌘T** Nova aba · **⇧⌘O** Abrir pasta
+
+**Ajustes de leitura → Geral → Abrir pasta**　Sempre perguntar / Janela atual / Nova janela
 
 ## Ler e buscar
 

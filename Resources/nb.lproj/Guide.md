@@ -28,7 +28,11 @@ Når du åpner flere filer samtidig, vises den siste først. De andre leses inn 
 | Åpne lukket fane på nytt | ⇧⌘T |
 | Lukk fane eller vindu | ⌘W eller ⇧⌘W |
 
-Når du lukker det siste dokumentet i et vindu, lukkes vinduet. Hvis ingen andre dokumenter er åpne, avsluttes Leafglide. Så lenge vinduet er åpent og loggen er på, kan du åpne de ti sist lukkede dokumentene på nytt. Når du tømmer listen over sist brukte filer, tømmes også denne midlertidige listen.
+Leafglide avsluttes når du lukker det siste lesevinduet. Så lenge vinduet er åpent og loggen er på, kan du åpne de ti sist lukkede dokumentene på nytt. Når du tømmer listen over sist brukte filer, tømmes også denne midlertidige listen.
+
+**⌘N** Nytt vindu · **⌘T** Ny fane · **⇧⌘O** Åpne mappe
+
+**Leseinnstillinger → Generelt → Åpne mappe**　Spør hver gang / Gjeldende vindu / Nytt vindu
 
 ## Søk og lesing
 

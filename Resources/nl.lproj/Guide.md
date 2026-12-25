@@ -28,7 +28,11 @@ Als je meerdere bestanden tegelijk opent, verschijnt het laatste als eerste. De 
 | Open het laatst gesloten tabblad opnieuw | ⇧⌘T |
 | Sluit tabblad of venster | ⌘W of ⇧⌘W |
 
-Als je het laatste document in een venster sluit, sluit het venster. Zijn er geen documenten meer open, dan stopt Leafglide. Zolang het venster open is en de geschiedenis aanstaat, kun je tot tien gesloten tabbladen herstellen. Als je de lijst met recente bestanden wist, wordt ook deze tijdelijke lijst gewist.
+Leafglide stopt zodra je het laatste leesvenster sluit. Zolang het venster open is en de geschiedenis aanstaat, kun je tot tien gesloten tabbladen herstellen. Als je de lijst met recente bestanden wist, wordt ook deze tijdelijke lijst gewist.
+
+**⌘N** Nieuw venster · **⌘T** Nieuw tabblad · **⇧⌘O** Open map
+
+**Leesinstellingen → Algemeen → Open map**　Vraag elke keer / Huidig venster / Nieuw venster
 
 ## Lezen en zoeken
 

@@ -30,7 +30,11 @@ Tryck på **⌘J** för att söka i dispositionen. Välj en rubrik med ↑ och �
 
 Håll ned ⌘ när du klickar på en länk inom dokumentet eller till en lokal Markdown-fil för att öppna målet i en ny flik. Klicka på en fotnotssiffra för att läsa fotnoten och på siffran i början av noten för att återvända.
 
-Med historiken påslagen kan du öppna upp till tio nyligen stängda dokument igen med **⇧⌘T** i samma fönster. Den tillfälliga listan rensas när du stänger fönstret eller rensar listan över senaste filer. När du stänger det sista dokumentet i ett fönster stängs fönstret. Leafglide avslutas om inga andra dokument är öppna.
+Med historiken påslagen kan du öppna upp till tio nyligen stängda dokument igen med **⇧⌘T** i samma fönster. Den tillfälliga listan rensas när du stänger fönstret eller rensar listan över senaste filer. Leafglide avslutas när du stänger det sista läsfönstret.
+
+**⌘N** Nytt fönster · **⌘T** Ny flik · **⇧⌘O** Öppna mapp
+
+**Läsinställningar → Allmänt → Öppna mapp**　Fråga varje gång / Aktuellt fönster / Nytt fönster
 
 ## Sökning och läsning
 

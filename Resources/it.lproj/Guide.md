@@ -28,7 +28,11 @@ Quando apri più file insieme, appare per primo l’ultimo. Gli altri vengono ca
 | Riaprire l’ultimo pannello chiuso | ⇧⌘T |
 | Chiudere il pannello o la finestra | ⌘W o ⇧⌘W |
 
-Chiudendo l’ultimo documento di una finestra, chiudi la finestra. Se non rimangono documenti aperti, Leafglide si chiude. Con la finestra aperta e la cronologia attiva puoi recuperare fino a dieci pannelli chiusi. Cancellando l’elenco dei file recenti svuoti anche questo elenco temporaneo.
+Leafglide si chiude quando chiudi l’ultima finestra di lettura. Con la finestra aperta e la cronologia attiva puoi recuperare fino a dieci pannelli chiusi. Cancellando l’elenco dei file recenti svuoti anche questo elenco temporaneo.
+
+**⌘N** Nuova finestra · **⌘T** Nuovo pannello · **⇧⌘O** Apri cartella
+
+**Impostazioni di lettura → Generali → Apri cartella**　Chiedi ogni volta / Finestra attuale / Nuova finestra
 
 ## Lettura e ricerca
 

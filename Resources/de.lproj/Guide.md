@@ -28,7 +28,11 @@ Wenn du mehrere Dateien gleichzeitig öffnest, wird die letzte zuerst angezeigt.
 | Geschlossenen Tab erneut öffnen | ⇧⌘T |
 | Tab oder Fenster schließen | ⌘W oder ⇧⌘W |
 
-Mit dem letzten Dokument eines Fensters schließt sich das Fenster. Sind keine Dokumente mehr offen, beendet sich Leafglide. Solange das Fenster geöffnet und der Verlauf aktiviert ist, kannst du bis zu zehn geschlossene Tabs wiederherstellen. Beim Leeren der Liste der letzten Dateien wird auch diese temporäre Liste gelöscht.
+Beim Schließen des letzten Lesefensters beendet sich Leafglide. Solange das Fenster geöffnet und der Verlauf aktiviert ist, kannst du bis zu zehn geschlossene Tabs wiederherstellen. Beim Leeren der Liste der letzten Dateien wird auch diese temporäre Liste gelöscht.
+
+**⌘N** Neues Fenster · **⌘T** Neuer Tab · **⇧⌘O** Ordner öffnen
+
+**Leseeinstellungen → Allgemein → Ordner öffnen**　Immer fragen / Aktuelles Fenster / Neues Fenster
 
 ## Lesen und suchen
 

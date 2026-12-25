@@ -37,7 +37,11 @@ Jumping to a line number highlights the entire source line for two seconds, incl
 
 > Press ⌘[ to return after a jump. Try opening [Reading settings](#reading-settings).
 
-## Switch tabs
+## Windows and tabs
+
+Press **⌘N** for a new window or **⌘T** for a new tab. You can also right-click Leafglide in the Dock and choose **New window** or **New tab**. The **+** button on the right of the toolbar opens a new tab. Each window has its own folder and tabs.
+
+When opening a folder with **⇧⌘O**, choose **New window** to leave this window as it is, or **Current window** to switch the sidebar folder and keep your tabs. Select **Remember my choice** to save the preference on this Mac. To see the prompt again, choose **Reading settings → General → Open folder → Ask every time**.
 
 Open or drop several files together to create tabs in the order macOS lists them. The last file opens first. Leafglide reads the other files when you select their tabs. You can cancel while the tabs are being prepared.
 
@@ -49,7 +53,7 @@ Press **⌥⌘O** or click the magnifying glass next to Recently opened to searc
 
 Press **⌘P** to search this window’s open tabs. Type words from both the folder and file name, such as `design budget`. Use ↑ or ↓ to select, Return to switch and Esc to cancel. The down arrow opens the search field when more than seven tabs are open.
 
-Press **⌘W** to close a tab or **⇧⌘W** to close the window. Closing the last document in a window closes that window. Leafglide quits when no documents remain across all windows.
+Press **⌘W** to close a tab or **⇧⌘W** to close the window. Closing the last document keeps any open folder and other tabs available. Leafglide quits when you close the last reader window.
 
 While the window remains open and history is on, press **⇧⌘T** to reopen a closed document. Each window remembers up to ten closed documents, including your reading position, view mode and any short search still open. Clearing Open Recent or closing the window clears this temporary list.
 
@@ -91,6 +95,7 @@ Search shows up to 10,000 results. Stopping a scan keeps the results found so fa
 | Switch to Outline / Files | ⌥⌘1 / ⌥⌘2 |
 | Match case in the outline | ⌃⌘C |
 | Clear the outline filter | ⌥⌘⌫ |
+| New window / new tab | ⌘N / ⌘T |
 | Open a folder | ⇧⌘O |
 | Open the folder actions menu | ⌃⌘O |
 | Open More actions | ⌃⌘M |

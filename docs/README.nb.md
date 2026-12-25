@@ -20,7 +20,7 @@ Leafglide er en Markdown-leser for macOS 14 og nyere. Åpne lokale filer med les
 
 ## Lesing og søk
 
-- Velg en overskrift i innholdsfortegnelsen, søk med **⌘F** og gå tilbake med **⌘[**. Når ingen mappe er åpen, viser **Filer** dokumentene i vinduet. Leafglide avsluttes når du lukker det siste dokumentet.
+- Velg en overskrift i innholdsfortegnelsen, søk med **⌘F** og gå tilbake med **⌘[**. Når ingen mappe er åpen, viser **Filer** dokumentene i vinduet. Leafglide avsluttes når du lukker det siste vinduet.
 - Bytt mellom tekst og kilde med **⌘/**. Les fotnoter, formler og Mermaid-diagrammer. Rull vannrett i brede tabeller og kopier celler eller hele tabellen.
 - Åpne filen i en ekstern editor med **⇧⌘E**. Når du lagrer, oppdaterer Leafglide teksten og prøver å beholde leseposisjonen. Den lokale leseloggen kan tømmes i innstillingene.
 

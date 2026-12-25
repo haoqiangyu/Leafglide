@@ -30,7 +30,11 @@ Avaa jäsennyksen haku painamalla **⌘J**. Valitse otsikko nuolilla ja paina ri
 
 Pidä ⌘ painettuna, kun klikkaat dokumentin sisäistä linkkiä tai linkkiä paikalliseen Markdown-tiedostoon. Kohde avautuu uudessa välilehdessä. Avaa alaviite klikkaamalla viitenumeroa ja palaa tekstiin klikkaamalla alaviitteen alussa olevaa numeroa.
 
-Kun historia on käytössä, **⇧⌘T** avaa samassa ikkunassa uudelleen enintään kymmenen viimeksi suljettua dokumenttia. Ikkunan sulkeminen tai viimeaikaisten tiedostojen luettelon tyhjentäminen poistaa tämän tilapäisen historian. Kun suljet ikkunan viimeisen dokumentin, ikkuna sulkeutuu. Leafglide lopettaa toimintansa, jos muissakaan ikkunoissa ei ole avoimia dokumentteja.
+Kun historia on käytössä, **⇧⌘T** avaa samassa ikkunassa uudelleen enintään kymmenen viimeksi suljettua dokumenttia. Ikkunan sulkeminen tai viimeaikaisten tiedostojen luettelon tyhjentäminen poistaa tämän tilapäisen historian. Leafglide sulkeutuu, kun suljet viimeisen lukuikkunan.
+
+**⌘N** Uusi ikkuna · **⌘T** Uusi välilehti · **⇧⌘O** Avaa kansio
+
+**Lukuasetukset → Yleiset → Avaa kansio**　Kysy aina / Nykyinen ikkuna / Uusi ikkuna
 
 ## Haku ja lukeminen
 

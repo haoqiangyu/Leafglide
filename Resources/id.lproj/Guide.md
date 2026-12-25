@@ -28,7 +28,11 @@ Jika Anda membuka beberapa file sekaligus, isi file terakhir dimuat lebih dahulu
 
 Tekan **⌘J** untuk mencari judul di kerangka pada bar samping. Untuk membuka baris sumber, tekan **⌘L**, ketik nomor baris, lalu tekan Return. Tahan ⌘ saat mengeklik tautan Markdown lokal untuk membukanya di tab baru. Klik nomor catatan kaki untuk membacanya, lalu klik nomor di awal catatan untuk kembali.
 
-Jika riwayat aktif, **⇧⌘T** dapat membuka kembali hingga sepuluh dokumen yang baru ditutup di jendela ini. Menutup jendela atau menghapus daftar terbaru akan menghapus riwayat sementara itu. Saat dokumen terakhir ditutup, Leafglide keluar. Jika masih ada dokumen di jendela lain, Anda bisa melanjutkan membaca di sana.
+Jika riwayat aktif, **⇧⌘T** dapat membuka kembali hingga sepuluh dokumen yang baru ditutup di jendela ini. Menutup jendela atau menghapus daftar terbaru akan menghapus riwayat sementara itu. Leafglide keluar saat jendela baca terakhir ditutup.
+
+**⌘N** Jendela baru · **⌘T** Tab baru · **⇧⌘O** Buka folder
+
+**Pengaturan baca → Umum → Buka folder**　Selalu tanyakan / Jendela saat ini / Jendela baru
 
 ## Pencarian dan tampilan
 

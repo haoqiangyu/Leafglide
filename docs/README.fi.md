@@ -20,7 +20,7 @@ Leafglide on Markdown-lukija macOS 14:lle ja sitä uudemmille versioille. Dokume
 
 ## Lukeminen ja siirtyminen
 
-- Jos kansiota ei ole auki, **Tiedostot** näyttää tämän ikkunan avoimet dokumentit. Leafglide sulkeutuu, kun suljet viimeisen dokumentin.
+- Jos kansiota ei ole auki, **Tiedostot** näyttää tämän ikkunan avoimet dokumentit. Leafglide sulkeutuu, kun suljet viimeisen ikkunan.
 - Siirry otsikkoon jäsennyksestä, etsi painamalla **⌘F** ja palaa painamalla **⌘[**. Jokainen välilehti muistaa lukukohdan.
 - Vaihda lukunäkymän ja Markdown-lähteen välillä painamalla **⌘/**. Lue väritettyä koodia, alaviitteitä, kaavoja ja Mermaid-kaavioita. Vieritä leveitä taulukoita sivuttain ja kopioi yksittäisiä soluja tai kokonaisia taulukoita.
 - Avaa ulkoinen editori painamalla **⇧⌘E**. Kun tallennat, Leafglide lataa dokumentin uudelleen ja yrittää palauttaa lukukohdan.

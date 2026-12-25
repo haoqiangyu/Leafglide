@@ -20,7 +20,7 @@ O Leafglide é um leitor de Markdown nativo para macOS 14 ou posterior. Abra arq
 
 ## Leitura e busca
 
-- Vá até uma seção pelo sumário, busque com **⌘F** e volte com **⌘[**. Sem uma pasta aberta, **Arquivos** mostra os documentos da janela. Ao fechar o último documento, o Leafglide é encerrado.
+- Vá até uma seção pelo sumário, busque com **⌘F** e volte com **⌘[**. Sem uma pasta aberta, **Arquivos** mostra os documentos da janela. Ao fechar a última janela, o Leafglide é encerrado.
 - Alterne entre o texto formatado e o código original com **⌘/**. Consulte notas de rodapé, fórmulas e diagramas Mermaid. Role tabelas largas na horizontal e copie uma célula ou a tabela inteira.
 - Abra o arquivo no seu editor com **⇧⌘E**. Ao salvar, o Leafglide atualiza o documento e tenta manter a posição de leitura. Você pode limpar o histórico local nos ajustes.
 

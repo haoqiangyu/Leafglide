@@ -28,7 +28,11 @@ Når du åbner flere arkiver samtidig, vises det sidste først. De andre indlæs
 | Åbn lukket fane igen | ⇧⌘T |
 | Luk fane eller vindue | ⌘W eller ⇧⌘W |
 
-Når du lukker det sidste dokument i et vindue, lukkes vinduet. Hvis der ikke er andre åbne dokumenter, slutter Leafglide. Så længe vinduet er åbent, og historikken er slået til, kan du genåbne de ti senest lukkede dokumenter. Når du rydder listen over seneste arkiver, ryddes denne midlertidige liste også.
+Leafglide slutter, når du lukker det sidste læsevindue. Så længe vinduet er åbent, og historikken er slået til, kan du genåbne de ti senest lukkede dokumenter. Når du rydder listen over seneste arkiver, ryddes denne midlertidige liste også.
+
+**⌘N** Nyt vindue · **⌘T** Ny fane · **⇧⌘O** Åbn mappe
+
+**Læseindstillinger → Generelt → Åbn mappe**　Spørg hver gang / Aktuelt vindue / Nyt vindue
 
 ## Søgning og læsning
 
