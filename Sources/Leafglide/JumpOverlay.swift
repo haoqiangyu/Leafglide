@@ -328,7 +328,7 @@ final class JumpTable: NSTableView, NSTableViewDataSource, NSTableViewDelegate {
             return cell
         }
         if let entry = session.recentResult(row),
-            let ref = desk.library.recent.first(where: { $0.url == entry.url }) {
+            let ref = desk.library.recentFile(at: entry.url) {
             cell.showRecent(entry.url, parent: entry.parent, place: desk.library.place(for: ref),
                             current: desk.active.url == entry.url)
             return cell

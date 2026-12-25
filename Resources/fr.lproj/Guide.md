@@ -64,7 +64,7 @@ Dans **Démarrage et historique**, choisissez de restaurer les fenêtres et ongl
 
 Les images distantes en HTTPS sont désactivées par défaut. Leur chargement communique votre adresse réseau au serveur. Pour les images et liens locaux, autorisez uniquement le dossier nécessaire. **Général → Oublier les accès aux dossiers** ferme les arborescences tout en gardant les documents ouverts.
 
-Si un fichier a été déplacé, choisissez **Localiser…** et indiquez son nouvel emplacement. Si la dernière version lisible est encore affichée, utilisez **Copier le code source** pour la récupérer tant qu’elle est en mémoire. L’app accepte les fichiers UTF-8 jusqu’à 32 Mio. Pour les documents très complexes, essayez de les diviser en plusieurs fichiers.
+Si un fichier a été déplacé, choisissez **Localiser…** et indiquez son nouvel emplacement. Si la dernière version lisible est encore affichée, utilisez **Copier le code source** pour la récupérer tant qu’elle est en mémoire. L’app charge les gros fichiers UTF-8 par sections à la demande. Pour les documents très complexes, essayez de les diviser en plusieurs fichiers.
 
 Choisissez **Enregistrer sous…** pour enregistrer une copie de la dernière version lisible.
 

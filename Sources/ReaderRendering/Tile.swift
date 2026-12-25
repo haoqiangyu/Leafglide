@@ -410,7 +410,7 @@ final class Tile: Flipped {
             default: break
             }
             if case .image(let url) = span.style, NSLocationInRange(span.range.location, r) {
-                media(url, diagram: false)
+                media(url, diagram: false, imageWidth: reader.doc.htmlImageWidth(at: span.range.location))
             }
             if case .math(let tex) = span.style,
                 NSLocationInRange(span.range.location, r),
@@ -963,7 +963,7 @@ final class Tile: Flipped {
     static func thumbnailWidth(_ width: CGFloat) -> CGFloat {
         min(2400, max(240, ceil(width / 32) * 32))
     }
-    private func imageNotice(_ issue: MediaIssue, value: String, index: Int, owner: ReadingView) -> NSView {
+    private func imageNotice(_ issue: MediaIssue, value: String, index: Int, owner: ReadingView, imageWidth: Int?) -> NSView {
         let s = owner.style
         let url = value.utf8.count <= 16384 ? Paths.resolve(value, relativeTo: owner.doc.source.url) : nil
         // Do not display query strings or credentials for external resources.
@@ -974,7 +974,7 @@ final class Tile: Flipped {
             self.reader?.onShowSource?(self.piece.block)
         }
         let retry = ReadingAction(s.label("重试", "Retry")) { [weak self] in
-            self?.media(value, diagram: false, retry: true, slot: index)
+            self?.media(value, diagram: false, retry: true, slot: index, imageWidth: imageWidth)
         }
         let actions: [ReadingAction]
         switch issue {
@@ -994,7 +994,7 @@ final class Tile: Flipped {
         return ImageNotice(issue: issue, name: label, style: s, width: frame.width, actions: actions)
     }
 
-    private func media(_ value: String, diagram: Bool, retry: Bool = false, slot: Int? = nil) {
+    private func media(_ value: String, diagram: Bool, retry: Bool = false, slot: Int? = nil, imageWidth: Int? = nil) {
         guard let reader else { return }
         let s = reader.style
         let index = slot ?? extras.count
@@ -1027,14 +1027,15 @@ final class Tile: Flipped {
                     preview.load(value, owner: owner, diagram: diagram)
                     present(preview)
                 }
-                let scale = min(1, self.frame.width / image.size.width, 720 / image.size.height)
+                let available = min(self.frame.width, imageWidth.map { CGFloat($0) } ?? self.frame.width)
+                let scale = min(1, available / image.size.width, 720 / image.size.height)
                 b.setFrameSize(NSSize(width: image.size.width * scale, height: image.size.height * scale))
                 b.setAccessibilityLabel(
                     diagram ? "Mermaid " + String(value.prefix(100)) : s.label("放大图片", "Zoom image"))
                 if !diagram { self.placePicture(b, image: image, reader: reader) }
                 self.extras[index] = b
             case .failure(let issue) where !diagram:
-                self.extras[index] = self.imageNotice(issue, value: value, index: index, owner: reader)
+                self.extras[index] = self.imageNotice(issue, value: value, index: index, owner: reader, imageWidth: imageWidth)
             case .failure(let issue):
                 let reason: DiagramIssue
                 if case .diagram(let problem) = issue { reason = problem } else { reason = .service }

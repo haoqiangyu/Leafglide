@@ -64,7 +64,7 @@ In **Avvio e cronologia** puoi ripristinare finestre e pannelli all’avvio, mos
 
 Il caricamento di immagini remote via HTTPS è disattivato di default. Quando le carichi, il server riceve il tuo indirizzo di rete. Per link e immagini locali, autorizza solo la cartella necessaria. **Generali → Revoca accesso alle cartelle** chiude gli alberi delle cartelle e lascia aperti i documenti.
 
-Se sposti un file, scegli **Individua…** e specifica la nuova posizione. Se vedi ancora l’ultima versione leggibile, usa **Copia sorgente** per recuperarla finché rimane in memoria. L’app legge file UTF-8 fino a 32 MiB. Per documenti molto complessi, prova a dividerli in più file.
+Se sposti un file, scegli **Individua…** e specifica la nuova posizione. Se vedi ancora l’ultima versione leggibile, usa **Copia sorgente** per recuperarla finché rimane in memoria. L’app carica i file UTF-8 di grandi dimensioni a sezioni, su richiesta. Per documenti molto complessi, prova a dividerli in più file.
 
 Scegli **Salva con nome…** per salvare una copia dell’ultima versione leggibile.
 

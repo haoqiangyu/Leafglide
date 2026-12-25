@@ -85,13 +85,13 @@ public struct Source {
         checkpoints = source.checkpoints
     }
     public init(_ data: Data, url: URL) throws {
-        guard data.count <= FileReader.maximumBytes else { throw Failure.tooLarge }
+        guard data.count <= FileReader.snapshotBudget else { throw Failure.tooLarge }
         try self.init(data, url: url, digest: Data(SHA256.hash(data: data)))
     }
     init(
         _ data: Data, url: URL, digest: Data, reuse: ValidatedIndex? = nil, cancelled: () -> Bool = { false }
     ) throws {
-        guard data.count <= FileReader.maximumBytes else { throw Failure.tooLarge }
+        guard data.count <= FileReader.snapshotBudget else { throw Failure.tooLarge }
         if cancelled() { throw CancellationError() }
         let raw = data.dropFirst(data.starts(with: [239, 187, 191]) ? 3 : 0)
         guard let str = raw.withUnsafeBytes(strictUTF8), !str.containsByte(0) else { throw Failure.encoding }
@@ -456,6 +456,11 @@ public struct Anchor: Codable, Equatable {
     var bodyRegion: RegionalAnchor? = nil
     var rawRegion: RegionalAnchor? = nil
     var rawBlockOffset: Int? = nil
+
+    public static func streamed(progress: Double) -> Anchor {
+        Anchor(headings: [], fingerprint: 0, offset: 0, context: "", before: nil, after: nil,
+               progress: progress, y: 0)
+    }
 
     public func matchesRevision(of source: Source) -> Bool { digest == source.digest }
 }

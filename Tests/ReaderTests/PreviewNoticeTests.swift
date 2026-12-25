@@ -12,8 +12,8 @@ extension QuickLookTests {
         let output = try FileHandle(forWritingTo: url)
         defer { try? output.close() }
         let previewLimit = 1 << 20
-        XCTAssertEqual(FileReader.maximumBytes, 32 << 20)
-        for size in [previewLimit, previewLimit + 1, FileReader.maximumBytes, FileReader.maximumBytes + 1] {
+        XCTAssertEqual(FileReader.snapshotBudget, 32 << 20)
+        for size in [previewLimit, previewLimit + 1, FileReader.snapshotBudget, FileReader.snapshotBudget + 1] {
             try output.truncate(atOffset: UInt64(size))
             var observed = [Int64]()
             if size == previewLimit {

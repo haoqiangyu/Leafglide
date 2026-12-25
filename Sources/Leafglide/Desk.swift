@@ -1,5 +1,6 @@
 import ReaderCore
 import ReaderRendering
+import ReaderPreview
 import SwiftUI
 import os
 
@@ -42,8 +43,14 @@ final class Desk: NSObject, ObservableObject, NSWindowDelegate {
             updateTabNames()
         }
     }
-    var showsTabs: Bool { tabs.count > 1 || (folder.ref != nil && active.url != nil) }
+    let tabSurfaces = NSHashTable<MoreActions.TabMenu.Surface>.weakObjects()
+    var showsTabs: Bool { tabs.count > 1 || active.url != nil }
     @Published var active = Tab()
+    // The sidebar belongs to the window. A new start tab can still list
+    // documents from sibling tabs, unlike an entirely empty window.
+    var sidebarAvailable: Bool {
+        active.url != nil || folder.ref != nil || tabs.contains { $0.url != nil }
+    }
     @Published var sidebar = true
     // Edge previews accept navigation without reserving reader space or entering the session.
     @Published var sidebarPreview = false
@@ -51,7 +58,22 @@ final class Desk: NSObject, ObservableObject, NSWindowDelegate {
     @Published var sidebarWidth = SidebarWidth.saved {
         didSet { SidebarWidth.saved = sidebarWidth }
     }
-    @Published var files = false
+    @Published private var documentFiles = false
+    @Published private var startFiles = true
+    // A start page has no outline. Show files without overwriting the
+    // document pane selection when switching back to the reader.
+    var files: Bool {
+        get { active.url == nil ? startFiles : documentFiles }
+        set {
+            if active.url == nil { startFiles = newValue }
+            else { documentFiles = newValue }
+        }
+    }
+    func setFolderPane(open: Bool) {
+        documentFiles = open
+        startFiles = true
+    }
+
     @Published var settings = false {
         didSet { if !settings && confirmingHistoryClear { confirmingHistoryClear = false } }
     }
@@ -63,10 +85,14 @@ final class Desk: NSObject, ObservableObject, NSWindowDelegate {
     // Keep the update bar in place through successive reads. Only a
     // verified revision can be applied, reviewed or reused by another desk.
     private enum Update {
-        case current, checking, ready(Snapshot, stamp: Stamp, preserve: Bool)
+        case current, checking, ready(Snapshot, stamp: Stamp, preserve: Bool), stream(StreamDocument)
     }
     @Published private var update = Update.current
-    var pending: Bool { if case .ready = update { return true }; return false }
+    var pendingRevision: UUID? {
+        if case .stream(let document) = update { return document.id }
+        return staged?.revision
+    }
+    var pending: Bool { pendingRevision != nil }
     var checkingUpdate: Bool { if case .checking = update { return true }; return false }
     var showsUpdate: Bool { if case .current = update { return false }; return true }
     var staged: Snapshot? {
@@ -125,6 +151,8 @@ final class Desk: NSObject, ObservableObject, NSWindowDelegate {
     var toast: String { notice?.text ?? "" }
     private var pendingDocumentAction: ((Desk) -> Void)?
     @Published var doc: Snapshot?
+    @Published private(set) var stream: StreamDocument?
+    var displayedURL: URL? { doc?.source.url ?? stream?.url }
     @Published var find = false
     var searchOrder = SearchOrder()
     @Published var focusRequest = 0 {
@@ -283,21 +311,24 @@ final class Desk: NSObject, ObservableObject, NSWindowDelegate {
     @discardableResult
     private func applyIfReady() -> Bool {
         guard !busy else { return false }
-        return applyPendingUpdate(staged?.revision)
+        return applyPendingUpdate(pendingRevision)
     }
 
     // A second save may already be on disk inside FileWatch's coalescing
     // interval. Validate once at release, never per drag event or frame.
     @discardableResult
     func applyPendingUpdate(_ revision: UUID?) -> Bool {
-        guard case .ready(let staged, let stamp, _) = update, staged.revision == revision,
-            !copying, parseJob == nil else { return false }
-        guard stamp == Stamp(staged.source.url) else {
+        guard let revision, revision == pendingRevision, !copying, parseJob == nil else { return false }
+        switch update {
+        case .ready(let snapshot, let stamp, _) where stamp == Stamp(snapshot.source.url):
+            commit(snapshot)
+        case .stream(let document) where document.page.stamp == Stamp(document.url):
+            commitStream(document)
+        default:
             supersedePending()
             if let watch { watch.recheck() } else { load() }
             return false
         }
-        commit(staged)
         return true
     }
     var watch: FileWatch?
@@ -344,7 +375,7 @@ final class Desk: NSObject, ObservableObject, NSWindowDelegate {
         sidebar = session.sidebar
         if let root = session.folder {
             folder.open(root)
-            files = session.places.isEmpty
+            documentFiles = session.places.isEmpty
         }
         // Publish once so didSet computes the directory hints just once,
         // even when restoring a selected start page among document tabs.
@@ -371,6 +402,7 @@ final class Desk: NSObject, ObservableObject, NSWindowDelegate {
         ReadingView.forgetDiagramFailures(
             tabs.lazy.compactMap(\.url), keeping: peers.flatMap { $0.tabs.lazy.compactMap(\.url) })
         forgetClosed()
+        library.captureFolder(session)
         folder.close()
         app.desks.removeAll { $0 === self }
         app.refreshDocumentSearches()
@@ -398,7 +430,8 @@ final class Desk: NSObject, ObservableObject, NSWindowDelegate {
         hide = nil
         notice = nil
         Transfer.shared.cancel(for: self)
-        if let place = active.place, place.ref.url == doc?.source.url { library.remember(place) }
+        if let place = active.place, place.ref.url == displayedURL { library.remember(place) }
+        if stream != nil { stream = nil }
         if retainForSwitch, tabs.contains(where: { $0 === active }), let doc, active.url == doc.source.url {
             rememberMatch()
             active.savedSelection = reader.savedSelection(preserve: parsedBreaks) ?? reader.parkedSelection
@@ -462,6 +495,7 @@ final class Desk: NSObject, ObservableObject, NSWindowDelegate {
     }
     func open(_ ref: Reference, matching tab: Tab?) {
         if let tab {
+            tab.place?.inFolder = nil
             // An explicit open can restore access after a bookmark expires.
             if tab === active, !startup, canLocate, let old = tab.url {
                 var candidate = ref
@@ -472,6 +506,9 @@ final class Desk: NSObject, ObservableObject, NSWindowDelegate {
             // Opening another hard link must not redirect the live reader,
             // watcher and future session to a different directory.
             if tab.url == ref.url && ref.bookmark != nil { tab.place?.ref = ref }
+            if tab === active, displayedURL != nil, error.isEmpty, let current = tab.place?.ref {
+                recordVisit(current)
+            }
             activate(tab, force: startup || (tab === active && !error.isEmpty))
             return
         }
@@ -484,6 +521,7 @@ final class Desk: NSObject, ObservableObject, NSWindowDelegate {
         activate(tab)
     }
     func newTab() {
+        if showingResults { sidebar = true }
         let tab = Tab()
         tabs.append(tab)
         activate(tab)
@@ -548,6 +586,7 @@ final class Desk: NSObject, ObservableObject, NSWindowDelegate {
         folder.changingDocument()
         stop(switchingTo: tab)
         startup = false
+        if tab.url == nil && !startFiles { startFiles = true }
         active = tab
         target = fragment
         loading = false
@@ -772,6 +811,9 @@ final class Desk: NSObject, ObservableObject, NSWindowDelegate {
         #endif
         let op = BlockOperation()
         let prepareSource = source
+        let fraction = active.place?.anchor?.progress ?? 0
+        let language = library.language
+        let width = max(1, reader.scrollView.contentSize.width - 62)
         let sameSource = doc?.source.url == url && parsedBreaks == preserve
         let old = reparse || manual || !sameSource ? nil : doc?.source.digest
         let refreshing = old != nil && !opening && replacement == nil
@@ -779,7 +821,7 @@ final class Desk: NSObject, ObservableObject, NSWindowDelegate {
         let returning = doc == nil && replacement == nil ? active.displayedRevision : nil
         let removed = replacement == nil && watch?.itemWasRemoved == true
         let previousSize = doc?.source.size ?? 0
-        let nonempty = previousSize > 0
+        let nonempty = previousSize > 0 || stream != nil
         parseJob = op
         userInitiatedRead = manual || opening
         reloadAgain = false
@@ -813,6 +855,7 @@ final class Desk: NSObject, ObservableObject, NSWindowDelegate {
                 return try MarkdownAdapter.parse(s, preserveBreaks: preserve, cancelled: { op.isCancelled })
             }
             var version: Stamp?
+            var preparedStream: StreamDocument?
             let result = Result<Snapshot?, Error> {
                 // After a confirmed move or deletion the sandbox can report EPERM
                 // for the old path. A restored file or atomic replacement still wins.
@@ -820,15 +863,15 @@ final class Desk: NSObject, ObservableObject, NSWindowDelegate {
                 var source: Source?
                 for i in 0..<5 {
                     if op.isCancelled { throw CancellationError() }
+                    var bytes = 0
                     do {
-
                         #if LEAF_BENCH
                             PipelineClock.mark("reading")
                         #endif
                         let revision = try FileReader.readRevision(
                             url, matching: old, alternate: candidate.snapshot?.source.digest,
                             reusable: Set(candidate.peers.keys), packed: candidate.packet,
-                            comparing: candidate.references, cancelled: { op.isCancelled })
+                            comparing: candidate.references, onOversize: { bytes = Int($0) }, cancelled: { op.isCancelled })
                         // Locate can select a newer revision. Save As must reopen the bytes we wrote.
                         if let expected = replacement?.savedDigest, revision.digest != expected {
                             throw Failure.unstable
@@ -845,6 +888,16 @@ final class Desk: NSObject, ObservableObject, NSWindowDelegate {
                         candidate.releaseModels()
                         source = revision.source
                         break
+                    } catch Failure.tooLarge where bytes > 0 {
+                        guard replacement?.savedDigest == nil else { throw Failure.unstable }
+                        do {
+                            let page = try LeafglidePreview.prepareStream(
+                                url, bytes: bytes, progress: fraction, source: prepareSource,
+                                language: language, op: op, width: width)
+                            version = page.stamp
+                            preparedStream = StreamDocument(url: url, page: page, language: language)
+                            return nil
+                        } catch Failure.unstable where i < 4 { continue }
                     } catch Failure.unstable where i < 4 { Thread.sleep(forTimeInterval: 0.04) }
                 }
                 guard let s = source else { throw Failure.unstable }
@@ -857,6 +910,7 @@ final class Desk: NSObject, ObservableObject, NSWindowDelegate {
                 candidate.packet = nil
                 return try parse(s, refreshing: refreshing)
             }
+            let streamed = preparedStream
             // Disk always wins. Only a failed reactivation of the same tab
             // may consult its last displayed revision. Never publish a cached
             // model from a different window merely because its URL matches.
@@ -919,6 +973,12 @@ final class Desk: NSObject, ObservableObject, NSWindowDelegate {
                         if queued { self.load() }
                         return
                     }
+                    if current, let streamed {
+                        self.adoptReplacement(from: original, replacement: replacement)
+                        self.commitStream(streamed)
+                        self.notify(L("文件已重新连接", "File reconnected"))
+                        return
+                    }
                     guard current, case .success(.some(let snapshot)) = result else {
                         let failure: Error
                         if case .failure(let e) = result { failure = e } else { failure = Failure.unstable }
@@ -960,7 +1020,15 @@ final class Desk: NSObject, ObservableObject, NSWindowDelegate {
                 case .success(let snapshot):
                     self.accessIssue = nil
                     self.problem = nil
-                    if let snapshot {
+                    if let streamed {
+                        if self.doc != nil && (self.busy || self.copying) && !manual {
+                            self.lastChanges = nil
+                            self.review = nil
+                            self.update = .stream(streamed)
+                        } else {
+                            self.commitStream(streamed)
+                        }
+                    } else if let snapshot {
                         if snapshot.source.size == 0 && nonempty && !manual && !confirmed {
                             // A truncate followed by a write is common. Leave the sole
                             // parser free while waiting, then read from disk again.
@@ -1024,11 +1092,10 @@ final class Desk: NSObject, ObservableObject, NSWindowDelegate {
         parseJob = nil
         loading = false
         reloadAgain = false
-        if doc == nil { problem = .cancelled }
+        if displayedURL == nil { problem = .cancelled }
     }
     func reason(_ e: Error) -> String {
         switch e as? Failure {
-        case .tooLarge: return L("文档超过 32 MiB，请使用外部编辑器打开", "Over 32 MiB. Open in another editor.")
         case .encoding: return L("无法读取编码，请使用 UTF-8", "Unsupported encoding. Use UTF-8.")
         case .parser: return L("无法完成解析，请重试或用外部编辑器打开", "Parsing failed. Retry or open in an external editor.")
         case .complexity: return L("文档结构过于复杂", "Document exceeds structural limits")
@@ -1038,7 +1105,7 @@ final class Desk: NSObject, ObservableObject, NSWindowDelegate {
         default: return L("无法读取文件", "Cannot read file")
         }
     }
-    private func finishRecovery(from old: URL, replacement: Replacement, snapshot: Snapshot, preserve: Bool) {
+    private func adoptReplacement(from old: URL, replacement: Replacement) {
         let lease = replacement.lease
         let savedCopy = replacement.savedDigest != nil
         if savedCopy, let anchor = reader.visibleAnchor { active.place?.anchor = anchor }
@@ -1053,11 +1120,77 @@ final class Desk: NSObject, ObservableObject, NSWindowDelegate {
         observe(lease.url)
         accessIssue = nil
         problem = nil
+    }
+    private func finishRecovery(from old: URL, replacement: Replacement, snapshot: Snapshot, preserve: Bool) {
+        adoptReplacement(from: old, replacement: replacement)
+        let savedCopy = replacement.savedDigest != nil
         parsedBreaks = preserve
         commit(snapshot, reconnected: true)
         if !savedCopy { notify(L("文件已重新连接", "File reconnected")) }
     }
+    private func commitStream(_ document: StreamDocument) {
+        let first = displayedURL == nil
+        if showsUpdate { update = .current }
+        if doc != nil {
+            reader.closeDocument()
+            ReadingView.detachedReader(releaseIdle: false)
+            doc = nil
+            headerReader = nil
+            lastChanges = nil
+            review = nil
+            refreshOutline()
+            displayedHeading = nil
+            headingIndex = nil
+        }
+        pendingDocumentAction = nil
+        target = nil
+        searchJob?.cancel()
+        searchJob = nil
+        pendingSearch = nil
+        searching = false
+        hits = []
+        find = false
+        active.find = false
+        active.follow = false
+        active.displayedRevision = nil
+        active.displayedDigest = nil
+        active.savedSelection = nil
+        active.headerSelection = nil
+        SnapshotCache.shared.remove(document.url, for: active.id)
+        stream = document
+        if first, let ref = active.place?.ref { recordVisit(ref) }
+        library.save()
+    }
+
+    func streamPosition(_ fraction: Double, id: UUID) {
+        guard stream?.id == id else { return }
+        let percent = Int(fraction * 100)
+        guard active.place?.anchor?.progress != fraction || active.place?.percent != percent || progress != percent
+        else { return }
+        active.place?.anchor = .streamed(progress: fraction)
+        active.place?.percent = percent
+        library.save()
+        if progress != percent {
+            DispatchQueue.main.async { [weak self] in
+                guard let self, self.stream?.id == id else { return }
+                self.progress = self.active.place?.percent ?? 0
+            }
+        }
+    }
+
+    func streamFailed(_ failure: Failure, id: UUID) {
+        guard stream?.id == id else { return }
+        if failure == .unstable {
+            load()
+        } else {
+            stream = nil
+            accessIssue = failure
+            problem = .reading(failure)
+        }
+    }
+
     func commit(_ snapshot: Snapshot, reconnected: Bool = false) {
+        if stream != nil { stream = nil }
         var outlineTarget: Int?
         if let previous = doc {
             let table = (window?.firstResponder as? OutlineTable) ?? (jump?.origin?.control as? OutlineTable)
@@ -1123,7 +1256,7 @@ final class Desk: NSObject, ObservableObject, NSWindowDelegate {
         if first {
             if accessIssue == nil {
                 SnapshotCache.shared.removeRecovery(for: active.id)
-                if let ref = active.place?.ref { library.note(ref) }
+                if let ref = active.place?.ref { recordVisit(ref) }
             } else {
                 SnapshotCache.shared.remove(snapshot.source.url, for: active.id)
             }
@@ -1321,6 +1454,11 @@ final class Desk: NSObject, ObservableObject, NSWindowDelegate {
         outlineFocus = UUID()
     }
     func toggleMode() {
+        if stream != nil {
+            active.place?.source.toggle()
+            load(reparse: true)
+            return
+        }
         guard doc != nil else { return }
         rememberMatch()
         prepareModeChange()
@@ -1667,6 +1805,7 @@ final class Desk: NSObject, ObservableObject, NSWindowDelegate {
             active.savedSelection = nil
             active.headerSelection = nil
             active.place = start
+            if stream != nil { load(reparse: true) }
         } else {
             go(to: start, from: here)
         }

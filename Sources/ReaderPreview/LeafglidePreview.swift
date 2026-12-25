@@ -1,5 +1,4 @@
 import AppKit
-import QuickLookUI
 import ReaderCore
 import os
 
@@ -16,8 +15,7 @@ private final class PreviewPanel: NSView {
     }
 }
 
-@objc(LeafglidePreview)
-final class LeafglidePreview: NSViewController, QLPreviewingController {
+open class LeafglidePreview: NSViewController {
     private let text = PreviewTextView(usingTextLayoutManager: true)
     let previewFile = PreviewFile(language: ReaderLanguage.system)
     private var retryURL: URL?
@@ -75,7 +73,7 @@ final class LeafglidePreview: NSViewController, QLPreviewingController {
         text.textContainer?.widthTracksTextView = true
         text.frame = NSRect(origin: .zero, size: scroll.contentSize)
     }
-    override func loadView() {
+    public override func loadView() {
         let initialSize = NSSize(width: 1060, height: 820)
         scroll.frame = NSRect(origin: .zero, size: initialSize)
         configure(text)
@@ -102,28 +100,65 @@ final class LeafglidePreview: NSViewController, QLPreviewingController {
             preferredContentSize = initialSize
         }
     }
-    override func viewWillDisappear() {
+    public override func viewDidLayout() {
+        super.viewDidLayout()
+        // SwiftUI can attach the prepared controller before proposing its
+        // final size. A resize need not change the clip's scroll origin.
+        stream?.changed()
+    }
+
+    public override func viewWillDisappear() {
         cancel()
         super.viewWillDisappear()
     }
-    override func viewDidDisappear() {
+    public override func viewDidDisappear() {
         super.viewDidDisappear()
         // The host can keep this controller alive after the transition or
         // start another preview during it. Only clear the retired document.
         if operation == nil { resetDocument() }
     }
-    private struct Prepared {
+    package struct Prepared {
+        var index = 0
+        var progress = 0.0
+        var rawMode = false
         let layout: PreviewLayout
-        var stamp: Stamp?
+        package var stamp: Stamp?
         var count = 0
         var totalBytes = 0
         var measured: NSSize?
         var source = false
         var notice: PreviewNotice?
+        var failure: Failure?
+    }
+
+    // Prepare the requested viewport on the app's normal read lane before
+    // replacing any live document. Subsequent requests pin the same revision.
+    package nonisolated static func prepareStream(
+        _ url: URL, bytes: Int, progress: Double, source: Bool, language: ReaderLanguage, op: BlockOperation,
+        width: CGFloat
+    ) throws -> Prepared {
+        let fraction = min(1, max(0, progress))
+        let index = min(PreviewSlice.sliceCount(bytes: bytes) - 1,
+                        Int(fraction * Double(bytes) / Double(PreviewSlice.strideBytes)))
+        var page = try prepare(url, page: index, matching: nil, language: language, op: op, width: width, raw: source)
+        guard page.totalBytes == bytes else { throw Failure.unstable }
+        page.progress = fraction
+        page.index = index
+        page.rawMode = source
+        page.measured = page.layout.measure(contentWidth: width)
+        return page
+    }
+
+    package var onProgress: ((Double) -> Void)?
+    package var onFailure: ((Failure) -> Void)?
+
+    package func display(_ page: Prepared, url: URL, language: ReaderLanguage) {
+        _ = view
+        present(page, url: url, language: language)
     }
 
     private nonisolated static func prepare(
-        _ url: URL, page: Int?, matching: Stamp?, language: ReaderLanguage, op: BlockOperation, width: CGFloat
+        _ url: URL, page: Int?, matching: Stamp?, language: ReaderLanguage, op: BlockOperation, width: CGFloat, raw: Bool = false
     ) throws -> Prepared {
         func check() -> Bool { op.isCancelled }
         func render(_ source: Source, section: Bool = false) throws -> PreviewLayout {
@@ -149,7 +184,7 @@ final class LeafglidePreview: NSViewController, QLPreviewingController {
         }
         let slice = try PreviewSlice.read(url, index: page ?? 0, matching: matching, cancelled: check)
         do {
-            guard !slice.splitsLine else { throw Failure.complexity }
+            guard !raw, !slice.splitsLine else { throw Failure.complexity }
             let source = try Source(slice.bytes, url: url)
             guard source.lineOffsets.count <= 6000, source.lineLengthBound <= 16 << 10 else {
                 throw Failure.complexity
@@ -172,7 +207,8 @@ final class LeafglidePreview: NSViewController, QLPreviewingController {
         }
     }
 
-    func preparePreviewOfFile(at url: URL, completionHandler handler: @escaping (Error?) -> Void) {
+    @objc(preparePreviewOfFileAtURL:completionHandler:)
+    public func preparePreviewOfFile(at url: URL, completionHandler handler: @escaping (Error?) -> Void) {
         _ = view
         cancel()
         resetDocument()
@@ -189,7 +225,7 @@ final class LeafglidePreview: NSViewController, QLPreviewingController {
         text.reset()
     }
 
-    private func fetch(_ index: Int?, url: URL, stamp: Stamp, language: ReaderLanguage) {
+    private func fetch(_ index: Int?, url: URL, stamp: Stamp, language: ReaderLanguage, raw: Bool) {
         pendingRead?.cancel()
         pendingRead = nil
         guard let index, let stream else { return }
@@ -198,12 +234,15 @@ final class LeafglidePreview: NSViewController, QLPreviewingController {
         let width = max(1, scroll.contentSize.width - 62)
         op.addExecutionBlock { [weak self, weak op, weak stream] in
             guard let op, !op.isCancelled else { return }
-            let result = Self.result(url, page: index, matching: stamp, language: language, op: op, width: width)
+            let result = Self.result(url, page: index, matching: stamp, language: language, op: op, width: width, raw: raw)
             DispatchQueue.main.async { [weak self, weak stream] in
                 guard let self, let stream, self.stream === stream, self.pendingRead === op, !op.isCancelled
                 else { return }
                 self.pendingRead = nil
-                if result.notice != nil {
+                if let failure = result.failure, let report = self.onFailure {
+                    stream.stop()
+                    report(failure)
+                } else if result.notice != nil {
                     self.resetDocument()
                     self.present(result, url: url, language: language)
                 } else {
@@ -219,17 +258,17 @@ final class LeafglidePreview: NSViewController, QLPreviewingController {
     }
 
     private nonisolated static func result(
-        _ url: URL, page: Int?, matching: Stamp?, language: ReaderLanguage, op: BlockOperation, width: CGFloat
+        _ url: URL, page: Int?, matching: Stamp?, language: ReaderLanguage, op: BlockOperation, width: CGFloat, raw: Bool = false
     ) -> Prepared {
         do {
-            var result = try prepare(url, page: page, matching: matching, language: language, op: op, width: width)
+            var result = try prepare(url, page: page, matching: matching, language: language, op: op, width: width, raw: raw)
             if result.count > 1, !op.isCancelled {
                 result.measured = autoreleasepool { result.layout.measure(contentWidth: width) }
             }
             return result
         } catch {
             let reason = PreviewNotice(error, language: language)
-            return Prepared(layout: PreviewLayout(message: reason.display), notice: reason)
+            return Prepared(layout: PreviewLayout(message: reason.display), notice: reason, failure: error as? Failure ?? .unreadable)
         }
     }
 
@@ -241,8 +280,11 @@ final class LeafglidePreview: NSViewController, QLPreviewingController {
         if let stamp = result.stamp, result.count > 1 {
             let flow = PreviewStream(scroll: scroll, count: result.count, totalBytes: result.totalBytes)
             stream = flow
-            flow.request = { [weak self] in self?.fetch($0, url: url, stamp: stamp, language: language) }
-            flow.insert(result.layout, at: 0, measured: result.measured) { text }
+            flow.onProgress = onProgress
+            flow.request = { [weak self, raw = result.rawMode] in
+                self?.fetch($0, url: url, stamp: stamp, language: language, raw: raw)
+            }
+            flow.insert(result.layout, at: result.index, measured: result.measured, initialProgress: result.progress) { text }
         } else {
             text.present(result.layout, notice: result.notice, retry: previewFile.retry)
             text.textLayoutManager?.ensureLayout(for: text.visibleRect)

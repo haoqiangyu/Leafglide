@@ -38,6 +38,9 @@ extension App {
 
 extension App: NSMenuItemValidation {
     func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
+        if let url = menuItem.representedObject as? URL {
+            return Library.shared.recentFolders.contains { $0.root.url == url }
+        }
         if let ref = menuItem.representedObject as? Reference {
             return Library.shared.recent.contains { $0.url == ref.url }
         }
@@ -81,7 +84,7 @@ extension App: NSMenuItemValidation {
         }
         switch key {
         case "window", "notices": return true
-        case "clear": return !Library.shared.recent.isEmpty
+        case "clear": return Library.shared.hasRecent
         case "forgetEditor": return Library.shared.editor != nil
         case "close": return desk != nil || NSApp.keyWindow != nil
         case "plus": return Library.shared.options.size < 28
@@ -93,7 +96,7 @@ extension App: NSMenuItemValidation {
         switch key {
         case "guide": return Library.shared.language.guide != nil
         case "settings", "defaults", "tab", "open", "folder": return true
-        case "recentSearch": return !Library.shared.recent.isEmpty
+        case "recentSearch": return Library.shared.hasRecentFiles
         default: break
         }
         guard let desk else { return false }
@@ -106,7 +109,7 @@ extension App: NSMenuItemValidation {
         case "changes": return desk.visibleChanges != nil
         case "duplicate", "reveal", "refresh": return desk.active.url != nil
         case "editor", "chooseEditor": return desk.active.url != nil && desk.editorRequest == nil
-        case "side", "outlinePane", "filesPane": return desk.active.url != nil || desk.folder.ref != nil
+        case "side", "outlinePane", "filesPane": return desk.sidebarAvailable
         case "nextTab", "prevTab", "tabSearch": return desk.tabs.count > 1
         case "reopenTab": return desk.canReopen
         case "back": return !desk.active.back.isEmpty
@@ -117,7 +120,8 @@ extension App: NSMenuItemValidation {
             return desk.doc?.headings.indices.contains(index) == true
         case "all": return desk.doc.map { desk.source ? !$0.source.text.isEmpty : $0.body.length > 0 } ?? false
         case "findSelection": return desk.canFindSelection
-        case "raw", "follow", "find", "source", "sourceLine": return desk.doc != nil
+        case "source": return desk.displayedURL != nil
+        case "raw", "follow", "find", "sourceLine": return desk.doc != nil
         default: return false
         }
     }

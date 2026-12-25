@@ -41,3 +41,25 @@ English and Simplified Chinese are paired in the Swift sources. If you change an
 请保留快捷键、拼接处的空格和 `{0}`、`{1}` 等占位符。占位符可以按语序调整。语言代码支持 `zh-Hant` 这样的文字变体，系统会判断书写方向。快速查看与阅读器共用译文，跟随系统语言。
 
 已发布的语言编号用于保存用户偏好，请勿改动。若两个 PR 同时占用同一新编号，合并最新代码后只为新增语言分配下一个空闲编号，再运行 `sync`。简体中文与英文文案在 Swift 源码中成对维护，修改英文键后请同步并迁移已有译文。
+
+## Building and testing
+
+The default build targets your Mac and uses local signing. Run these commands from the repository root for a universal build, bundle verification, XCTest and a release rehearsal. The rehearsal uses simulated signing and notarization services.
+
+```sh
+LEAF_UNIVERSAL=1 Scripts/build.sh
+python3 -B Scripts/verify_bundle.py dist/Leafglide.app
+Scripts/test.sh
+python3 -B Benchmarks/release_staging.py --check
+```
+
+## 构建与测试
+
+默认构建适用于当前 Mac，使用本地签名。在仓库根目录依次运行以下命令，可构建通用版、验证应用包、生成压力样本并运行 Release 配置下的 XCTest，最后模拟签名和公证流程。
+
+```sh
+LEAF_UNIVERSAL=1 Scripts/build.sh
+python3 -B Scripts/verify_bundle.py dist/Leafglide.app
+Scripts/test.sh
+python3 -B Benchmarks/release_staging.py --check
+```

@@ -13,7 +13,7 @@ extension Desk {
         if tabs.count > 1 { presentNavigation(.tabs) }
     }
     func openRecentSearch() {
-        if !library.recent.isEmpty { presentNavigation(.recent) }
+        if library.hasRecentFiles { presentNavigation(.recent) }
     }
     func openJumpHistory(_ filter: JumpSession.HistoryFilter = .all) {
         guard active.hasJumpHistory, (window?.firstResponder as? NSTextView)?.hasMarkedText() != true else { return }
@@ -113,7 +113,7 @@ final class JumpSession: ObservableObject {
             filteredHistory = history
             historyVersion = desk.active.historyVersion
         case .recent:
-            recentURLs = desk.library.recent.map(\.url)
+            recentURLs = desk.library.searchableFiles.map(\.url)
             parents = Paths.tabParents(recentURLs)
         case .tabs:
             rows = desk.tabLabels
@@ -200,7 +200,7 @@ final class JumpSession: ObservableObject {
     }
     func refreshRecent() {
         guard scope == .recent, let desk = current else { return }
-        let urls = desk.library.recent.map(\.url)
+        let urls = desk.library.searchableFiles.map(\.url)
         guard urls != recentURLs else { return }
         let selected = searching ? nil : recentResult(selection)?.url
         recentURLs = urls
@@ -341,10 +341,13 @@ final class JumpSession: ObservableObject {
             return
         }
         if scope == .recent {
-            guard let entry = recentResult(selection),
-                let ref = desk.library.recent.first(where: { $0.url == entry.url }) else { return }
+            guard let entry = recentResult(selection) else { return }
             dismiss(restore: true)
-            app.recent(ref, in: desk)
+            if let ref = desk.library.recent.first(where: { $0.url == entry.url }) {
+                app.recent(ref, in: desk)
+            } else if let folder = desk.library.recentFolders.first(where: { $0.visits.contains { $0.url == entry.url } }) {
+                app.recentFolder(folder.root.url, in: desk, selecting: entry.url)
+            }
             return
         }
         guard let row = tabResult(selection), let dest = desk.tabs.first(where: { $0.id == row.label.id })

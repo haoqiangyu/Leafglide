@@ -140,7 +140,7 @@ extension Desk {
         SnapshotCache.shared.remove(old, for: active.id)
         if ref.url != old { SnapshotCache.shared.remove(ref.url, for: active.id) }
         if savedCopy && accessIssue != .missing {
-            library.note(ref)
+            recordVisit(ref)
         } else {
             library.moved(old, to: ref)
         }

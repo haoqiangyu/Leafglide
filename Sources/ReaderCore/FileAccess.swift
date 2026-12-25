@@ -176,7 +176,8 @@ extension Source {
     }
 }
 public enum FileReader {
-    public static let maximumBytes = 32 << 20
+    /// Budget for a whole-document snapshot. Larger files use PreviewSlice.
+    public static let snapshotBudget = 32 << 20
 
     fileprivate static func readExactly(
         _ descriptor: Int32, at start: Int, into buffer: UnsafeMutableRawBufferPointer
@@ -190,7 +191,7 @@ public enum FileReader {
             offset += n
         }
     }
-    public static func read(_ url: URL, limit: Int = maximumBytes) throws -> Source {
+    public static func read(_ url: URL, limit: Int = snapshotBudget) throws -> Source {
         guard let source = try readRevision(url, limit: limit, matching: nil).source else {
             throw Failure.unstable
         }
@@ -199,7 +200,7 @@ public enum FileReader {
     // A metadata change or atomic replacement can preserve the entire file.
     // Check bytes before allocating text, line offsets and UTF-16 checkpoints.
     public static func readRevision(
-        _ url: URL, limit: Int = maximumBytes, matching: Data?, alternate: Data? = nil, reusable: Set<Data> = [],
+        _ url: URL, limit: Int = snapshotBudget, matching: Data?, alternate: Data? = nil, reusable: Set<Data> = [],
         packed: PackedSnapshot? = nil, comparing: [Source.ByteReference] = [],
         onOversize: (Int64) -> Void = { _ in }, cancelled: () -> Bool = { false }
     )
@@ -305,7 +306,7 @@ public enum FileReader {
             // second race must wait for the watcher, just like a rewrite.
             for _ in 0..<2 {
                 guard let before = Stamp(file), before.regular, before.size > source.size,
-                    before.size <= maximumBytes, !cancelled(), let handle = try? FileHandle(forReadingFrom: file)
+                    before.size <= snapshotBudget, !cancelled(), let handle = try? FileHandle(forReadingFrom: file)
                 else { return }
                 defer { try? handle.close() }
                 let fd = handle.fileDescriptor
@@ -547,12 +548,16 @@ public struct PreviewSlice {
     public let raw: String
     public let splitsLine: Bool
 
+    public static func sliceCount(bytes: Int) -> Int {
+        // Merge a very short tail, without rounding a huge sparse file up.
+        max(1, 1 + (bytes - 2 * margin - 1) / strideBytes)
+    }
+
     fileprivate init(_ handle: FileHandle, stamp: Stamp, index: Int, cancelled: () -> Bool) throws {
         let size = Int(stamp.size)
         let step = Self.strideBytes
         let margin = Self.margin
-        // Merge a very short tail. Avoid overflowing even for huge sparse files.
-        let count = max(1, 1 + (size - 2 * margin - 1) / step)
+        let count = Self.sliceCount(bytes: size)
         guard (0..<count).contains(index) else { throw Failure.unstable }
         let base = index * step
         let start = max(0, base - margin - 8)

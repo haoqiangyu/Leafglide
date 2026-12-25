@@ -64,7 +64,7 @@ Onder **Start en geschiedenis** kun je vensters en tabbladen herstellen, de star
 
 Externe afbeeldingen via HTTPS worden standaard niet geladen. Als je ze laadt, ontvangt de server je netwerkadres. Geef voor lokale links en afbeeldingen alleen toegang tot de benodigde map. Met **Algemeen → Trek maprechten in** sluit je de mapstructuren en houd je de documenten open.
 
-Kies **Zoek bestand…** als je een bestand hebt verplaatst en geef de nieuwe locatie op. Zie je de laatste leesbare versie nog? Gebruik **Kopieer bron** om die te bewaren zolang hij nog in het geheugen staat. De app leest UTF-8-bestanden tot 32 MiB. Splits zeer complexe documenten zo nodig op in kleinere bestanden.
+Kies **Zoek bestand…** als je een bestand hebt verplaatst en geef de nieuwe locatie op. Zie je de laatste leesbare versie nog? Gebruik **Kopieer bron** om die te bewaren zolang hij nog in het geheugen staat. De app laadt grote UTF-8-bestanden zo nodig in delen. Splits zeer complexe documenten zo nodig op in kleinere bestanden.
 
 Kies **Bewaar als…** om een kopie van de laatste leesbare versie te bewaren.
 

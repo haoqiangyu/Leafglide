@@ -74,4 +74,4 @@ Tipset på startsidan visas bara om en annan app är förvald för `.md`-filer. 
 
 Välj **Leafglide → Förvald app och Överblick…** och sedan **Ange som förvald** för att öppna Markdown-filer i Leafglide. Under **Ange per filändelse** kan du välja en annan app för varje grupp av filändelser. Välj **Inställningar för Överblick…** och aktivera Leafglide under Överblick i Systeminställningar.
 
-Markera en fil i Finder och tryck på mellanslag. Överblick använder systemets språk. Om du har flera tillägg för Markdown kan macOS välja ett annat. Stora filer läses in i delar och rullningsläget är ungefärligt. Formler och diagram visas som källkod. Själva appen läser UTF-8-filer upp till 32 MiB. Komplexa dokument kan också nå en strukturgräns.
+Markera en fil i Finder och tryck på mellanslag. Överblick använder systemets språk. Om du har flera tillägg för Markdown kan macOS välja ett annat. Stora filer läses in i delar och rullningsläget är ungefärligt. Formler och diagram visas som källkod. Appen läser in stora UTF-8-filer i delar efter behov. Komplexa dokument kan också nå en strukturgräns.

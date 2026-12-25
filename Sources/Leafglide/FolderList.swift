@@ -214,6 +214,15 @@ final class FolderTable: NSTableView, NSTableViewDataSource, NSTableViewDelegate
         defer { trackedVersion = nil }
         super.mouseDown(with: event)
     }
+    override func scrollRowToVisible(_ row: Int) {
+        // AppKit tries to fully expose a partially visible row during mouseDown.
+        if trackedVersion != nil && rows(in: visibleRect).contains(row) { return }
+        super.scrollRowToVisible(row)
+    }
+    override func autoscroll(with event: NSEvent) -> Bool {
+        // Edge scrolling should start on drag, not on the initial press.
+        event.type != .leftMouseDown && super.autoscroll(with: event)
+    }
     @objc func chooseRow() {
         desk?.openEntry(clickedRow, version: trackedVersion ?? version)
     }
@@ -314,6 +323,7 @@ struct FolderList: NSViewRepresentable {
             let started = DispatchTime.now().uptimeNanoseconds
             defer { FolderTiming.table += DispatchTime.now().uptimeNanoseconds - started }
         #endif
+        let previousSelection = table.selectedRow
         let reveal =
             table.desk !== desk || table.active != active || table.cursor != cursor
             || table.filter != tree.displayedFilter
@@ -332,8 +342,10 @@ struct FolderList: NSViewRepresentable {
         }
         let row = cursor ?? active.flatMap(tree.indexOfEntry)
         if let row, tree.rows.indices.contains(row) {
+            // A click has already selected the row before SwiftUI mirrors it back.
+            let selectedInView = previousSelection == row && table.rows(in: table.visibleRect).contains(row)
             table.selectRowIndexes(IndexSet(integer: row), byExtendingSelection: false)
-            if reveal { table.scrollRowToVisible(row) }
+            if reveal && !selectedInView { table.scrollRowToVisible(row) }
         } else {
             table.deselectAll(nil)
             if reset { table.scroll(.zero) }

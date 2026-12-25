@@ -31,14 +31,6 @@ struct Options: Codable, Equatable {
     var font = ""
     var wrap = false, preserve = false, hidden = false, remote = false
 }
-struct Place: Codable {
-    var ref: Reference
-    var anchor: ReaderCore.Anchor? = nil
-    var folds = Set<Int>()
-    var source = false
-    var percent: Int? = nil
-}
-
 // Keep bookmarks in the recent list and open sessions only. The reading
 // history needs no access grants and never stores a second copy of an anchor.
 private struct ReadingRecord: Codable {
@@ -64,6 +56,27 @@ private struct Archive: Codable {
     var launchMode: LaunchMode?
     var editor: ExternalEditor?
     var recent = [Reference]()
+    var folders: [RecentFolder]? = []
+
+    // v1 only associated files with a folder in restored windows. Don't
+    // guess a project for other files based solely on their parent directory.
+    mutating func migrateFolders() {
+        guard folders == nil else { return }
+        folders = []
+        var members = Set<String>()
+        for window in windows where (folders?.count ?? 0) < 30 {
+            guard let root = window.folder else { continue }
+            var history = RecentFolder(root)
+            guard folders?.contains(where: { $0.id == history.id }) == false else { continue }
+            history.snapshot(window.places, active: window.startPage == nil ? window.active : nil)
+            let paths = Set(history.tabs.map { Paths.displayPath($0.ref.url) })
+            history.note(recent.reversed().filter { paths.contains(Paths.displayPath($0.url)) })
+            members.formUnion(paths)
+            folders?.append(history)
+        }
+        recent.removeAll { members.contains(Paths.displayPath($0.url)) }
+    }
+
     var permissions = [Reference]()
     var positions = [String: ReaderCore.Anchor]()
     var windows = [Session]()
@@ -75,6 +88,7 @@ private struct Archive: Codable {
         if (launchMode ?? .resume) != .resume { windows = [] }
         if launchMode == .noHistory {
             recent = []
+            folders = []
             reading = []
             positions = [:]
         }
@@ -130,6 +144,19 @@ final class Library: ObservableObject {
     var restoring: [Session] { data.windows }
     private(set) var recentRevision: UInt64 = 0
     var recent: [Reference] { data.recent }
+    var recentFolders: [RecentFolder] { data.folders ?? [] }
+    var hasRecent: Bool { !recent.isEmpty || !recentFolders.isEmpty }
+    var hasRecentFiles: Bool { !recent.isEmpty || recentFolders.contains { !$0.visits.isEmpty } }
+    // The file picker searches both sections. A matching standalone entry
+    // takes priority when the same document has also been opened on its own.
+    var searchableFiles: [Reference] {
+        var seen = Set(recent.map { Paths.displayPath($0.url) })
+        return recent + recentFolders.flatMap(\.visits).filter { seen.insert(Paths.displayPath($0.url)).inserted }
+    }
+    func recentFile(at url: URL) -> Reference? {
+        if let ref = recent.first(where: { $0.url == url }) { return ref }
+        return recentFolders.lazy.flatMap(\.visits).first { $0.url == url }
+    }
     var editor: ExternalEditor? {
         get { data.editor }
         set {
@@ -210,6 +237,7 @@ final class Library: ObservableObject {
                 let restored = try JSONDecoder().decode(Archive.self, from: Data(contentsOf: file))
                 if restored.schema == 1 {
                     data = restored
+                    data.migrateFolders()
                     data.applyLaunchMode()
                     data.restoreOrder()
                 } else {
@@ -251,6 +279,8 @@ final class Library: ObservableObject {
             guard desk.folder.ref != nil else { continue }
             desk.closeFolder()
         }
+        data.folders = []
+        recentChanged()
         grants = []
         data.permissions = []
         ReadingView.clearCaches()
@@ -273,24 +303,71 @@ final class Library: ObservableObject {
                 data.reading?[i].path = path
             }
         }
+        for i in recentFolders.indices { data.folders?[i].move(old, to: ref) }
         // Do not restore a recent entry that was explicitly cleared.
         if data.recent.contains(where: { $0.url == old }) {
             if old != ref.url { data.recent.removeAll { $0.url == ref.url } }
             if let i = data.recent.firstIndex(where: { $0.url == old }) { data.recent[i] = ref }
-            recentChanged()
         }
+        recentChanged()
         save()
     }
-    func note(_ ref: Reference) {
-        guard remembersReading else { return }
-        data.recent.removeAll { $0.url == ref.url }
-        data.recent.insert(ref, at: 0)
-        data.recent = Array(data.recent.prefix(30))
+
+    func captureFolder(_ session: Session?) {
+        guard remembersReading, let session, let root = session.folder else { return }
+        let key = Paths.displayPath(root.url)
+        guard let index = recentFolders.firstIndex(where: { $0.id == key }) else { return }
+        data.folders?[index].snapshot(session.places, active: session.startPage == nil ? session.active : nil)
+    }
+
+    @discardableResult
+    func openedFolder(_ root: Reference, previous: URL) -> RecentFolder? {
+        guard remembersReading else { return nil }
+        let oldID = Paths.displayPath(previous)
+        var entry = recentFolders.first { $0.id == oldID } ?? RecentFolder(root)
+        entry.renew(root)
+        data.folders?.removeAll { $0.id == oldID || $0.id == entry.id }
+        data.folders?.insert(entry, at: 0)
+        if recentFolders.count > 30 { data.folders?.removeLast() }
+        recentChanged()
+        save()
+        return entry
+    }
+
+    func note(_ ref: Reference) { note([ref]) }
+
+    // A batch can contain thousands of dormant tabs. Publish the bounded
+    // list once, without resolving bookmarks or opening their contents.
+    func note(_ refs: [Reference], in folder: URL? = nil) {
+        guard remembersReading, !refs.isEmpty else { return }
+        var loose = refs
+        if let folder {
+            loose = []
+            var children = [Reference]()
+            for ref in refs {
+                if RecentFolder.contains(ref.url, in: folder) { children.append(ref) }
+                else { loose.append(ref) }
+            }
+            if !children.isEmpty, let i = recentFolders.firstIndex(where: { $0.id == Paths.displayPath(folder) }) {
+                var entry = recentFolders[i]
+                entry.note(children)
+                data.folders?.remove(at: i)
+                data.folders?.insert(entry, at: 0)
+            }
+        }
+        var seen = Set<String>()
+        var ordered = [Reference]()
+        for item in loose.suffix(30).reversed() + data.recent {
+            if seen.insert(Paths.displayPath(item.url)).inserted { ordered.append(item) }
+            if ordered.count == 30 { break }
+        }
+        data.recent = ordered
         recentChanged()
         save()
     }
     func remove(_ url: URL? = nil) {
         for desk in app.desks { desk.forgetClosed(url) }
+        data.folders?.removeAll { url == nil || $0.root.url == url }
         data.recent.removeAll { url == nil || $0.url == url }
         recentChanged()
         save()
@@ -364,13 +441,20 @@ final class Library: ObservableObject {
         saving = nil
         let top = app.current
         let ordered = (top.map { [$0] } ?? []) + app.desks.filter { $0 !== top }
-        data.windows = launchMode == .resume ? ordered.compactMap { $0.session } : []
+        // Folder sessions also survive “Show the start page”. A removed
+        // entry is never re-created by a delayed save or by closing a window.
+        let sessions = ordered.compactMap { desk -> Session? in
+            guard launchMode == .resume || (remembersReading && desk.folder.ref != nil) else { return nil }
+            return desk.session
+        }
+        for session in sessions.reversed() { captureFolder(session) }
+        data.windows = launchMode == .resume ? sessions : []
         // On quit, a document may never have been switched away from.
         // Keep it resumable even if the restored tab is closed before
         // activation. The frontmost window wins for independent copies.
         if remembersReading && (wait || launchMode == .start) {
             for desk in ordered.reversed() {
-                if let place = desk.active.place, place.ref.url == desk.doc?.source.url {
+                if let place = desk.active.place, place.ref.url == desk.displayedURL {
                     storePosition(place)
                 }
             }

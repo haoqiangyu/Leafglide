@@ -187,6 +187,9 @@ extension App {
     }
 
     private func commit(_ job: OpenBatch, in desk: Desk, focus: Bool) {
+        // Restore before matching so an explicitly selected file wins and
+        // a dormant restored tab is reused instead of opening another copy.
+        if focus, let folder = job.folder { desk.openFolder(folder, focus: job.selected == nil) }
         typealias Destination = (desk: Desk, tab: Tab)
         var named = [URL: Destination]()
         var identified = [Paths.FileID: Destination]()
@@ -202,18 +205,24 @@ extension App {
         }
         var additions = [Tab]()
         var last: Destination?
+        var background = [Reference]()
         for (index, ref) in job.files.enumerated() {
             let path = ref.url.standardizedFileURL
             let id = job.identities[ref.url]
             if let known = named[path] ?? id.flatMap({ identified[$0] }) {
                 if known.tab.url == ref.url && ref.bookmark != nil { known.tab.place?.ref = ref }
                 if index == job.selected { last = known }
+                else if id != nil, let opened = known.tab.place?.ref { background.append(opened) }
             } else {
                 let tab = Tab(opening: ref)
+                if let root = desk.folder.ref?.url, RecentFolder.contains(ref.url, in: root) {
+                    tab.place?.inFolder = true
+                }
                 additions.append(tab)
                 named[path] = (desk, tab)
                 if let id { identified[id] = (desk, tab) }
                 if index == job.selected { last = (desk, tab) }
+                else if id != nil { background.append(ref) }
             }
         }
         if !additions.isEmpty {
@@ -224,6 +233,9 @@ extension App {
             updated.append(contentsOf: additions)
             desk.tabs = updated
         }
+        // The foreground document joins after a successful load. Other
+        // files are already open as tabs but may never need a full parse.
+        if focus { desk.library.note(background, in: desk.folder.ref?.url) }
         if focus, let last, let index = job.selected {
             // A drag may complete while the reader is already using another
             // window. Never change that window's document out from under them.
@@ -231,11 +243,6 @@ extension App {
                 if last.desk !== desk { last.desk.window?.makeKeyAndOrderFront(nil) }
                 last.desk.open(job.files[index], matching: last.tab)
             }
-        }
-        // A newer tab choice, folder change, close or revocation wins.
-        // A late batch may still add background tabs, but cannot change the file tree.
-        if focus, let folder = job.folder {
-            desk.openFolder(folder)
         }
         // Tab activation clears transient notices, so report skipped items last.
         if focus { desk.reportSkipped(job.dropFailures, multipleFolders: job.multipleFolders) }
@@ -253,6 +260,29 @@ extension App {
             }
         } else {
             route(Reference(url), in: desk)
+        }
+    }
+
+    func recentFolder(_ url: URL, in desk: Desk, selecting file: URL? = nil) {
+        guard var entry = desk.library.recentFolders.first(where: { $0.root.url == url }) else { return }
+        var resolved = entry.root
+        let lease = resolved.access()
+        guard (try? resolved.url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true else {
+            desk.notify(L("无法读取文件夹", "Cannot read folder"), tone: .warning)
+            return
+        }
+        let index = entry.visits.firstIndex { $0.url == file }
+        entry.renew(resolved)
+        let requested = index.map { entry.visits[$0].url }
+        func resume(_ target: Desk?) {
+            guard let target, let current = desk.library.recentFolders.first(where: { $0.root.url == url }) else { return }
+            withExtendedLifetime(lease) { target.openFolder(current.root, selecting: requested) }
+        }
+        if let owner = ([desk] + desks).first(where: { $0.folder.ref.map { Paths.displayPath($0.url) } == entry.id }) {
+            owner.window?.makeKeyAndOrderFront(nil)
+            resume(owner)
+        } else {
+            chooseFolderWindow(resolved, in: desk, completion: resume)
         }
     }
 

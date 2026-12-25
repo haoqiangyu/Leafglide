@@ -51,6 +51,49 @@ extension QuickLookTests {
         XCTAssertFalse(preview.stream?.pending != nil)
     }
 
+    @MainActor func testReaderStreamResumesBeyondSnapshotBudget() throws {
+        _ = NSApplication.shared
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".md")
+        defer { try? FileManager.default.removeItem(at: url) }
+        let size = (5 << 30) + 127
+        let tail = Data((String(repeating: "## 章节\n\n正文内容 🧭\n\n", count: 6000) + "END").utf8)
+        try Data().write(to: url)
+        let file = try FileHandle(forWritingTo: url)
+        try file.seek(toOffset: UInt64(size - tail.count))
+        try file.write(contentsOf: tail)
+        try file.close()
+        for raw in [false, true] {
+            let viewer = LeafglidePreview()
+            let page = try LeafglidePreview.prepareStream(
+                url, bytes: size, progress: 1, source: raw, language: .english, op: BlockOperation(), width: 720)
+            XCTAssertEqual(page.index, page.count - 1)
+            XCTAssertEqual(page.source, raw)
+            var progress = 0.0
+            viewer.onProgress = { progress = $0 }
+            viewer.display(page, url: url, language: .english)
+            viewer.view.setFrameSize(NSSize(width: 510, height: 380))
+            viewer.view.layoutSubtreeIfNeeded()
+            waitForSection(viewer)
+            XCTAssertEqual(progress, 1)
+            let stream = try XCTUnwrap(viewer.stream)
+            XCTAssertEqual(stream.index, page.index)
+            XCTAssertEqual(stream.frame.width, stream.enclosingScrollView?.contentSize.width)
+            XCTAssertEqual(try body(viewer).frame.width, stream.frame.width)
+            XCTAssertTrue(try body(viewer).string.contains("END"))
+            XCTAssertEqual(try body(viewer).string.contains("## "), raw)
+            stream.scrollTo(stream.top(page.index - 2))
+            waitForSection(viewer)
+            XCTAssertLessThan(progress, 1)
+            XCTAssertLessThanOrEqual(stream.views.count, 3)
+            viewer.viewWillDisappear()
+        }
+        let operation = BlockOperation()
+        operation.cancel()
+        XCTAssertThrowsError(try LeafglidePreview.prepareStream(
+            url, bytes: size, progress: 0, source: false, language: .english, op: operation, width: 720)
+        ) { XCTAssertTrue($0 is CancellationError) }
+    }
+
     @MainActor func testPagedQuickLookEndAndReplacement() throws {
         _ = NSApplication.shared
         let preview = LeafglidePreview()

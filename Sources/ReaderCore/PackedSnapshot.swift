@@ -68,7 +68,7 @@ public final class PackedSnapshot {
     // Accessible only through the cache's exact-revision check. Reconstruct
     // the original marker before validating the complete file digest.
     func recover(_ url: URL, cancelled: () -> Bool) -> Snapshot? {
-        guard let backup, !cancelled(), byteCount > 0, byteCount <= FileReader.maximumBytes else { return nil }
+        guard let backup, !cancelled(), byteCount > 0, byteCount <= FileReader.snapshotBudget else { return nil }
         let prefix = hasBOM ? 3 : 0
         var bytes = Data(count: byteCount)
         let n = bytes.withUnsafeMutableBytes { (output: UnsafeMutableRawBufferPointer) -> Int in

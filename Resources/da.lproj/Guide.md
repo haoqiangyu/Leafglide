@@ -64,7 +64,7 @@ Under **Start og historik** kan du gendanne vinduer og faner ved start eller vis
 
 Eksterne HTTPS-billeder er som standard slået fra. Når du indlæser dem, modtager billedserveren din netværksadresse. Giv kun adgang til den mappe, du har brug for til lokale billeder og links. **Generelt → Glem mappetilladelser** lukker mappetræerne. Åbne dokumenter er stadig tilgængelige.
 
-Vælg **Find arkiv…**, hvis et arkiv er flyttet. Hvis du stadig kan se den seneste læsbare version, skal du vælge **Kopiér kilde**, før du lukker fanen. Appen understøtter UTF-8-arkiver på op til 32 MiB. Meget komplekse dokumenter kan kræve opdeling i mindre arkiver.
+Vælg **Find arkiv…**, hvis et arkiv er flyttet. Hvis du stadig kan se den seneste læsbare version, skal du vælge **Kopiér kilde**, før du lukker fanen. Appen indlæser store UTF-8-arkiver i dele efter behov. Meget komplekse dokumenter kan kræve opdeling i mindre arkiver.
 
 Vælg **Gem som…** for at gemme en kopi af den seneste læsbare version.
 

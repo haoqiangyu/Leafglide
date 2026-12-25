@@ -5,7 +5,7 @@ import Foundation
 // large parse starts a single-use, sandbox-inheriting child with two pipes.
 // In particular the child never needs a file URL or bookmark.
 public enum ParserService {
-    static let maximumInput = FileReader.maximumBytes
+    static let maximumInput = FileReader.snapshotBudget
     public static let threshold = 3 << 20
     public static var bundledWorker: URL? {
         Bundle.main.url(forAuxiliaryExecutable: "LeafglideParser")

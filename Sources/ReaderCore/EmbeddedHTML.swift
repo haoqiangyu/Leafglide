@@ -6,20 +6,23 @@ import cmark_gfm
 struct EmbeddedHTML {
     let name: String
     let source: String
-    // Only retain the five supported fields. Dense API indexes otherwise
+    // Only retain supported fields. Dense API indexes otherwise
     // allocate a temporary dictionary for every named destination.
     let id, anchorName, href, src, alt: String?
+    let imageWidth: Int?
     private static func letter(_ c: UInt8) -> Bool { (97...122).contains(c | 32) }
     private static func space(_ c: UInt8) -> Bool { c == 32 || (9...13).contains(c) }
     private static let addressable: Set<String> = [
         "a", "img", "br", "sup", "sub", "kbd", "div", "p", "details", "summary",
         "b", "strong", "i", "em", "s", "del", "span", "center",
+        "h1", "h2", "h3", "h4", "h5", "h6",
     ]
 
     init(_ raw: String) {
         source = raw
         var text = raw
         var tag = ""
+        var imageWidth: Int?
         var id, anchorName, href, src, alt: String?
         text.withUTF8 { bytes in
             let limit = bytes.count - 1
@@ -50,7 +53,7 @@ struct EmbeddedHTML {
                 while i < limit && (quote == 0 ? !Self.space(bytes[i]) : bytes[i] != quote) { i += 1 }
                 let stop = i
                 if quote != 0 { i += 1 }
-                guard (2...4).contains(end - key) else { continue }
+                guard (2...5).contains(end - key) else { continue }
                 let name = String(decoding: bytes[key..<end], as: UTF8.self).lowercased()
                 func value() -> String { Self.decoded(String(decoding: bytes[start..<stop], as: UTF8.self)) }
                 switch name {
@@ -59,6 +62,11 @@ struct EmbeddedHTML {
                 case "href" where tag == "a" && href == nil: href = value()
                 case "src" where tag == "img" && src == nil: src = value()
                 case "alt" where tag == "img" && alt == nil: alt = value()
+                case "width" where tag == "img" && imageWidth == nil:
+                    if (1...5).contains(stop - start), bytes[start..<stop].allSatisfy({ (48...57).contains($0) }),
+                        let width = Int(value()), width > 0 {
+                        imageWidth = width
+                    }
                 default: break
                 }
             }
@@ -69,6 +77,7 @@ struct EmbeddedHTML {
         self.href = href
         self.src = src
         self.alt = alt
+        self.imageWidth = imageWidth
     }
 
     /// Run the same entity decoder as Markdown, only on already separated
@@ -245,5 +254,24 @@ struct EmbeddedHTML {
             leaf = component.removingPercentEncoding ?? component
         }
         return leaf.isEmpty || leaf == "/" ? "Image" : leaf
+    }
+}
+
+extension Snapshot {
+    /// Look up a visible HTML image using its original source mapping. This
+    /// keeps sizes out of URLs, search results and the snapshot wire format.
+    public func htmlImageWidth(at location: Int) -> Int? {
+        guard !blocks.isEmpty else { return nil }
+        let mappings = blocks[block(at: location)].mappings
+        guard !mappings.isEmpty else { return nil }
+        let item = mappings[mappings.floorIndex(location) { $0.logical.location }]
+        let range = item.bytes
+        guard item.logical.location == location, (5...8192).contains(range.count),
+            range.upperBound <= source.text.utf8.count else { return nil }
+        let bytes = source.text.utf8
+        let start = bytes.index(bytes.startIndex, offsetBy: range.lowerBound)
+        guard bytes[start] == 60 else { return nil }
+        let end = bytes.index(start, offsetBy: range.count)
+        return EmbeddedHTML(String(decoding: bytes[start..<end], as: UTF8.self)).imageWidth
     }
 }

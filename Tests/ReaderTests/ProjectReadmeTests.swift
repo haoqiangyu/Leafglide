@@ -149,3 +149,83 @@ extension DocumentTests {
         XCTAssertEqual(open.headings.map(\.title), ["Valid", "Last"])
     }
 }
+
+extension DocumentTests {
+    func testReadmeHTMLHeadingWithLogoAndNavigation() throws {
+        let input = """
+            <h1 align="center" id="top">
+              <img src="docs/icon.png" width="88" alt=""><br>
+              Leafglide
+            </h1>
+
+            <p align="center">
+              <a href="download">Download</a> ·
+              <a href="guide.md">Guide</a>
+            </p>
+
+            <h2><strong>Build &amp; run</strong></h2>
+            <H3>Details</H3>
+
+            ## Details
+            """
+        for newline in ["\n", "\r\n"] {
+            let raw = input.replacingOccurrences(of: "\n", with: newline)
+            let doc = try parse(raw)
+            let packet = try SnapshotPacket()
+            try packet.encode(doc)
+            for d in [doc, try packet.decode(doc.source), try MarkdownAdapter.preview(doc.source, cancelled: { false })] {
+                XCTAssertEqual(d.headings.map(\.title), ["Leafglide", "Build & run", "Details", "Details"])
+                XCTAssertEqual(d.headings.map(\.level), [1, 2, 3, 2])
+                XCTAssertTrue(d.copy().contains("Download · Guide"), d.copy())
+                XCTAssertFalse(d.copy().contains("</h1>"))
+                XCTAssertEqual(d.blocks.flatMap(\.spans).compactMap {
+                    if case .image(let path) = $0.style { return path }; return nil
+                }, ["docs/icon.png"])
+            }
+            for d in [doc, try packet.decode(doc.source)] {
+                XCTAssertEqual(d.htmlImageWidth(at: d.body.range(of: "icon.png").location), 88)
+            }
+            XCTAssertEqual(doc.fragmentPosition("top"), doc.headingPosition("leafglide"))
+            for word in ["Leafglide", "Download", "Guide", "Build", "Details"] {
+                let offset = (raw as NSString).range(of: word).location
+                let rendered = doc.body.range(of: word).location
+                XCTAssertEqual(doc.sourcePosition(rendered), offset, word)
+                XCTAssertEqual(doc.position(sourceOffset: offset), rendered, word)
+            }
+        }
+    }
+
+    func testReadmeHTMLHeadingDoesNotActivateExamples() throws {
+        let raw = "<pre><h1>A</h1></pre>\n\n```html\n<h2>B</h2>\n```\n\n<h6>C</h6>"
+        let doc = try parse(raw)
+        XCTAssertEqual(doc.headings.map(\.title), ["C"])
+        XCTAssertTrue(doc.copy().contains("<h1>A</h1>"))
+        XCTAssertTrue(doc.copy().contains("<h2>B</h2>"))
+    }
+}
+
+extension DocumentTests {
+    func testReadmeTranslationsInReaderAndQuickLook() throws {
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        let data = try Data(contentsOf: root.appendingPathComponent("Resources/Languages.json"))
+        let languages = ReaderLanguage.languages(try JSONSerialization.jsonObject(with: data))
+        for language in languages {
+            let path = language.code == "zh-Hans" ? "README.md" : "docs/README.\(language.code).md"
+            let file = root.appendingPathComponent(path)
+            let source = try Source(Data(contentsOf: file), url: file)
+            for doc in [try MarkdownAdapter.parse(source), try MarkdownAdapter.preview(source, cancelled: { false })] {
+                XCTAssertEqual(doc.headings.first?.title, "Leafglide", path)
+                XCTAssertEqual(doc.headings.first?.level, 1, path)
+                let body = doc.copy()
+                XCTAssertFalse(body.contains("<h1") || body.contains("</h1>"), path)
+                XCTAssertTrue(body.contains("brew install --cask haoqiangyu/tap/leafglide"), path)
+                let pictures = doc.blocks.flatMap(\.spans).compactMap { span -> String? in
+                    if case .image(let value) = span.style { return value }
+                    return nil
+                }
+                XCTAssertTrue(pictures.contains { $0.hasSuffix("reading.png") }, path)
+            }
+        }
+    }
+}

@@ -81,26 +81,56 @@ struct MoreActions: NSViewRepresentable {
         func updateNSView(_ view: Surface, context: Context) {
             view.desk = context.environment.isEnabled ? desk : nil
             view.id = id
+            desk.tabSurfaces.add(view)
         }
 
         final class Surface: NSView {
             weak var desk: Desk?
             var id: UUID?
 
+            private var press: NSPoint?
+            override var mouseDownCanMoveWindow: Bool { false }
+            override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
             override func hitTest(_ point: NSPoint) -> NSView? {
-                // Leave ordinary clicks, hover and scrolling to the SwiftUI tab and close button.
-                guard let event = NSApp.currentEvent,
-                    event.type == .rightMouseDown
-                        || (event.type == .leftMouseDown && event.modifierFlags.contains(.control))
-                else { return nil }
+                guard let desk else { return nil }
+                if let event = NSApp.currentEvent,
+                    event.type == .rightMouseDown || (event.type == .leftMouseDown && event.modifierFlags.contains(.control))
+                {
+                    return super.hitTest(point)
+                }
+                // Reserve the trailing control for the SwiftUI close button.
+                let x = convert(point, from: superview).x
+                guard desk.library.language.rightToLeft ? x > 26 : x < bounds.width - 26 else { return nil }
                 return super.hitTest(point)
+            }
+
+            override func mouseDown(with event: NSEvent) {
+                press = event.locationInWindow
+            }
+            override func mouseUp(with event: NSEvent) {
+                defer { press = nil }
+                guard press != nil, let desk, bounds.contains(convert(event.locationInWindow, from: nil)),
+                      let tab = desk.tabs.first(where: { $0.id == id }) else { return }
+                desk.activate(tab)
+            }
+            override func mouseDragged(with event: NSEvent) {
+                guard let press, let desk, let tab = desk.tabs.first(where: { $0.id == id }),
+                      hypot(event.locationInWindow.x - press.x, event.locationInWindow.y - press.y) >= 4
+                else { return }
+                self.press = nil
+                TabDrag(origin: desk, tab: tab).begin(in: self, event: event)
             }
 
             override func menu(for event: NSEvent) -> NSMenu? {
                 guard let desk, desk.jump == nil, window?.attachedSheet == nil,
-                    let tab = desk.tabs.first(where: { $0.id == id }), tab.url != nil else { return nil }
+                    let tab = desk.tabs.first(where: { $0.id == id }), let url = tab.url else { return nil }
                 let menu = Actions()
                 menu.autoenablesItems = false
+                menu.add(L("复制路径", "Copy path")) { [weak desk, weak tab] in
+                    guard let desk, let tab, tab.url == url, desk.tabs.contains(where: { $0 === tab }),
+                          desk.jump == nil, desk.window?.attachedSheet == nil else { return }
+                    desk.copy(url.path, kind: .path)
+                }
                 menu.document(desk, tab: tab)
                 return menu
             }
@@ -108,8 +138,8 @@ struct MoreActions: NSViewRepresentable {
     }
 
     private final class Actions: NSMenu {
-        private func add(_ title: String, enabled: Bool = true, checked: Bool = false,
-                         _ action: @escaping () -> Void) {
+        func add(_ title: String, enabled: Bool = true, checked: Bool = false,
+                 _ action: @escaping () -> Void) {
             let item = addItem(withTitle: title, action: #selector(choose(_:)), keyEquivalent: "")
             item.target = self
             item.representedObject = action
@@ -137,6 +167,12 @@ struct MoreActions: NSViewRepresentable {
             command(L("跳转历史…", "Navigation history…"), enabled: tab.hasJumpHistory) { $0.openJumpHistory() }
             command(L("在新窗口打开", "Open in new window")) { desk in
                 if let ref = desk.active.place?.ref { app.make().open(ref) }
+            }
+            add(L("移至新窗口", "Move to new window"), enabled: desk.tabs.count > 1 || desk.folder.ref != nil) {
+                [weak desk, weak tab] in
+                guard let desk, let tab, desk.tabs.contains(where: { $0 === tab }),
+                      desk.window?.attachedSheet == nil else { return }
+                desk.moveTab(tab, to: app.make(), slot: 0)
             }
             command(desk.library.editorTitle, enabled: desk.editorRequest == nil) { $0.editor() }
             if desk.library.editor != nil {

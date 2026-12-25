@@ -3,7 +3,8 @@ import PackageDescription
 
 let package = Package(
     name: "Leafglide", platforms: [.macOS(.v14)],
-    products: [.executable(name: "Leafglide", targets: ["Leafglide"])],
+    products: [.executable(name: "Leafglide", targets: ["Leafglide"]),
+               .executable(name: "ReaderPreview", targets: ["QuickLook"])],
     dependencies: [
         .package(url: "https://github.com/swiftlang/swift-markdown.git", exact: "0.9.0"),
         .package(url: "https://github.com/swiftlang/swift-cmark.git", exact: "0.9.0"),
@@ -20,9 +21,10 @@ let package = Package(
                 .product(name: "Yams", package: "Yams"),
             ]),
         .target(name: "ReaderRendering", dependencies: ["ReaderCore", "SwiftMath"]),
-        .executableTarget(name: "Leafglide", dependencies: ["ReaderRendering", "ReaderCore"]),
+        .executableTarget(name: "Leafglide", dependencies: ["ReaderRendering", "ReaderCore", "ReaderPreview"]),
+        .target(name: "ReaderPreview", dependencies: ["ReaderCore"]),
         .executableTarget(
-            name: "ReaderPreview", dependencies: ["ReaderCore"],
+            name: "QuickLook", dependencies: ["ReaderPreview"],
             linkerSettings: [
                 .unsafeFlags(["-Xlinker", "-e", "-Xlinker", "_NSExtensionMain", "-application-extension"])
             ]),

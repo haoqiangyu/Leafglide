@@ -64,7 +64,7 @@ Unter **Start und Verlauf** kannst du Fenster und Tabs wiederherstellen, die Sta
 
 Externe HTTPS-Bilder werden standardmäßig nicht geladen. Beim Laden erhält der Bildserver deine Netzwerkadresse. Erlaube bei lokalen Links und Bildern nur den Zugriff auf den benötigten Ordner. **Allgemein → Ordnerzugriffe widerrufen** schließt die Ordnerbäume und lässt die Dokumente geöffnet.
 
-Wähle nach dem Verschieben einer Datei **Datei suchen…** und gib den neuen Speicherort an. Siehst du noch die letzte lesbare Version, kannst du sie mit **Quelltext kopieren** sichern, solange sie im Speicher ist. Die App liest UTF-8-Dateien bis 32 MiB. Teile sehr komplexe Dokumente bei Bedarf in kleinere Dateien auf.
+Wähle nach dem Verschieben einer Datei **Datei suchen…** und gib den neuen Speicherort an. Siehst du noch die letzte lesbare Version, kannst du sie mit **Quelltext kopieren** sichern, solange sie im Speicher ist. Die App lädt große UTF-8-Dateien bei Bedarf abschnittsweise. Teile sehr komplexe Dokumente bei Bedarf in kleinere Dateien auf.
 
 Mit **Sichern unter…** sicherst du eine Kopie der letzten lesbaren Version.
 

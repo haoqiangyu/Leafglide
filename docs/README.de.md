@@ -1,30 +1,47 @@
-<p align="center"><img src="icon.png" width="104" alt=""></p>
-<h1 align="center">Leafglide</h1>
-<p align="center">Lies Markdown auf dem Mac und drücke im Finder die Leertaste für eine Vorschau.</p>
-<p align="center">
-  <a href="https://github.com/haoqiangyu/Leafglide/releases/latest"><strong>Für macOS laden</strong></a> ·
-  <a href="../Resources/de.lproj/Guide.md">Benutzerhandbuch</a> ·
-  <a href="../README.md">Weitere Sprachen</a>
-</p>
+# Leafglide
 
-![Leafglide zeigt Beobachtungsnotizen mit Gliederung, Tabelle und Swift-Code](reading.png)
+Lies Markdown auf dem Mac und drücke im Finder die Leertaste für eine Vorschau.
+
+[Für macOS laden](https://github.com/haoqiangyu/Leafglide/releases/latest) · [Benutzerhandbuch](../Resources/de.lproj/Guide.md) · [Weitere Sprachen](../README.md#languages)
+
+## Installation
 
 Leafglide ist eine native Lese-App für Markdown ab macOS 14. Du kannst lokale Dateien direkt schreibgeschützt öffnen, ohne Konto oder Import. Das gleiche Installationspaket funktioniert auf Macs mit Apple-Chip und auf Intel-Macs.
 
-## Erste Schritte
+**[Homebrew](https://github.com/haoqiangyu/homebrew-tap)**
 
-1. Öffne die DMG-Datei und ziehe Leafglide in den Ordner „Programme“. Starte die App einmal von dort.
-2. Drücke **⌘O** für eine oder mehrere Dateien und **⇧⌘O** für einen Ordner. Probiere die [Notizen aus dem Bildschirmfoto](山间观星笔记.md) aus.
-3. Drücke **⌘,** und wähle **Allgemein → Sprache**, um die Sprache zu ändern. Die Anleitung findest du unter **Hilfe → Benutzerhandbuch**.
-4. Unter **Leafglide → Standard-App und Übersicht…** kannst du die App für den Doppelklick und die Vorschau im Finder unabhängig voneinander einrichten.
+```sh
+brew install --cask haoqiangyu/tap/leafglide
+```
+
+**[DMG](https://github.com/haoqiangyu/Leafglide/releases/latest)** · Öffne die DMG-Datei und ziehe Leafglide in den Ordner „Programme“. Starte die App einmal von dort.
+
+Unter **Leafglide → Standard-App und Übersicht…** kannst du die App für den Doppelklick und die Vorschau im Finder unabhängig voneinander einrichten.
 
 ## Lesen und suchen
 
-- Springe über die Gliederung zu einem Abschnitt, suche mit **⌘F** und kehre mit **⌘[** zurück. Ohne geöffneten Ordner zeigt **Dateien** die offenen Dokumente des Fensters. Beim Schließen des letzten Fensters beendet sich Leafglide.
-- Wechsle mit **⌘/** zwischen Leseansicht und Quelltext. Lies Fußnoten, Formeln und Mermaid-Diagramme. Scrolle in breiten Tabellen seitwärts und kopiere einzelne Zellen oder ganze Tabellen.
-- Öffne die Datei mit **⇧⌘E** in deinem Editor. Nach dem Sichern lädt Leafglide das Dokument neu und versucht, deine Leseposition beizubehalten. Den lokalen Verlauf kannst du in den Einstellungen löschen.
+| Aktion | Kurzbefehl |
+| --- | --- |
+| Dateien öffnen | `⌘O` |
+| Ordner öffnen | `⇧⌘O` |
+| Dateinamen und Inhalte im Ordner durchsuchen | `⇧⌘F` |
 
-Die App unterstützt UTF-8-Dateien bis 32 MiB. Sehr viele Zeilen oder tiefe Verschachtelungen können die Verarbeitung begrenzen. Die Übersicht lädt große Dateien abschnittsweise und schätzt die Scrollposition. Formeln und Diagramme erscheinen als Quelltext. Die Darstellung von Tabellen und Codeblöcken kann an Abschnittsgrenzen abweichen.
+![Leafglide zeigt Beobachtungsnotizen mit Gliederung, Tabelle und Swift-Code](reading.png)
+
+[Notizen aus dem Bildschirmfoto](山间观星笔记.md)
+
+Wechsle mit `⌘/` zwischen Leseansicht und Quelltext. Lies Fußnoten, Formeln und Mermaid-Diagramme. Scrolle in breiten Tabellen seitwärts und kopiere einzelne Zellen oder ganze Tabellen.
+
+Öffne die Datei mit `⇧⌘E` in deinem Editor. Nach dem Sichern lädt Leafglide das Dokument neu und versucht, deine Leseposition beizubehalten. Den lokalen Verlauf kannst du in den Einstellungen löschen.
+
+Drücke `⌘,` und wähle **Allgemein → Sprache**, um die Sprache zu ändern. Die Anleitung findest du unter **Hilfe → Benutzerhandbuch**.
+
+> **[v1.1.0](https://github.com/haoqiangyu/Leafglide/releases/tag/v1.1.0)** Die App lädt große UTF-8-Dateien bei Bedarf abschnittsweise. Sehr viele Zeilen oder tiefe Verschachtelungen können die Verarbeitung begrenzen. Die Übersicht lädt große Dateien abschnittsweise und schätzt die Scrollposition. Formeln und Diagramme erscheinen als Quelltext. Die Darstellung von Tabellen und Codeblöcken kann an Abschnittsgrenzen abweichen.
+
+## Homebrew · Aktualisieren
+
+- **Aktualisieren** · `brew update` → `brew upgrade --cask leafglide`
+- **Eine identische Installation aus dem DMG mit Homebrew verwalten** · `brew install --cask --adopt haoqiangyu/tap/leafglide`
 
 ## Aus dem Quellcode bauen
 
@@ -36,8 +53,6 @@ cd Leafglide
 Scripts/build.sh
 open dist/Leafglide.app
 ```
-
-Das Skript erstellt eine lokal signierte App für deinen Mac. Verwende `LEAF_UNIVERSAL=1 Scripts/build.sh` für beide Architekturen. Prüfe das Paket mit `python3 -B Scripts/verify_bundle.py dist/Leafglide.app` und starte die Tests mit `Scripts/test.sh`.
 
 ## Hilfe und Lizenz
 

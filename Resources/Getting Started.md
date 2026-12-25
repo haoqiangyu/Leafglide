@@ -49,7 +49,13 @@ Drop Markdown files, TXT files or folders into the window. For longer transfers,
 
 Click the down arrow at the right end of the tab bar to see all tabs. Use **⇧⌘]** and **⇧⌘[** to move between them. For files with the same name, the second line shows the folders that distinguish them. Hover over a name to see the full path.
 
-Press **⌥⌘O** or click the magnifying glass next to Recently opened to search recent files. Type words from the folder and file name together, such as `design budget`. Use ↑ or ↓ to select, Return to resume and Esc to cancel. Search is unavailable when history is off or the list is empty.
+Drag a tab to the insertion line to reorder it or move it to another window. You can also drop it on another reading pane or start page. To detach a tab, right-click it and choose **Move to new window**.
+
+The start page groups **Recent items** into **Folders** and **Files**, with up to 30 entries each. Click a folder to resume the last document and restore tab order and reading positions. Background tabs load when selected.
+
+Click the arrow beside a folder to see the last 30 documents you visited there. Tabs you closed stay in this list without reopening automatically. Documents opened separately appear under **Files**. Right-click a file or folder to remove it from the list.
+
+Press **⌥⌘O** or click the magnifying glass next to Recent items to search recent files. Type words from the folder and file name together, such as `design budget`. Use ↑ or ↓ to select, Return to resume and Esc to cancel. Search is unavailable when history is off or the list is empty.
 
 Press **⌘P** to search this window’s open tabs. Type words from both the folder and file name, such as `design budget`. Use ↑ or ↓ to select, Return to switch and Esc to cancel. The down arrow opens the search field when more than seven tabs are open.
 
@@ -67,7 +73,7 @@ Press **⌘,** and choose **Startup & history**. A file you open from Finder tak
 
 - **Restore windows and tabs** is the default. If you quit on the start page, Leafglide returns there. Background tabs load when selected.
 - **Show the start page** keeps recent files and reading positions. Pick a document when you’re ready to resume.
-- **Don’t save reading history** asks for confirmation. It clears recent files, saved positions and sessions from Leafglide’s current archive, and clears recently closed tabs in all windows. Reopening with ⇧⌘T is disabled. Open files stay available. If you turn history back on, Leafglide saves positions for documents still open.
+- **Don’t save reading history** asks for confirmation. It clears file and folder history, saved positions and sessions from Leafglide’s current archive, and clears recently closed tabs in all windows. Reopening with ⇧⌘T is disabled. Open files stay available. If you turn history back on, Leafglide saves positions for documents still open.
 
 These choices leave your files, folder permissions, editor preference and macOS Recent Items unchanged. To tidy up the start page and keep reading positions, choose Clear list.
 
@@ -250,7 +256,7 @@ Choose Quick Look settings and enable Leafglide under Quick Look.
 
 Select a file in Finder and press Space. Click Open with Leafglide at the top right to keep reading. If another application is the default, choose File → Open With → Leafglide in Finder. Quick Look shows the source for diagrams and equations.
 
-Scroll through large files or drag the vertical scrollbar to jump. For files over 1 MiB and complex documents, Quick Look loads content on demand and estimates scroll positions. Very long lines and complex content may appear as source. Tables, code and references can look different across loading boundaries. The full reader still has a 32 MiB limit.
+Scroll through large files or drag the vertical scrollbar to jump. For files over 1 MiB and complex documents, Quick Look loads content on demand and estimates scroll positions. Very long lines and complex content may appear as source. Tables, code and references can look different across loading boundaries. The reader loads large UTF-8 files in sections on demand, with no fixed file size limit. In this mode, scroll positions are estimates and full-document search, the outline and whole-file copying are unavailable.
 
 If the file is unavailable, restore the original file or its read permission, then click Retry. You can also press Return when the preview text has keyboard focus. Switching files or closing the preview cancels the previous request.
 

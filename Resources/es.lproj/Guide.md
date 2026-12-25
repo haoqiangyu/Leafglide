@@ -64,7 +64,7 @@ En **Inicio e historial** puedes restaurar ventanas y pestañas al iniciar, most
 
 Las imágenes externas HTTPS están desactivadas por omisión. Al cargarlas, el servidor recibe tu dirección de red. Para enlaces o imágenes locales, autoriza solo la carpeta necesaria. **General → Olvidar permisos de carpetas** cierra los árboles de carpetas y mantiene disponibles los documentos abiertos.
 
-Si mueves un archivo, elige **Localizar…** e indica su nueva ubicación. Si aún ves la última versión legible, **Copiar código** permite recuperarla mientras siga en memoria. La app admite documentos UTF-8 de hasta 32 MiB. Para documentos muy complejos, prueba a dividirlos en archivos más pequeños.
+Si mueves un archivo, elige **Localizar…** e indica su nueva ubicación. Si aún ves la última versión legible, **Copiar código** permite recuperarla mientras siga en memoria. La app carga los archivos UTF-8 grandes por secciones según se necesitan. Para documentos muy complejos, prueba a dividirlos en archivos más pequeños.
 
 Elige **Guardar como…** para guardar una copia de la última versión legible.
 

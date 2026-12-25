@@ -32,6 +32,8 @@ final class PreviewStream: NSView {
 
     // NSClipView rounds to backing pixels. Preserve finer progress so a small
     // wheel delta survives when many GiB are mapped into the bounded range.
+    var onProgress: ((Double) -> Void)?
+    var progress: Double { extent > 0 ? position / extent : 0 }
     private var position: CGFloat = 0
     private var clipY: CGFloat = 0
     private var deferred: CGFloat = 0
@@ -51,6 +53,7 @@ final class PreviewStream: NSView {
     deinit { NotificationCenter.default.removeObserver(self) }
 
     func stop() {
+        onProgress = nil
         request = nil
         pending = nil
         deferred = 0
@@ -131,7 +134,7 @@ final class PreviewStream: NSView {
             NSSize(width: viewport.width, height: max(1, height + 2 * view.textContainerInset.height)))
     }
 
-    func insert(_ layout: PreviewLayout, at i: Int, measured: NSSize?, makeText: () -> PreviewTextView) {
+    func insert(_ layout: PreviewLayout, at i: Int, measured: NSSize?, initialProgress: Double = 0, makeText: () -> PreviewTextView) {
         pending = nil
         updating = true
         let center = index
@@ -152,6 +155,7 @@ final class PreviewStream: NSView {
         views[i] = text
         if extent == 0 {
             extent = min(8_000_000, ceil(max(2048, text.frame.height) * units))
+            position = extent * initialProgress
         }
         updating = false
         changed()
@@ -179,6 +183,7 @@ final class PreviewStream: NSView {
         let i = index
         place(i)
         updating = false
+        if views[i] != nil { onProgress?(progress) }
         // Finish a nearby read when the gesture briefly reverses direction.
         let margin = max(2400, 5 * viewport.height)
         var target: Int?

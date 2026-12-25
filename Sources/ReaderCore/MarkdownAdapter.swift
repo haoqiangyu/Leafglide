@@ -904,14 +904,14 @@ final class Builder {
         }
         alertMarker = nil
     }
-    private func anchor(_ tag: EmbeddedHTML) {
+    private func anchor(_ tag: EmbeddedHTML, at position: Int? = nil) {
         func register(_ raw: String?, named: Bool) {
             guard let raw, !raw.isEmpty else { return }
             hasAnchor = true
             // Quick Look doesn't follow document links.
             guard keepPositions else { return }
             let key = EmbeddedHTML.target(protected.unprotect(raw), named: named)
-            namedAnchors.register(key, named: named, at: count)
+            namedAnchors.register(key, named: named, at: position ?? count)
             if namedAnchors.count + targets.count > 650_000 { excessiveTags = true }
         }
         register(tag.id, named: false)
@@ -1110,9 +1110,35 @@ final class Builder {
             }
         }
         var summary = false
+        var heading: EmbeddedHTML?
+        var paragraph = false
+        // A soft newline between HTML controls is layout whitespace. Consume
+        // the original bytes even when suppressing indentation or joining links.
+        func wrappedText(_ value: String) {
+            guard !breaks, (heading != nil || paragraph), value.containsByte(10) else {
+                return plain(value)
+            }
+            var rest = value[...]
+            while let newline = rest.firstIndex(of: "\n") {
+                plain(String(rest[..<newline]))
+                let start = rest.index(after: newline)
+                let next = rest[start...].firstIndex { $0 != " " && $0 != "\t" } ?? rest.endIndex
+                let from = position()
+                advance(String(rest[newline..<next]))
+                if count > first, body.unicodeScalars.last?.properties.isWhitespace == false,
+                    next < rest.endIndex || paragraph {
+                    add(" ")
+                    if keepPositions && from < position() {
+                        mappings.append(Mapping(bytes: from..<position(), logical: NSRange(location: count - 1, length: 1)))
+                    }
+                }
+                rest = rest[next...]
+            }
+            plain(String(rest))
+        }
         try EmbeddedHTML.scan(str, cancelled: cancelled) { part in
             if case .text(let s) = part {
-                text(s, htmlPlain: plain) { run, pos, _ in advance(run, mapping: pos) }
+                text(s, htmlPlain: wrappedText) { run, pos, _ in advance(run, mapping: pos) }
                 return
             }
             if endByte != nil, case .literal(let raw) = part, !EmbeddedHTML.isComment(raw) {
@@ -1138,6 +1164,37 @@ final class Builder {
                 add(protected.unprotect(s), .mono)
             } else if case .tag(let tag) = part {
                 switch tag.name {
+                case "h1", "h2", "h3", "h4", "h5", "h6":
+                    guard !summary, heading == nil else { return }
+                    if count > first {
+                        try finish(.raw, through: from)
+                        begin()
+                    }
+                    lower = from
+                    heading = tag
+                    return
+                case "br" where heading != nil && spans.count == 1 && spans[0].range == NSRange(location: first, length: count - first):
+                    // A logo above a title is its own picture, not part of
+                    // the heading slug or a filename in the outline.
+                    if case .image = spans[0].style {
+                        try finish(.paragraph, through: to)
+                        begin()
+                        return
+                    }
+                    htmlTag(tag)
+                case "/h1", "/h2", "/h3", "/h4", "/h5", "/h6":
+                    guard let opening = heading, tag.name.dropFirst() == opening.name else { return }
+                    heading = nil
+                    guard count > first else { return }
+                    guard blocks.count < blockLimit else { throw Failure.complexity }
+                    anchor(opening, at: first)
+                    endHeading(level: Int(opening.name.suffix(1))!, bytes: lower..<max(lower, to))
+                    lower = to
+                    begin()
+                    return
+                case "p", "/p":
+                    paragraph = tag.name == "p"
+                    htmlTag(tag)
                 case "span", "/span":
                     // Collapse indentation around inline HTML controls. Keep
                     // authored line breaks in prose, preformatted text and br.

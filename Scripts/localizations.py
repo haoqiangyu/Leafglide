@@ -125,13 +125,12 @@ def readme_index():
     for entry in registry:
         code, name = entry['code'], entry['name']
         links.append(f'**{name}**' if code == 'zh-Hans' else f'[{name}](docs/README.{code}.md)')
-    rows = [' · '.join(links[i:i+7]) for i in range(0, len(links), 7)]
     path = root / 'README.md'
     text = path.read_text(encoding='utf-8')
     begin, end = '<!-- languages -->', '<!-- /languages -->'
     left, rest = text.split(begin)
     _, right = rest.split(end)
-    return left + begin + '\n\n' + '<br>\n'.join(rows) + '\n\n' + end + right
+    return left + begin + '\n\n' + ' · '.join(links) + '\n\n' + end + right
 
 
 def write_catalog(path, table):

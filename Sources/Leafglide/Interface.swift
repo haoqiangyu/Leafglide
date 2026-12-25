@@ -30,7 +30,7 @@ struct Root: View {
         VStack(spacing: 0) {
             Toolbar(d: d)
             Divider()
-            let available = d.active.url != nil || d.folder.ref != nil
+            let available = d.sidebarAvailable
             let visible = d.sidebar || d.showingResults
             let side = available && d.sidebarVisible && !d.showingResults
             let outline = side || (available && retiringOutline && !visible && !reducedMotion)
@@ -148,6 +148,9 @@ struct Root: View {
                 } else if !d.source && doc.blocks.isEmpty {
                     empty("text.alignleft", L("没有可显示的正文", "No visible text"))
                 }
+            } else if let stream = d.stream {
+                StreamPage(document: stream, desk: d).id(stream.id)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity).clipped()
             } else if !d.error.isEmpty {
                 VStack(spacing: 16) {
                     Image(systemName: "doc.badge.ellipsis").font(.system(size: 44, weight: .light))
@@ -332,7 +335,7 @@ private struct Toolbar: View {
     @ObservedObject var library = Library.shared
     var body: some View {
         HStack(spacing: 5) {
-            let available = d.active.url != nil || d.folder.ref != nil
+            let available = d.sidebarAvailable
             let pinned = available && (d.sidebar || d.showingResults)
             let toggleTitle = L("显示/隐藏侧边栏", "Toggle sidebar")
             Button { d.toggleSidebar() } label: {
@@ -430,7 +433,7 @@ private struct Toolbar: View {
             Tool(
                 d.source ? "book" : "chevron.left.forwardslash.chevron.right",
                 d.source ? L("返回阅读", "Back to reader") : L("查看源码", "View source"), shortcut: .source
-            ) { d.toggleMode() }.disabled(d.doc == nil)
+            ) { d.toggleMode() }.disabled(d.displayedURL == nil)
             Tool("textformat.size", L("阅读设置", "Reading settings"), shortcut: .settings) { d.settings.toggle() }
                 .popover(isPresented: $d.settings, arrowEdge: .bottom) { ReadingSettings(library: d.library, desk: d) }
             let moreTitle = L("更多操作", "More actions")
@@ -607,9 +610,7 @@ private struct TabButton: View {
             in: RoundedRectangle(cornerRadius: 7)
         )
         .overlay {
-            if tab.url != nil {
-                MoreActions.TabMenu(desk: d, id: tab.id).accessibilityHidden(true)
-            }
+            MoreActions.TabMenu(desk: d, id: tab.id).accessibilityHidden(true)
         }
         .onHover { [binding = $hovering] in binding.wrappedValue = $0 }
     }
@@ -650,7 +651,7 @@ private struct Banner: View {
                 Spacer(minLength: 2)
                 Button(L("查看选区", "Show selection")) { d.showPendingSelection() }
                     .disabled(!d.busy)
-                let revision = d.staged?.revision
+                let revision = d.pendingRevision
                 Button(L("立即刷新", "Refresh now")) { d.applyPendingUpdate(revision) }
                     .disabled(revision == nil)
             } else {
@@ -714,7 +715,7 @@ private struct RecoveryMessage: View {
     private var fileActions: some View {
         HStack(spacing: 7) {
             if d.canLocate {
-                if d.doc != nil { Button(L("重新定位…", "Locate…")) { d.locate() } }
+                if d.displayedURL != nil { Button(L("重新定位…", "Locate…")) { d.locate() } }
                 if d.doc == nil || d.accessIssue == .permission { grant }
             }
             Button(L("重试", "Retry")) { d.load(manual: true) }

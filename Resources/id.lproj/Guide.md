@@ -66,4 +66,4 @@ Saran di halaman awal hanya muncul jika app lain menjadi app default untuk file 
 
 Di **Leafglide → App default & Lihat Cepat…**, pilih **Jadikan default** untuk membuka file Markdown dengan Leafglide. Di **Atur per ekstensi**, Anda dapat memilih app lain untuk setiap grup ekstensi. Pilih **Pengaturan Lihat Cepat…** lalu aktifkan ekstensi Leafglide di Pengaturan Sistem.
 
-Pilih file di Finder dan tekan Spasi. Pratinjau mengikuti bahasa sistem. Jika ada beberapa ekstensi, macOS mungkin memilih penyedia lain. File besar dimuat per bagian. Rumus dan diagram tampil sebagai kode sumber. App utama membaca file UTF-8 hingga 32 MiB. Dokumen yang terlalu rumit juga dapat mencapai batas pemrosesan.
+Pilih file di Finder dan tekan Spasi. Pratinjau mengikuti bahasa sistem. Jika ada beberapa ekstensi, macOS mungkin memilih penyedia lain. File besar dimuat per bagian. Rumus dan diagram tampil sebagai kode sumber. App memuat file UTF-8 besar per bagian sesuai kebutuhan. Dokumen yang terlalu rumit juga dapat mencapai batas pemrosesan.

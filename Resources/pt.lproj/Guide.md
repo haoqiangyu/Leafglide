@@ -64,7 +64,7 @@ Em **Início e histórico**, você pode restaurar janelas e abas ao iniciar, exi
 
 O carregamento de imagens externas via HTTPS vem desativado. Ao carregá-las, o servidor recebe seu endereço de rede. Para links ou imagens locais, autorize apenas a pasta necessária. **Geral → Esquecer acessos às pastas** fecha as árvores de pastas e mantém os documentos abertos.
 
-Se mover um arquivo, escolha **Localizar…** e indique o novo local. Se a última versão legível ainda estiver visível, use **Copiar código-fonte** para recuperá-la enquanto estiver na memória. O app aceita documentos UTF-8 de até 32 MiB. Para documentos muito complexos, experimente dividi-los em arquivos menores.
+Se mover um arquivo, escolha **Localizar…** e indique o novo local. Se a última versão legível ainda estiver visível, use **Copiar código-fonte** para recuperá-la enquanto estiver na memória. O app carrega arquivos UTF-8 grandes por partes, conforme necessário. Para documentos muito complexos, experimente dividi-los em arquivos menores.
 
 Escolha **Salvar como…** para salvar uma cópia da última versão legível.
 

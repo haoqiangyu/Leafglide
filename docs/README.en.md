@@ -1,32 +1,41 @@
-<p align="center"><img src="icon.png" width="104" alt=""></p>
-<h1 align="center">Leafglide</h1>
-<p align="center">Read local Markdown on your Mac. Press Space in Finder for a quick preview.</p>
-<p align="center">
-  <a href="https://github.com/haoqiangyu/Leafglide/releases/latest"><strong>Download for macOS</strong></a> ·
-  <a href="../Resources/Getting%20Started.md">User guide</a> ·
-  <a href="../README.md">Other languages</a>
-</p>
+# Leafglide
 
-![Leafglide showing stargazing notes with an outline, table and Swift code](reading.png)
+**A Markdown reader for Mac with Quick Look in Finder.** Open local files or a whole folder without importing anything or creating an account.
 
-Leafglide is a native, read-only Markdown reader for macOS 14 and later. One universal installer includes the reader and Finder Quick Look extension for Apple silicon and Intel Macs.
+[Download for macOS](https://github.com/haoqiangyu/Leafglide/releases/latest) · [User guide](../Resources/Getting%20Started.md) · [Other languages](../README.md#languages)
 
-## Get started
+## Install
 
-1. Open the DMG, drag Leafglide to Applications and launch it there once.
-2. Press **⌘O** to open files or **⇧⌘O** to browse a folder. Try the [stargazing notes from the screenshot](山间观星笔记.md).
-3. Press **⌘,** and choose **General → Language**. Open **Help → User guide** for the guide in your chosen language.
-4. Choose **Leafglide → Default app & Quick Look…** to set the app that opens Markdown files or enable Quick Look in System Settings. You can use either feature independently.
+Both options include the Finder extension and run on Apple silicon and Intel Macs with macOS 14 or later.
 
-## Reading and navigation
+**[Homebrew](https://github.com/haoqiangyu/homebrew-tap)**
 
-- **Windows and tabs.** Press ⌘N for a new window or ⌘T for a new tab. Open folders in a new window or the current one and save your choice on this Mac. Without a folder open, Files lists the documents in this window.
-- **Find your place.** Jump to a heading from the outline, search with **⌘F** and go back with **⌘[**. Each tab keeps its reading position.
-- **Inspect the source.** Press **⌘/** to switch between Markdown and the rendered page. Read highlighted code, footnotes, equations and Mermaid diagrams. Scroll wide tables and copy cells or whole tables.
-- **Edit externally.** Press **⇧⌘E** to open your editor. When you save, Leafglide reloads and tries to return to the same passage.
-- **Keep files local.** No accounts or imports. Clear recent files and reading positions in settings.
+```sh
+brew install --cask haoqiangyu/tap/leafglide
+```
 
-The reader supports UTF-8 files up to 32 MiB. Very high line counts and deep nesting can exceed its complexity limits. Quick Look loads large files on demand and estimates scroll positions. Tables and code may look different at section boundaries. Equations and diagrams appear as source.
+**[Download the DMG](https://github.com/haoqiangyu/Leafglide/releases/latest)**, open it and drag Leafglide to Applications.
+
+Launch Leafglide, choose **Leafglide → Default app & Quick Look…** and enable Quick Look in System Settings. You can keep your editor as the default app.
+
+## Read a project’s documentation
+
+Select a Markdown file in Finder and press **Space** to preview it. To search a whole project, open its folder and press `⇧⌘F`. Results include file names and matching passages, grouped by file. Select a passage to jump to it.
+
+![Stargazing notes](reading.png)
+
+[Read the notes in the screenshot (Chinese)](山间观星笔记.md)
+
+- **Navigate long documents.** Jump to a heading and press `⌘[` to return. Each tab remembers your place so you can pick up where you left off. Drag a tab to another window to move it there.
+- **Check the source.** Press `⌘/` to switch between Markdown and the rendered page. Read highlighted code, footnotes, equations and Mermaid diagrams. Copy individual cells or entire tables.
+- **Edit alongside the reader.** Leafglide opens files read-only. Press `⇧⌘E` to edit in your preferred app. When you save, Leafglide reloads the file and tries to return to the same passage.
+
+> **Large files.** Leafglide loads UTF-8 files larger than 32 MiB in sections without full-document search, an outline or whole-file copying. Quick Look shows equations and diagrams as source.
+
+## Upgrade or migrate
+
+- To upgrade, run `brew update` → `brew upgrade --cask leafglide`.
+- To let Homebrew manage an identical copy installed from the DMG, run `brew install --cask --adopt haoqiangyu/tap/leafglide`.
 
 ## Build from source
 
@@ -39,19 +48,8 @@ Scripts/build.sh
 open dist/Leafglide.app
 ```
 
-The default build is signed locally for your Mac. To build for both architectures, verify the bundle and run the tests, use the following commands.
+The default build is signed locally. See [Building and testing](../CONTRIBUTING.md#building-and-testing) for universal builds and verification.
 
-```sh
-LEAF_UNIVERSAL=1 Scripts/build.sh
-python3 -B Scripts/verify_bundle.py dist/Leafglide.app
-Scripts/test.sh
-python3 -B Benchmarks/release_staging.py --check
-```
+## Contribute
 
-## Feedback and license
-
-To improve a translation or add a language, see [Contributing](../CONTRIBUTING.md).
-
-Please include your macOS version, processor and steps to reproduce when [reporting issues](https://github.com/haoqiangyu/Leafglide/issues). Remove personal paths, credentials and private content from examples.
-
-Leafglide is licensed under [GNU GPL v3.0 only](../LICENSE). See [source and license information](../COPYING.md) and [third-party licenses](../Resources/ThirdParty.json).
+[Report an issue](https://github.com/haoqiangyu/Leafglide/issues) · [Help translate](../CONTRIBUTING.md) · [GPL-3.0-only](../LICENSE) · [Source and licensing](../COPYING.md) · [Third-party licenses](../Resources/ThirdParty.json)

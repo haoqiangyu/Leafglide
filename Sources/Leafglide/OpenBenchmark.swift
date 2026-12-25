@@ -107,9 +107,14 @@
             result["unchanged"] = desk.active === first && desk.tabs.count == requested.count
             result["repeatReads"] = desk.readCount
             result["cache"] = SnapshotCache.shared.count
+            let pinned = desk.sidebar
+            let files = desk.files
             desk.newTab()
             result["blank"] = desk.active.url == nil
+            guard desk.sidebarAvailable, desk.sidebar == pinned, desk.files,
+                app.enabled("side", in: desk) else { throw Failure.unstable }
             desk.close(desk.active)
+            guard desk.files == files, desk.sidebar == pinned else { throw Failure.unstable }
             result["activeIndex"] = desk.tabs.firstIndex(where: { $0 === desk.active }) ?? -1
             result["afterReads"] = desk.readCount
             result["afterMatches"] = desk.active.url.map { Paths.same($0, end) } ?? false
@@ -320,6 +325,9 @@
             try await until("drop") {
                 target.drops.isEmpty && target.openings.isEmpty && self.ready(target, urls[3])
             }
+            guard urls[1...3].allSatisfy({ url in
+                target.library.recent.contains(where: { Paths.same($0.url, url) })
+            }) else { throw Failure.unstable }
             result["dragOrder"] = target.tabs.compactMap(\.url) == Array(urls[0...3])
             result["dragReady"] = ready(target, urls[3]) && target.doc?.body.contains("File 3") == true
             result["peerKey"] = app.current === peer && ready(peer, urls[4])
@@ -363,6 +371,23 @@
                 places: [Place(ref: Reference(urls[3]))], active: 1000, folder: nil, sidebar: true)
             let restored = Desk(session)
             result["invalidIndex"] = restored.active === restored.tabs[0]
+
+            let moving = target.active
+            let revision = target.doc?.revision
+            guard target.moveTab(moving, to: target, slot: target.tabs.count),
+                  target.tabs.last === moving, target.doc?.revision == revision,
+                  target.moveTab(moving, to: target, slot: 0), target.tabs.first === moving
+            else { throw Failure.unstable }
+            target.showFind(true)
+            target.query = "sample"
+            try await until("before move") { !target.searching && target.hits.count == 1 }
+            guard target.moveTab(moving, to: peer, slot: 0) else { throw Failure.unstable }
+            try await until("after move") { self.ready(peer, urls[0]) && !peer.searching }
+            guard peer.active === moving, peer.tabs.first === moving, peer.session?.active == 0,
+                  peer.find, peer.query == "sample", peer.hits.count == 1,
+                  !target.canReopen, !target.tabs.contains(where: { $0 === moving }),
+                  !target.moveTab(moving, to: peer, slot: 0)
+            else { throw Failure.unstable }
         }
 
         func run(_ mode: String) async {

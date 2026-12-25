@@ -64,7 +64,7 @@ Under **Oppstart og logg** kan du gjenopprette vinduer og faner ved oppstart ell
 
 Eksterne HTTPS-bilder er slått av som standard. Når du laster dem inn, får bildeserveren nettverksadressen din. For lokale bilder og lenker bør du bare gi tilgang til mappen du trenger. **Generelt → Glem mappetilganger** lukker mappetrærne. Åpne dokumenter er fortsatt tilgjengelige.
 
-Velg **Finn fil…** hvis en fil er flyttet. Hvis du fremdeles ser den siste lesbare versjonen, velger du **Kopier kilde** før du lukker fanen. Appen støtter UTF-8-filer på opptil 32 MiB. Komplekse dokumenter kan måtte deles opp.
+Velg **Finn fil…** hvis en fil er flyttet. Hvis du fremdeles ser den siste lesbare versjonen, velger du **Kopier kilde** før du lukker fanen. Appen laster inn store UTF-8-filer i deler etter behov. Komplekse dokumenter kan måtte deles opp.
 
 Velg **Arkiver som…** for å arkivere en kopi av den siste lesbare versjonen.
 

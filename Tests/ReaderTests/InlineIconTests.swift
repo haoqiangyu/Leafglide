@@ -25,6 +25,21 @@ extension RenderingTests {
         return (view, doc)
     }
 
+    @MainActor func testReadmeLogoUsesDeclaredWidthAboveTitle() async throws {
+        let (view, doc) = try await smallPictures("""
+            <h1 align="center">
+              <img src="icon.png" width="8" alt=""><br>
+              Leafglide
+            </h1>
+            """)
+        defer { view.closeDocument() }
+        let tile = try XCTUnwrap(view.tiles[0])
+        let logo = try XCTUnwrap(tile.subviews.compactMap { $0 as? PictureControl }.first)
+        XCTAssertEqual(logo.frame.size, NSSize(width: 8, height: 8))
+        XCTAssertTrue(try XCTUnwrap(tile.texts.first).isHidden)
+        XCTAssertEqual(doc.headings.first?.title, "Leafglide")
+    }
+
     @MainActor func testInlineIconRetainsCopySearchZoomAndNextLink() async throws {
         let (view, doc) = try await smallPictures("前文 ![路线🧭图标](icon.png) [指南](#guide)\n\n## Guide")
         defer { view.closeDocument() }

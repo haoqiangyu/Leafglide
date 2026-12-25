@@ -223,6 +223,14 @@ final class App: NSObject, NSApplicationDelegate {
         item(f, L("搜索最近文件…", "Search recent files…"), "o", "recentSearch", [.command, .option])
         let recent = NSMenu()
         f.addItem(withTitle: L("最近打开", "Open recent"), action: nil, keyEquivalent: "").submenu = recent
+        for entry in Library.shared.recentFolders {
+            let url = entry.root.url
+            item(recent, url.lastPathComponent + " — " + url.readerFolder(), "", "recentFolder")
+            recent.items.last?.representedObject = url
+            recent.items.last?.image = NSImage(systemSymbolName: "folder", accessibilityDescription: nil)
+            recent.items.last?.toolTip = url.path
+        }
+        if !Library.shared.recentFolders.isEmpty { recent.addItem(.separator()) }
         let parents = Paths.tabParents(Library.shared.recent.map(\.url))
         for ref in Library.shared.recent {
             let parent = parents[ref.url] ?? ref.url.readerFolder()
@@ -303,6 +311,10 @@ final class App: NSObject, NSApplicationDelegate {
     }
     @objc func run(_ sender: NSMenuItem) {
         // A background open may reorder the recent list while a menu is up.
+        if let root = sender.representedObject as? URL {
+            recentFolder(root, in: current ?? make())
+            return
+        }
         if let ref = sender.representedObject as? Reference {
             guard let live = Library.shared.recent.first(where: { $0.url == ref.url }) else { return }
             recent(live, in: current ?? make())
@@ -409,21 +421,14 @@ extension Desk {
     func closeFolder() {
         openingIntent = UUID()
         if globalSearchVisible { jump?.dismiss() }
+        library.captureFolder(session)
         folder.close()
         updateWindowTitle()
-        files = false
+        setFolderPane(open: false)
         library.save()
     }
     func openFolder(_ url: URL) {
         openFolder(Reference(url))
-    }
-    func openFolder(_ reference: Reference) {
-        openingIntent = UUID()
-        if startup { start() }
-        folder.open(reference)
-        updateWindowTitle()
-        showFolder()
-        library.save()
     }
     func panel(folder: Bool = false, grant: Bool = false, includingFolders: Bool = false) {
         guard let window else { return }

@@ -238,7 +238,7 @@ extension Desk {
         if globalSearchVisible { jump?.dismiss(restore: false) }
         active.findResults = false
         sidebar = true
-        files = true
+        setFolderPane(open: true)
     }
 
     func openEntry(_ row: Int, version: UInt) {
