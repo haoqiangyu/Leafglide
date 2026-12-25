@@ -1,6 +1,10 @@
 import ReaderCore
 import SwiftUI
 
+extension Tab {
+    var hasJumpHistory: Bool { place != nil && (!back.isEmpty || !forward.isEmpty) }
+}
+
 extension Desk {
     func openGlobalSearch() {
         if canSearchGlobally { presentNavigation(.global) }
@@ -11,9 +15,8 @@ extension Desk {
     func openRecentSearch() {
         if !library.recent.isEmpty { presentNavigation(.recent) }
     }
-    var hasJumpHistory: Bool { active.place != nil && (!active.back.isEmpty || !active.forward.isEmpty) }
     func openJumpHistory(_ filter: JumpSession.HistoryFilter = .all) {
-        guard hasJumpHistory, (window?.firstResponder as? NSTextView)?.hasMarkedText() != true else { return }
+        guard active.hasJumpHistory, (window?.firstResponder as? NSTextView)?.hasMarkedText() != true else { return }
         presentNavigation(.history)
         jump?.filterHistory(filter)
     }

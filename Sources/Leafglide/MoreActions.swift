@@ -58,7 +58,7 @@ struct MoreActions: NSViewRepresentable {
             switch kind {
             case .document:
                 guard desk.active.url != nil else { return }
-                menu.document(desk)
+                menu.document(desk, tab: desk.active)
             case .folder:
                 guard desk.folderVisible, let root = desk.folder.ref?.url else { return }
                 menu.folder(desk, root: root)
@@ -72,6 +72,41 @@ struct MoreActions: NSViewRepresentable {
         }
     }
 
+    struct TabMenu: NSViewRepresentable {
+        let desk: Desk
+        let id: UUID
+
+        func makeNSView(context: Context) -> Surface { Surface(frame: .zero) }
+
+        func updateNSView(_ view: Surface, context: Context) {
+            view.desk = context.environment.isEnabled ? desk : nil
+            view.id = id
+        }
+
+        final class Surface: NSView {
+            weak var desk: Desk?
+            var id: UUID?
+
+            override func hitTest(_ point: NSPoint) -> NSView? {
+                // Leave ordinary clicks, hover and scrolling to the SwiftUI tab and close button.
+                guard let event = NSApp.currentEvent,
+                    event.type == .rightMouseDown
+                        || (event.type == .leftMouseDown && event.modifierFlags.contains(.control))
+                else { return nil }
+                return super.hitTest(point)
+            }
+
+            override func menu(for event: NSEvent) -> NSMenu? {
+                guard let desk, desk.jump == nil, window?.attachedSheet == nil,
+                    let tab = desk.tabs.first(where: { $0.id == id }), tab.url != nil else { return nil }
+                let menu = Actions()
+                menu.autoenablesItems = false
+                menu.document(desk, tab: tab)
+                return menu
+            }
+        }
+    }
+
     private final class Actions: NSMenu {
         private func add(_ title: String, enabled: Bool = true, checked: Bool = false,
                          _ action: @escaping () -> Void) {
@@ -82,30 +117,39 @@ struct MoreActions: NSViewRepresentable {
             item.state = checked ? .on : .off
         }
 
-        func document(_ desk: Desk) {
-            add(L("复制原始 Markdown", "Copy original Markdown"), enabled: desk.doc != nil) {
-                if let text = desk.doc?.source.text { desk.copy(text, kind: .source) }
-            }
-            add(L("选择整个文档", "Select entire document"), enabled: desk.doc != nil) { desk.reader.selectAll(true) }
-            addItem(.separator())
-            add(L("跳转历史…", "Navigation history…"), enabled: desk.hasJumpHistory) { desk.openJumpHistory() }
-            add(L("在新窗口打开", "Open in new window")) {
-                if let ref = desk.active.place?.ref { app.make().open(ref) }
-            }
-            add(desk.library.editorTitle, enabled: desk.editorRequest == nil) { desk.editor() }
-            if desk.library.editor != nil {
-                add(L("选择其他编辑器…", "Choose another editor…"), enabled: desk.editorRequest == nil) {
-                    desk.editor(choose: true)
+        func document(_ desk: Desk, tab: Tab) {
+            guard let url = tab.url else { return }
+            func command(_ title: String, enabled: Bool = true, checked: Bool = false,
+                         needsDocument: Bool = false, _ action: @escaping (Desk) -> Void) {
+                let ready = !needsDocument || tab !== desk.active || desk.doc != nil
+                add(title, enabled: enabled && ready, checked: checked) { [weak desk, weak tab] in
+                    guard let desk, let tab, tab.url == url, desk.jump == nil, desk.window?.attachedSheet == nil
+                    else { return }
+                    desk.performTabAction(on: tab, needsDocument: needsDocument, action)
                 }
             }
-            add(L("在 Finder 中显示", "Reveal in Finder")) { desk.reveal() }
-            addItem(.separator())
-            add(L("允许访问文件夹…", "Allow folder access…")) { desk.panel(folder: true, grant: true) }
-            add(L("加载本篇外链图片", "Load remote images"), enabled: desk.doc != nil) { desk.loadRemote() }
-            add(L("刷新", "Reload")) { desk.load(manual: true) }
-            add(desk.followTitle, enabled: desk.doc != nil, checked: desk.active.follow) {
-                desk.setFollowing(!desk.active.follow)
+
+            command(L("复制原始 Markdown", "Copy original Markdown"), needsDocument: true) { desk in
+                if let text = desk.doc?.source.text { desk.copy(text, kind: .source) }
             }
+            command(L("选择整个文档", "Select entire document"), needsDocument: true) { $0.reader.selectAll(true) }
+            addItem(.separator())
+            command(L("跳转历史…", "Navigation history…"), enabled: tab.hasJumpHistory) { $0.openJumpHistory() }
+            command(L("在新窗口打开", "Open in new window")) { desk in
+                if let ref = desk.active.place?.ref { app.make().open(ref) }
+            }
+            command(desk.library.editorTitle, enabled: desk.editorRequest == nil) { $0.editor() }
+            if desk.library.editor != nil {
+                command(L("选择其他编辑器…", "Choose another editor…"), enabled: desk.editorRequest == nil) {
+                    $0.editor(choose: true)
+                }
+            }
+            command(L("在 Finder 中显示", "Reveal in Finder")) { $0.reveal() }
+            addItem(.separator())
+            command(L("允许访问文件夹…", "Allow folder access…")) { $0.panel(folder: true, grant: true) }
+            command(L("加载本篇外链图片", "Load remote images"), needsDocument: true) { $0.loadRemote() }
+            command(L("刷新", "Reload")) { $0.load(manual: true) }
+            command(tab.followTitle, checked: tab.follow, needsDocument: true) { $0.setFollowing(!$0.active.follow) }
         }
 
         func folder(_ desk: Desk, root: URL) {

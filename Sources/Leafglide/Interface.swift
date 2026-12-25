@@ -606,6 +606,11 @@ private struct TabButton: View {
             selected ? d.library.tint.opacity(0.14) : Color.primary.opacity(hovering ? 0.06 : 0),
             in: RoundedRectangle(cornerRadius: 7)
         )
+        .overlay {
+            if tab.url != nil {
+                MoreActions.TabMenu(desk: d, id: tab.id).accessibilityHidden(true)
+            }
+        }
         .onHover { [binding = $hovering] in binding.wrappedValue = $0 }
     }
 }

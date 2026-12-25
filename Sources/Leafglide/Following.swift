@@ -17,12 +17,14 @@ enum FollowState {
     }
 }
 
-extension Desk {
+extension Tab {
     var followTitle: String {
-        if case .paused = active.followState { return L("继续跟随新增内容", "Resume following new content") }
+        if case .paused = followState { return L("继续跟随新增内容", "Resume following new content") }
         return L("跟随新增内容", "Follow new content")
     }
+}
 
+extension Desk {
     func setFollowing(_ enabled: Bool) {
         guard doc != nil, enabled ? !active.follow : active.followState.visible else { return }
         if enabled {

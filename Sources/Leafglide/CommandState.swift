@@ -46,7 +46,7 @@ extension App: NSMenuItemValidation {
         if command == "source" {
             menuItem.title = desk?.source == true ? L("返回阅读", "Back to reader") : L("查看源码", "View source")
         } else if command == "follow" {
-            menuItem.title = desk?.followTitle ?? L("跟随新增内容", "Follow new content")
+            menuItem.title = desk?.active.followTitle ?? L("跟随新增内容", "Follow new content")
             menuItem.state = desk?.active.follow == true ? .on : .off
         } else if command == "findResults" {
             menuItem.state = desk?.globalSearchVisible == true ? .on : .off
@@ -111,7 +111,7 @@ extension App: NSMenuItemValidation {
         case "reopenTab": return desk.canReopen
         case "back": return !desk.active.back.isEmpty
         case "forward": return !desk.active.forward.isEmpty
-        case "jumpHistory": return desk.hasJumpHistory
+        case "jumpHistory": return desk.active.hasJumpHistory
         case "up", "down":
             let index = (desk.headingIndex ?? -1) + (key == "up" ? -1 : 1)
             return desk.doc?.headings.indices.contains(index) == true

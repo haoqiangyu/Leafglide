@@ -123,6 +123,7 @@ final class Desk: NSObject, ObservableObject, NSWindowDelegate {
     private(set) var accessIssue: Failure?
     @Published var notice: Notice?
     var toast: String { notice?.text ?? "" }
+    private var pendingDocumentAction: ((Desk) -> Void)?
     @Published var doc: Snapshot?
     @Published var find = false
     var searchOrder = SearchOrder()
@@ -378,6 +379,7 @@ final class Desk: NSObject, ObservableObject, NSWindowDelegate {
         app.readerDidClose()
     }
     func stop(retainForSwitch: Bool = true, switchingTo next: Tab? = nil) {
+        pendingDocumentAction = nil
         folder.matches.pending = nil
         folder.matches.submit = nil
         cancelEditorRequest()
@@ -525,6 +527,17 @@ final class Desk: NSObject, ObservableObject, NSWindowDelegate {
         SnapshotCache.shared.remove(url, for: tab.id)
         ReadingView.forgetDiagramFailures(
             [url], keeping: app.desks.lazy.flatMap { $0.tabs.lazy.compactMap(\.url) })
+    }
+
+    func performTabAction(on tab: Tab, needsDocument: Bool, _ action: @escaping (Desk) -> Void) {
+        guard tabs.contains(where: { $0 === tab }) else { return }
+        if tab !== active { activate(tab) }
+        if !needsDocument || doc != nil {
+            action(self)
+        } else if parseJob != nil {
+            // Switching tabs starts an asynchronous read. Run once after the reader is ready.
+            pendingDocumentAction = action
+        }
     }
 
     func activate(_ tab: Tab, force: Bool = false, fragment: String? = nil) {
@@ -941,6 +954,8 @@ final class Desk: NSObject, ObservableObject, NSWindowDelegate {
                     if let rescued, self.doc == nil, rescued.source.url == url {
                         self.parsedBreaks = preserve
                         self.commit(rescued)
+                    } else {
+                        self.pendingDocumentAction = nil
                     }
                 case .success(let snapshot):
                     self.accessIssue = nil
@@ -1000,6 +1015,7 @@ final class Desk: NSObject, ObservableObject, NSWindowDelegate {
         }
     }
     func cancel() {
+        pendingDocumentAction = nil
         folder.matches.pending = nil
         if checkingUpdate { update = .current }
         confirmEmpty?.cancel()
@@ -1140,6 +1156,10 @@ final class Desk: NSObject, ObservableObject, NSWindowDelegate {
         let origin = first && active.matchAnchor == nil ? active.place?.anchor : nil
         search(jump: false, keep: true, origin: origin)
         revealFolderMatch()
+        if first, let action = pendingDocumentAction {
+            pendingDocumentAction = nil
+            action(self)
+        }
         if first && !find {
             DispatchQueue.main.async { [weak self, weak reader] in
                 guard let self, self.reader === reader, !self.find, self.jump == nil else { return }
