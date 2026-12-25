@@ -78,6 +78,7 @@
                 }
                 app.open(file(7))
                 require(app.current === second && reads.count == 2 && second.tabs.count == 5)
+                checkFolderWindows()
                 try! Library.shared.removeTemporarySession()
             }
             print(
@@ -86,6 +87,66 @@
                 renders.map { $0.deletingPathExtension().lastPathComponent }.joined(separator: ","))
             fflush(stdout)
             NSApp.terminate(nil)
+        }
+
+        private func checkFolderWindows() {
+            func perform(_ command: String) {
+                let items = NSApp.mainMenu!.items.compactMap(\.submenu).flatMap(\.items)
+                let item = items.first { $0.representedObject as? String == command }!
+                require(app.validateMenuItem(item))
+                app.run(item)
+            }
+            let source = app.current!
+            let original = source.active
+            let count = app.desks.count
+            let library = source.library
+            let options = library.options
+            defer { library.options = options }
+            require(options.folderWindow == nil)
+            let delegate: NSApplicationDelegate = app
+            let dock = delegate.applicationDockMenu?(NSApp)!.items ?? []
+            require(dock.map(\.title) == [L("新建窗口", "New window"), L("新建标签页", "New tab")])
+            require(NSApp.sendAction(dock[0].action!, to: dock[0].target, from: nil))
+            let dockWindow = app.desks.last!
+            require(app.desks.count == count + 1 && dockWindow.tabs.count == 1)
+            require(NSApp.sendAction(dock[1].action!, to: dock[1].target, from: nil))
+            require(dockWindow.tabs.count == 2 && source.active === original)
+            dockWindow.window?.close()
+            perform("window")
+            let peer = app.desks.last!
+            require(app.desks.count == count + 1 && peer.tabs.count == 1 && peer.active.url == nil)
+            perform("tab")
+            require(peer.tabs.count == 2 && source.active === original)
+            peer.closeTab(peer.active)
+            let folder = FileManager.default.temporaryDirectory
+                .appendingPathComponent(UUID().uuidString, isDirectory: true)
+            try! FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
+            defer { try? FileManager.default.removeItem(at: folder) }
+            func showsFolder(_ desk: Desk) -> Bool {
+                desk.folder.ref.map { Paths.same($0.url, folder) } == true
+            }
+            library.options.folderWindow = .current
+            app.open(folder, in: peer)
+            require(showsFolder(peer) && peer.files && app.desks.count == count + 1)
+            require(peer.window?.title == folder.lastPathComponent)
+            peer.window?.close()
+            require(source.window?.title == original.name)
+            app.open(folder, in: source)
+            require(source.active === original && source.window?.title == folder.lastPathComponent)
+            require(source.window?.representedURL == source.folder.ref?.url)
+            source.closeFolder()
+            require(source.window?.title == original.name && source.window?.representedURL == original.url)
+            library.options.folderWindow = .new
+            app.open(folder, in: source)
+            let fresh = app.desks.last!
+            require(fresh !== source && showsFolder(fresh) && fresh.active.url == nil)
+            require(source.active === original && source.folder.ref == nil)
+            library.options.folderWindow = nil
+            let restored = Desk(fresh.session)
+            require(showsFolder(restored) && app.desks.count == count + 1)
+            restored.folder.close()
+            fresh.window?.close()
+            require(app.desks.count == count)
         }
     }
 #endif
