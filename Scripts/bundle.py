@@ -20,7 +20,7 @@ for suffix in ('mkd', 'mdown'):
                         UTTypeTagSpecification={'public.filename-extension':[suffix]}))
 types = [markdown, 'public.markdown'] + [entry['UTTypeIdentifier'] for entry in imports[1:]]
 base=dict(LeafglideLanguages=localizations.registry,CFBundleDevelopmentRegion='en',CFBundleLocalizations=localizations.languages,CFBundleInfoDictionaryVersion='6.0',
-    CFBundleShortVersionString='1.0.1', CFBundleVersion='2', LSMinimumSystemVersion='14.0',
+    CFBundleShortVersionString='1.0.2', CFBundleVersion='3', LSMinimumSystemVersion='14.0',
     NSHumanReadableCopyright='© 2026 Leafglide')
 bid='app.leafglide.reader'
 save(files/'Info.plist',dict(base,CFBundleIdentifier=bid,CFBundleName='Leafglide',CFBundleExecutable='Leafglide',
