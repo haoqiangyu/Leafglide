@@ -516,5 +516,8 @@
   "Some files or folders could not be read": "部分檔案或資料夾無法讀取",
   "File changed. Searching again.": "檔案已變更，正在重新搜尋",
   "Search filenames and text": "搜尋檔名和內文",
-  "Search again": "重新搜尋"
+  "Search again": "重新搜尋",
+  "Current window": "目前視窗",
+  "Where should this folder open?": "要在哪個視窗開啟此資料夾？",
+  "Remember my choice": "記住我的選擇"
 }

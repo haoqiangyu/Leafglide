@@ -2,7 +2,20 @@ import ReaderCore
 import ReaderRendering
 import SwiftUI
 
+enum FolderWindow: String, Codable {
+    case current, new
+
+    var title: String {
+        switch self {
+        case .current: return L("当前窗口", "Current window")
+        case .new: return L("新窗口", "New window")
+        }
+    }
+}
+
 struct Options: Codable, Equatable {
+    // Absent in older preferences. A nil destination asks on every open.
+    var folderWindow: FolderWindow?
     var size = 16.0, spacing = 1.6, width = 800.0
     // Older archives stored 800 even when the user never chose a width.
     // Keep explicit custom widths and remember the last one across toggles.
@@ -236,9 +249,7 @@ final class Library: ObservableObject {
             desk.forgetClosed()
             desk.openingIntent = UUID()
             guard desk.folder.ref != nil else { continue }
-            if desk.globalSearchVisible { desk.jump?.dismiss() }
-            desk.folder.close()
-            desk.files = false
+            desk.closeFolder()
         }
         grants = []
         data.permissions = []

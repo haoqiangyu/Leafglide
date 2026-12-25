@@ -126,15 +126,12 @@ final class App: NSObject, NSApplicationDelegate {
         if desks.isEmpty { _ = make() } else { current?.window?.makeKeyAndOrderFront(nil) }
         return true
     }
-    func readerDidClose(hadDocuments: Bool) {
-        guard desks.isEmpty || hadDocuments else { return }
-        // Let windowWillClose finish first. A new Finder open may have arrived
-        // by then. Auxiliary panels and empty start tabs alone need no process.
+    func readerDidClose() {
+        guard desks.isEmpty else { return }
+        // Keep independent start pages and folder windows alive. Finder may
+        // also have opened a new window while windowWillClose was finishing.
         DispatchQueue.main.async {
-            guard self.incoming.isEmpty, self.desks.allSatisfy({ desk in
-                desk.openings.isEmpty && desk.drops.isEmpty && desk.window?.attachedSheet == nil
-                    && !desk.tabs.contains { $0.url != nil }
-            }) else { return }
+            guard self.incoming.isEmpty, self.desks.isEmpty else { return }
             NSApp.terminate(nil)
         }
     }
@@ -144,6 +141,7 @@ final class App: NSObject, NSApplicationDelegate {
     }
     func applicationSupportsSecureRestorableState(_ app: NSApplication) -> Bool { true }
     @discardableResult func make(_ session: Session? = nil, load: Bool = true) -> Desk {
+        let previous = current?.window
         let desk = Desk(session)
         desks.append(desk)
         let w = ReaderWindow(
@@ -153,17 +151,20 @@ final class App: NSObject, NSApplicationDelegate {
         w.isReleasedWhenClosed = false
         w.titlebarAppearsTransparent = true
         w.titleVisibility = .hidden
-        w.title = "Leafglide"
         w.minSize = NSSize(width: 710, height: 460)
         w.isMovableByWindowBackground = true
-        w.setFrameAutosaveName("Leafglide-\(desks.count)")
+        let used = Set(windows.map(\.frameAutosaveName))
+        var slot = 1
+        while used.contains("Leafglide-\(slot)") { slot += 1 }
+        w.setFrameAutosaveName("Leafglide-\(slot)")
         w.delegate = desk
         desk.window = w
+        desk.updateWindowTitle()
         w.contentView = NSHostingView(rootView: Root(d: desk))
-        if desks.count == 1 {
-            w.center()
-        } else if let previous = desks.dropLast().last?.window {
+        if let previous {
             w.cascadeTopLeft(from: NSPoint(x: previous.frame.minX + 20, y: previous.frame.maxY - 22))
+        } else {
+            w.center()
         }
         windows.append(w)
         if !desk.tabs.isEmpty { refreshDocumentSearches() }
@@ -409,13 +410,18 @@ extension Desk {
         openingIntent = UUID()
         if globalSearchVisible { jump?.dismiss() }
         folder.close()
+        updateWindowTitle()
         files = false
         library.save()
     }
     func openFolder(_ url: URL) {
+        openFolder(Reference(url))
+    }
+    func openFolder(_ reference: Reference) {
         openingIntent = UUID()
         if startup { start() }
-        folder.open(Reference(url))
+        folder.open(reference)
+        updateWindowTitle()
         showFolder()
         library.save()
     }
@@ -448,7 +454,7 @@ extension Desk {
                 if grant {
                     self.allowFolder(url, for: tab, document: document)
                 } else {
-                    self.openFolder(url)
+                    app.open(url, in: self)
                 }
             }
         }

@@ -516,5 +516,8 @@
   "Some files or folders could not be read": "Impossible de lire certains fichiers ou dossiers",
   "File changed. Searching again.": "Le fichier a changé. Nouvelle recherche en cours.",
   "Search filenames and text": "Rechercher dans les noms de fichiers et le texte",
-  "Search again": "Relancer la recherche"
+  "Search again": "Relancer la recherche",
+  "Current window": "Fenêtre actuelle",
+  "Where should this folder open?": "Où ouvrir ce dossier ?",
+  "Remember my choice": "Mémoriser mon choix"
 }

@@ -516,5 +516,8 @@
   "Some files or folders could not be read": "일부 파일이나 폴더를 읽을 수 없습니다",
   "File changed. Searching again.": "파일이 변경되어 다시 검색합니다.",
   "Search filenames and text": "파일 이름 및 본문 검색",
-  "Search again": "다시 검색"
+  "Search again": "다시 검색",
+  "Current window": "현재 윈도우",
+  "Where should this folder open?": "이 폴더를 어디에서 열까요?",
+  "Remember my choice": "내 선택 기억하기"
 }

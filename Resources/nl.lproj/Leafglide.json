@@ -516,5 +516,8 @@
   "Some files or folders could not be read": "Sommige bestanden of mappen konden niet worden gelezen",
   "File changed. Searching again.": "Het bestand is gewijzigd. Er wordt opnieuw gezocht.",
   "Search filenames and text": "Zoek in bestandsnamen en tekst",
-  "Search again": "Zoek opnieuw"
+  "Search again": "Zoek opnieuw",
+  "Current window": "Huidig venster",
+  "Where should this folder open?": "Waar wil je deze map openen?",
+  "Remember my choice": "Mijn keuze onthouden"
 }

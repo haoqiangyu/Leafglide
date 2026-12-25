@@ -516,5 +516,8 @@
   "Some files or folders could not be read": "Joitakin tiedostoja tai kansioita ei voitu lukea",
   "File changed. Searching again.": "Tiedosto muuttui. Haetaan uudelleen.",
   "Search filenames and text": "Etsi tiedostonimistä ja tekstistä",
-  "Search again": "Hae uudelleen"
+  "Search again": "Hae uudelleen",
+  "Current window": "Nykyinen ikkuna",
+  "Where should this folder open?": "Missä kansio avataan?",
+  "Remember my choice": "Muista valintani"
 }

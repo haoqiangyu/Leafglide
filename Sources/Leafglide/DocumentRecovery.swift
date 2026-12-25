@@ -144,8 +144,7 @@ extension Desk {
         } else {
             library.moved(old, to: ref)
         }
-        window?.representedURL = ref.url
-        window?.title = ref.url.lastPathComponent
+        updateWindowTitle()
         objectWillChange.send()
     }
 

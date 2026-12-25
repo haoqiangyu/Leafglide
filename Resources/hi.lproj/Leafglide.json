@@ -516,5 +516,8 @@
   "Some files or folders could not be read": "कुछ फ़ाइलें या फ़ोल्डर पढ़े नहीं जा सके",
   "File changed. Searching again.": "फ़ाइल बदल गई है। दोबारा खोज जारी है।",
   "Search filenames and text": "फ़ाइल नाम और टेक्स्ट में खोजें",
-  "Search again": "फिर से खोजें"
+  "Search again": "फिर से खोजें",
+  "Current window": "वर्तमान विंडो",
+  "Where should this folder open?": "यह फ़ोल्डर कहाँ खोलें?",
+  "Remember my choice": "मेरी पसंद याद रखें"
 }

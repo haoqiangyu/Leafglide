@@ -516,5 +516,8 @@
   "Some files or folders could not be read": "Beberapa file atau folder tidak dapat dibaca",
   "File changed. Searching again.": "File berubah. Mencari lagi.",
   "Search filenames and text": "Cari dalam nama file dan teks",
-  "Search again": "Cari lagi"
+  "Search again": "Cari lagi",
+  "Current window": "Jendela saat ini",
+  "Where should this folder open?": "Di mana folder ini akan dibuka?",
+  "Remember my choice": "Ingat pilihan saya"
 }

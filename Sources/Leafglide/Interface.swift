@@ -382,6 +382,7 @@ private struct Toolbar: View {
                 .overlay(WindowDragArea().accessibilityHidden(true))
                 .help(message)
             } else {
+                let titleURL = d.active.url ?? d.folder.ref?.url
                 HStack(spacing: 6) {
                     if d.loading {
                         ActivityIndicator(operation: d.doc == nil ? .read : .refresh)
@@ -390,13 +391,17 @@ private struct Toolbar: View {
                         Image(systemName: d.source ? "chevron.left.forwardslash.chevron.right" : "doc.text")
                             .foregroundStyle(.secondary).frame(width: 16)
                     }
-                    Text(d.active.url == nil ? "Leafglide" : d.active.name).font(.system(size: 13, weight: .semibold))
+                    Text(titleURL?.lastPathComponent ?? "Leafglide").font(.system(size: 13, weight: .semibold))
                         .lineLimit(1).truncationMode(.middle)
                 }
                 .overlay(WindowDragArea().accessibilityHidden(true))
-                .help(d.active.url?.path ?? "Leafglide").contextMenu {
-                    Button(L("复制路径", "Copy path")) { if let url = d.active.url { d.copy(url.path, kind: .path) } }
-                    Button(L("在 Finder 中显示", "Reveal in Finder")) { d.reveal() }
+                .help(titleURL?.path ?? "Leafglide").contextMenu {
+                    if let url = titleURL {
+                        Button(L("复制路径", "Copy path")) { d.copy(url.path, kind: .path) }
+                        Button(L("在 Finder 中显示", "Reveal in Finder")) {
+                            NSWorkspace.shared.activateFileViewerSelecting([url])
+                        }
+                    }
                 }
             }
             if (d.visibleChanges != nil && !d.statusInTitle) || d.review != nil {

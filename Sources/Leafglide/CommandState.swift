@@ -2,6 +2,40 @@ import AppKit
 import ReaderCore
 import ReaderRendering
 
+extension App {
+    func applicationDockMenu(_ sender: NSApplication) -> NSMenu? {
+        let menu = NSMenu()
+        menu.autoenablesItems = false
+        menu.addItem(withTitle: L("新建窗口", "New window"), action: #selector(newDockWindow(_:)),
+                     keyEquivalent: "").target = self
+        let tab = menu.addItem(withTitle: L("新建标签页", "New tab"), action: #selector(newDockTab(_:)),
+                               keyEquivalent: "")
+        tab.target = self
+        tab.isEnabled = current?.window?.attachedSheet == nil
+        return menu
+    }
+
+    // Dock actions can arrive without a sender, unlike File menu commands.
+    @objc private func newDockWindow(_ sender: Any?) {
+        if NSApp.isHidden { NSApp.unhide(nil) }
+        make()
+        NSApp.activate()
+    }
+
+    @objc private func newDockTab(_ sender: Any?) {
+        guard let desk = current, let window = desk.window else {
+            newDockWindow(sender)
+            return
+        }
+        guard window.attachedSheet == nil else { return }
+        if NSApp.isHidden { NSApp.unhide(nil) }
+        if window.isMiniaturized { window.deminiaturize(nil) }
+        desk.newTab()
+        window.makeKeyAndOrderFront(nil)
+        NSApp.activate()
+    }
+}
+
 extension App: NSMenuItemValidation {
     func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
         if let ref = menuItem.representedObject as? Reference {

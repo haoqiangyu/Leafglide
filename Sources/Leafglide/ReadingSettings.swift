@@ -76,6 +76,11 @@ struct ReadingSettings: View {
                     Text(verbatim: language.name).tag(language.rawValue)
                 }
             }
+            Picker(L("打开文件夹", "Open folder"), selection: $library.options.folderWindow) {
+                Text(L("每次询问", "Ask every time")).tag(nil as FolderWindow?)
+                Text(FolderWindow.current.title).tag(FolderWindow?.some(.current))
+                Text(FolderWindow.new.title).tag(FolderWindow?.some(.new))
+            }
             HStack {
                 Text(L("外部编辑器", "External editor"))
                 Text("⇧⌘E").font(.callout).foregroundStyle(.secondary)

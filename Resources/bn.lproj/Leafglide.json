@@ -516,5 +516,8 @@
   "Some files or folders could not be read": "কিছু ফাইল বা ফোল্ডার পড়া যায়নি",
   "File changed. Searching again.": "ফাইল বদলেছে। আবার খোঁজা হচ্ছে।",
   "Search filenames and text": "ফাইলের নাম ও লেখায় খুঁজুন",
-  "Search again": "আবার খুঁজুন"
+  "Search again": "আবার খুঁজুন",
+  "Current window": "বর্তমান উইন্ডো",
+  "Where should this folder open?": "এই ফোল্ডারটি কোথায় খুলবেন?",
+  "Remember my choice": "আমার পছন্দ মনে রাখুন"
 }

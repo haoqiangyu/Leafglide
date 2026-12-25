@@ -5,6 +5,12 @@ import os
 
 final class Desk: NSObject, ObservableObject, NSWindowDelegate {
     weak var window: NSWindow?
+    // Dock and Window menus identify the folder even as document tabs change.
+    func updateWindowTitle() {
+        let url = folder.ref?.url ?? active.url
+        window?.representedURL = url
+        window?.title = url?.lastPathComponent ?? "Leafglide"
+    }
     let folder = Folder()
     let library = Library.shared
     var openings = [OpenBatch]()
@@ -369,7 +375,7 @@ final class Desk: NSObject, ObservableObject, NSWindowDelegate {
         app.refreshDocumentSearches()
         app.windows.removeAll { $0 === self.window }
         library.save()
-        app.readerDidClose(hadDocuments: tabs.contains { $0.url != nil })
+        app.readerDidClose()
     }
     func stop(retainForSwitch: Bool = true, switchingTo next: Tab? = nil) {
         folder.matches.pending = nil
@@ -480,15 +486,17 @@ final class Desk: NSObject, ObservableObject, NSWindowDelegate {
         tabs.append(tab)
         activate(tab)
     }
-    // Close through AppKit so the red button, ⌘W and the tab close button
-    // all tear down the reader and save its final position in windowWillClose.
+    // Closing a document leaves other tabs and the folder available.
+    // On the remaining start page, ⌘W closes the window through AppKit.
     func closeTab(_ tab: Tab) {
         guard tabs.contains(where: { $0 === tab }) else { return }
-        let lastDocument = tab.url != nil && !tabs.contains { $0 !== tab && $0.url != nil }
-        if (tabs.count == 1 || lastDocument) && openings.isEmpty && drops.isEmpty {
+        if tabs.count == 1, folder.ref == nil || tab.url == nil, openings.isEmpty, drops.isEmpty {
             window?.performClose(nil)
         } else {
             close(tab)
+            if tab.url != nil, active.url == nil, folder.ref != nil, !tabs.contains(where: { $0.url != nil }) {
+                showFolder()
+            }
         }
     }
 
@@ -545,8 +553,7 @@ final class Desk: NSObject, ObservableObject, NSWindowDelegate {
         query = tab.query
         exact = tab.exact
         match = tab.match
-        window?.representedURL = nil
-        window?.title = tab.name
+        updateWindowTitle()
         let available = window?.contentView?.bounds.width ?? 1200
         let side = sidebar || (find && tab.findResults) ? min(sidebarWidth, SidebarWidth.limit(in: available)) : 0
         reader = ReadingView(
@@ -569,7 +576,6 @@ final class Desk: NSObject, ObservableObject, NSWindowDelegate {
             }
         }
         tab.resumeOnAccess = false
-        window?.representedURL = place.ref.url
         observe(place.ref.url)
         load(opening: true)
     }

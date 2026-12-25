@@ -115,6 +115,36 @@ final class OpenBatch: Operation, @unchecked Sendable {
 }
 
 extension App {
+    // Decide before adding any tabs. A mixed selection stays together and
+    // cancelling the sheet leaves both the file tree and the tabs untouched.
+    private func chooseFolderWindow(_ folder: Reference, in desk: Desk, completion: @escaping (Desk?) -> Void) {
+        if desk.startup { desk.start() }
+        let ticket = UUID()
+        desk.openingIntent = ticket
+        if let destination = desk.library.options.folderWindow {
+            completion(destination == .new ? make() : desk)
+            return
+        }
+        guard let window = desk.window else { completion(nil); return }
+        let alert = NSAlert()
+        alert.messageText = L("在哪里打开此文件夹？", "Where should this folder open?")
+        alert.informativeText = folder.url.path
+        let empty = desk.folder.ref == nil && !desk.tabs.contains { $0.url != nil }
+        let choices: [FolderWindow] = empty ? [.current, .new] : [.new, .current]
+        for choice in choices { alert.addButton(withTitle: choice.title) }
+        alert.addButton(withTitle: L("取消", "Cancel")).keyEquivalent = "\u{1b}"
+        alert.showsSuppressionButton = true
+        alert.suppressionButton?.title = L("记住我的选择", "Remember my choice")
+        alert.beginSheetModal(for: window) { [weak desk] response in
+            guard let desk, self.desks.contains(where: { $0 === desk }), desk.openingIntent == ticket,
+                response == .alertFirstButtonReturn || response == .alertSecondButtonReturn
+            else { completion(nil); return }
+            let choice = choices[response == .alertFirstButtonReturn ? 0 : 1]
+            if alert.suppressionButton?.state == .on { desk.library.options.folderWindow = choice }
+            completion(choice == .new ? self.make() : desk)
+        }
+    }
+
     func open(
         _ input: [URL], in desk: Desk, foreground: Bool = true, dropFailures: DropFailures? = nil,
         completion: (() -> Void)? = nil
@@ -137,13 +167,20 @@ extension App {
         }
         job.completionBlock = { [weak desk, weak job] in
             DispatchQueue.main.async {
-                defer { completion?() }
-                guard let desk, let job else { return }
+                guard let desk, let job else { completion?(); return }
                 desk.openings.removeAll { $0 === job }
                 if desk.openings.isEmpty && desk.drops.isEmpty { desk.preparing = false }
-                guard !job.isCancelled, self.desks.contains(where: { $0 === desk }) else { return }
+                guard !job.isCancelled, self.desks.contains(where: { $0 === desk }) else { completion?(); return }
                 let focus = foreground && ticket == desk.openingIntent
-                self.commit(job, in: desk, focus: focus)
+                if focus, let folder = job.folder {
+                    self.chooseFolderWindow(folder, in: desk) { target in
+                        if let target { self.commit(job, in: target, focus: true) }
+                        completion?()
+                    }
+                } else {
+                    self.commit(job, in: desk, focus: focus)
+                    completion?()
+                }
             }
         }
         OpenBatch.queue.addOperation(job)
@@ -154,7 +191,8 @@ extension App {
         var named = [URL: Destination]()
         var identified = [Paths.FileID: Destination]()
         // Prefer a deliberate local duplicate over another window's copy.
-        for owner in [desk] + desks.filter({ $0 !== desk }) {
+        let owners = focus && job.folder != nil ? [desk] : [desk] + desks.filter { $0 !== desk }
+        for owner in owners {
             for tab in owner.tabs {
                 guard let url = tab.url else { continue }
                 let path = url.standardizedFileURL
@@ -197,8 +235,7 @@ extension App {
         // A newer tab choice, folder change, close or revocation wins.
         // A late batch may still add background tabs, but cannot change the file tree.
         if focus, let folder = job.folder {
-            desk.folder.open(folder)
-            desk.showFolder()
+            desk.openFolder(folder)
         }
         // Tab activation clears transient notices, so report skipped items last.
         if focus { desk.reportSkipped(job.dropFailures, multipleFolders: job.multipleFolders) }
@@ -210,7 +247,10 @@ extension App {
         let lease = Scope(url)
         defer { withExtendedLifetime(lease) {} }
         if (try? url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true {
-            desk.openFolder(url)
+            let folder = Reference(url)
+            chooseFolderWindow(folder, in: desk) { target in
+                withExtendedLifetime(lease) { target?.openFolder(folder) }
+            }
         } else {
             route(Reference(url), in: desk)
         }

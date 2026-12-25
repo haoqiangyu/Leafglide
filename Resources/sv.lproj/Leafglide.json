@@ -516,5 +516,8 @@
   "Some files or folders could not be read": "Vissa filer eller mappar kunde inte läsas",
   "File changed. Searching again.": "Filen har ändrats. Söker igen.",
   "Search filenames and text": "Sök i filnamn och text",
-  "Search again": "Sök igen"
+  "Search again": "Sök igen",
+  "Current window": "Aktuellt fönster",
+  "Where should this folder open?": "Var vill du öppna den här mappen?",
+  "Remember my choice": "Kom ihåg mitt val"
 }

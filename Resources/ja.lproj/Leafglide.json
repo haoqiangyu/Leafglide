@@ -516,5 +516,8 @@
   "Some files or folders could not be read": "一部のファイルまたはフォルダを読み込めませんでした",
   "File changed. Searching again.": "ファイルが変更されたため、再検索しています。",
   "Search filenames and text": "ファイル名と本文を検索",
-  "Search again": "再検索"
+  "Search again": "再検索",
+  "Current window": "現在のウインドウ",
+  "Where should this folder open?": "このフォルダをどこで開きますか？",
+  "Remember my choice": "選択を記憶する"
 }
