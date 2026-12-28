@@ -297,7 +297,7 @@
   "Saving…": "保存中…",
   "Files opened from Finder always take priority.": "Finderから開いたファイルが常に優先されます。",
   "Outline": "目次",
-  "The outline is unavailable while streaming.": "分割読み込み中はアウトラインを表示できません。",
+  "Copying the entire document may use a lot of memory.": "書類全体をコピーすると、大量のメモリを使用する場合があります。",
   "No headings": "見出しがありません",
   "Reading progress": "閲覧の進捗",
   "Stop scanning": "スキャンを停止",

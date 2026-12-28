@@ -256,7 +256,11 @@ Choose Quick Look settings and enable Leafglide under Quick Look.
 
 Select a file in Finder and press Space. Click Open with Leafglide at the top right to keep reading. If another application is the default, choose File → Open With → Leafglide in Finder. Quick Look shows the source for diagrams and equations.
 
-Scroll through large files or drag the vertical scrollbar to jump. For files over 1 MiB and complex documents, Quick Look loads content on demand and estimates scroll positions. Very long lines and complex content may appear as source. Tables, code and references can look different across loading boundaries. The reader loads large UTF-8 files in sections on demand, with no fixed file size limit. In this mode, scroll positions are estimates and full-document search, the outline and whole-file copying are unavailable.
+Scroll through large files or drag the vertical scrollbar to jump. For files over 1 MiB and complex documents, Quick Look loads content on demand and estimates scroll positions. Very long lines and complex content may appear as source. Tables, code and references can look different across loading boundaries.
+
+Leafglide loads UTF-8 documents larger than 32 MiB on demand. Scroll positions are approximate. You can follow outline entries and search results as they appear. Press ⌘F to search the current view, ⌘/ to switch between text and source, or Esc to close Find and stop scanning.
+
+Press ⌘A then ⌘C in the reader to copy the whole document. Choose Copy original Markdown to keep the markup, or More actions → Save As… to save the current view as text. Leafglide warns about memory use before copying files over 512 MiB. Search and copy in reading mode follow the section layout, so complex content across section boundaries may differ from a full parse.
 
 If the file is unavailable, restore the original file or its read permission, then click Retry. You can also press Return when the preview text has keyboard focus. Switching files or closing the preview cancels the previous request.
 

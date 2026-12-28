@@ -227,7 +227,7 @@ final class OutlineTable: NSTableView, NSTableViewDataSource, NSTableViewDelegat
     }
     func clear() {
         guard desk != nil || numberOfRows > 0 else { return }
-        if window?.firstResponder === self { desk?.reader.takeFocus() }
+        if window?.firstResponder === self { desk?.focusDocument() }
         desk = nil
         savedCursor = nil
         pendingFold = nil
@@ -278,7 +278,7 @@ final class OutlineTable: NSTableView, NSTableViewDataSource, NSTableViewDelegat
             desk.closeOutlineSearch()
         } else {
             if let current { cursor(current) } else { deselectAll(nil) }
-            desk.reader.takeFocus()
+            desk.focusDocument()
         }
     }
     override func keyDown(with event: NSEvent) {
@@ -302,6 +302,8 @@ final class OutlineTable: NSTableView, NSTableViewDataSource, NSTableViewDelegat
                 perform(row, version: version, fold: true)
             } else if expand && parent {
                 cursor(row + 1)
+            } else if !expand, desk.stream != nil {
+                if let ancestor = (0..<row).last(where: { desk.outline[$0].level < h.level }) { cursor(ancestor) }
             } else if !expand, let ancestor = desk.doc?.headingParent(desk.outline.headingIndex(at: row)) {
                 cursor(desk.outline.floorIndex(ancestor.block) { $0.block })
             }

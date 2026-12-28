@@ -67,7 +67,7 @@ struct Root: View {
                             .onAppear { mountedTabs = true }
                     }
                     if showsTabs { Divider() }
-                    if d.doc != nil && (d.find || d.active.usedFind) {
+                    if d.displayedURL != nil && (d.find || d.active.usedFind) {
                         FindBar(d: d).id(d.active.id).presented(d.find).hideHints(!d.find)
                             .frame(height: d.find ? (d.lineInput == nil ? 42 : 80) : 0).clipped()
                         if d.find { Divider() }
@@ -429,7 +429,7 @@ private struct Toolbar: View {
                     .keyboardShortcut(ToolbarKey.cancel.keyboardShortcut)
             }
             Tool("magnifyingglass", L("查找", "Find"), shortcut: .find) { d.showFind(!d.find) }
-                .disabled(d.doc == nil)
+                .disabled(d.displayedURL == nil)
             Tool(
                 d.source ? "book" : "chevron.left.forwardslash.chevron.right",
                 d.source ? L("返回阅读", "Back to reader") : L("查看源码", "View source"), shortcut: .source
@@ -623,6 +623,7 @@ private struct Banner: View {
             if d.copying {
                 ActivityIndicator(operation: .copy).accessibilityHidden(true)
                 Text(L("正在准备复制…", "Preparing copy…"))
+                if let percent = d.streamCopyPercent { Text("\(percent)%").monospacedDigit() }
                 Spacer()
                 Button(L("取消", "Cancel")) { Transfer.shared.cancel(for: d) }
             } else if d.preparing {
@@ -876,9 +877,9 @@ private struct FindBar: View {
             d.query.isEmpty
                 ? ""
                 : d.searching
-                    ? (d.hits.isEmpty ? "…" : "1 / …")
-                    : d.hits.isEmpty ? L("无结果", "No results") : "\(d.match+1) / \(d.hits.count)"
-        ).font(.system(size: d.hits.count >= 100_000 ? 11 : 12).monospacedDigit())
+                    ? (d.stream.map { "\(d.resultCount) · \($0.percent)%" } ?? (d.hits.isEmpty ? "…" : "1 / …"))
+                    : d.resultCount == 0 ? L("无结果", "No results") : "\(d.match+1) / \(d.resultCount)"
+        ).font(.system(size: d.resultCount >= 100_000 ? 11 : 12).monospacedDigit())
             .foregroundStyle(.secondary).lineLimit(1).fixedSize(horizontal: true, vertical: false)
         MatchCaseButton(selected: d.exact) { d.exact.toggle() }
         Tool("list.bullet", L("查找结果侧栏", "Find results sidebar"), shortcut: .results) {
@@ -886,7 +887,7 @@ private struct FindBar: View {
         }.foregroundStyle(d.showingResults ? d.library.tint : Color.primary)
             .background(d.showingResults ? d.library.tint.opacity(0.14) : Color.clear, in: RoundedRectangle(cornerRadius: 6))
             .accessibilityAddTraits(d.showingResults ? .isSelected : [])
-        Tool("chevron.up", L("上一项", "Previous"), shortcut: .previous) { d.next(-1) }.disabled(d.hits.isEmpty)
-        Tool("chevron.down", L("下一项", "Next"), shortcut: .next) { d.next(1) }.disabled(d.hits.isEmpty)
+        Tool("chevron.up", L("上一项", "Previous"), shortcut: .previous) { d.next(-1) }.disabled(d.resultCount == 0)
+        Tool("chevron.down", L("下一项", "Next"), shortcut: .next) { d.next(1) }.disabled(d.resultCount == 0)
     }
 }

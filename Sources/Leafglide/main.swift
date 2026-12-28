@@ -390,9 +390,9 @@ final class App: NSObject, NSApplicationDelegate {
         case "reveal": d.reveal()
         case "refresh": d.load(manual: true)
         case "changes": d.openChanges()
-        case "raw": if let s = d.doc?.source.text { d.copy(s, kind: .source) }
-        case "all": d.reader.selectAll(true)
-        case "find": if d.doc != nil { d.showFind(true) }
+        case "raw": d.copyOriginal()
+        case "all": d.selectDocument()
+        case "find": if d.displayedURL != nil { d.showFind(true) }
         case "findSelection": d.findSelection()
         case "next", "previous": d.next(key == "next" ? 1 : -1)
         case "side": d.toggleSidebar()
@@ -401,7 +401,7 @@ final class App: NSObject, NSApplicationDelegate {
         case "plus", "minus", "reset": resize(key == "reset" ? 0 : key == "plus" ? 1 : -1)
         case "back", "forward": d.history(key == "back")
         case "up", "down":
-            guard let headings = d.doc?.headings else { return }
+            let headings = d.headings
             let index = (d.headingIndex ?? -1) + (key == "up" ? -1 : 1)
             if headings.indices.contains(index) {
                 d.visit(headings[index])

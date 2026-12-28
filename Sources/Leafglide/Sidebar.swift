@@ -43,8 +43,7 @@ struct Sidebar: View {
                     VStack {
                         Spacer()
                         Image(systemName: "list.bullet.indent").font(.title).foregroundStyle(.tertiary)
-                        Text(d.stream == nil ? L("暂无标题", "No headings")
-                            : L("分段阅读时无法显示完整目录", "The outline is unavailable while streaming."))
+                        Text(d.stream?.indexJob == nil ? L("暂无标题", "No headings") : L("正在查找…", "Searching…"))
                             .foregroundStyle(.secondary).multilineTextAlignment(.center)
                             .padding(.horizontal, 14).padding(.top, 10)
                         Spacer()

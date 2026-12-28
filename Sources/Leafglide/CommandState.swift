@@ -103,9 +103,9 @@ extension App: NSMenuItemValidation {
         switch key {
         case "focusOutline", "outlineSearch": return desk.hasHeadings
         case "findResults": return desk.canSearchGlobally
-        case "matchCase": return desk.jump != nil || (desk.find && desk.doc != nil && desk.lineInput == nil)
-        case "resultsPane": return desk.doc != nil && desk.lineInput == nil && desk.jump == nil
-        case "next", "previous": return desk.doc != nil && desk.lineInput == nil
+        case "matchCase": return desk.jump != nil || (desk.find && desk.displayedURL != nil && desk.lineInput == nil)
+        case "resultsPane": return desk.displayedURL != nil && desk.lineInput == nil && desk.jump == nil
+        case "next", "previous": return desk.displayedURL != nil && desk.lineInput == nil
         case "changes": return desk.visibleChanges != nil
         case "duplicate", "reveal", "refresh": return desk.active.url != nil
         case "editor", "chooseEditor": return desk.active.url != nil && desk.editorRequest == nil
@@ -117,11 +117,11 @@ extension App: NSMenuItemValidation {
         case "jumpHistory": return desk.active.hasJumpHistory
         case "up", "down":
             let index = (desk.headingIndex ?? -1) + (key == "up" ? -1 : 1)
-            return desk.doc?.headings.indices.contains(index) == true
-        case "all": return desk.doc.map { desk.source ? !$0.source.text.isEmpty : $0.body.length > 0 } ?? false
+            return desk.headings.indices.contains(index)
+        case "all": return desk.stream != nil || (desk.doc.map { desk.source ? !$0.source.text.isEmpty : $0.body.length > 0 } ?? false)
         case "findSelection": return desk.canFindSelection
-        case "source": return desk.displayedURL != nil
-        case "raw", "follow", "find", "sourceLine": return desk.doc != nil
+        case "source", "raw", "find": return desk.displayedURL != nil
+        case "follow", "sourceLine": return desk.doc != nil
         default: return false
         }
     }

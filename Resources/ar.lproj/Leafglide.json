@@ -297,7 +297,7 @@
   "Saving…": "جارٍ الحفظ…",
   "Files opened from Finder always take priority.": "للملفات المفتوحة من فايندر الأولوية دائمًا.",
   "Outline": "العناوين",
-  "The outline is unavailable while streaming.": "الفهرس غير متاح أثناء القراءة المجزأة.",
+  "Copying the entire document may use a lot of memory.": "قد يستهلك نسخ المستند بالكامل قدرًا كبيرًا من الذاكرة.",
   "No headings": "لا توجد عناوين",
   "Reading progress": "تقدّم القراءة",
   "Stop scanning": "إيقاف الفحص",

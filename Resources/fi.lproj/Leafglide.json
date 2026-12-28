@@ -297,7 +297,7 @@
   "Saving…": "Tallennetaan…",
   "Files opened from Finder always take priority.": "Finderista avatut tiedostot ovat aina etusijalla.",
   "Outline": "Jäsennys",
-  "The outline is unavailable while streaming.": "Jäsennys ei ole käytettävissä osissa luettaessa.",
+  "Copying the entire document may use a lot of memory.": "Koko dokumentin kopioiminen voi kuluttaa paljon muistia.",
   "No headings": "Ei otsikoita",
   "Reading progress": "Lukemisen edistyminen",
   "Stop scanning": "Pysäytä tarkistus",

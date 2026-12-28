@@ -4,6 +4,7 @@ import ReaderCore
 /// TextKit lays out a whole paragraph at a time. Limit that unit of work
 /// without truncating a long line or introducing newlines in a copied range.
 struct PreviewLayout {
+    var map = StreamMap()
     static let paragraphLimit = 4096
     private(set) var display: NSAttributedString
     let breaks: IndexSet
@@ -115,6 +116,8 @@ struct PreviewLayout {
 }
 
 final class PreviewTextView: NSTextView {
+    var map = StreamMap()
+    var markedResult: NSTextRange?
     private(set) var breaks = IndexSet()
     private var tables = [PreviewTable]()
     private var thumbnails = [PreviewThumbnail]()
@@ -204,6 +207,7 @@ final class PreviewTextView: NSTextView {
     func present(_ layout: PreviewLayout, notice: PreviewNotice? = nil, retry: NSButton? = nil) {
         clearNotice()
         tables = []
+        map = layout.map
         breaks = layout.breaks
         textStorage?.setAttributedString(layout.display)
         if let notice {
@@ -241,8 +245,26 @@ final class PreviewTextView: NSTextView {
         return retryButton.sendAction(retryButton.action, to: retryButton.target)
     }
 
+    private var flow: PreviewStream? { superview as? PreviewStream }
+
+    override func selectAll(_ sender: Any?) {
+        guard let flow, flow.copyAll != nil else { super.selectAll(sender); return }
+        flow.selectDocument()
+    }
+
+    override func copy(_ sender: Any?) {
+        if let flow, flow.entire, let copy = flow.copyAll { copy() }
+        else { super.copy(sender) }
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        flow?.clearDocumentSelection()
+        super.mouseDown(with: event)
+    }
+
     override func keyDown(with event: NSEvent) {
         if let stream = superview as? PreviewStream, stream.navigate(event) { return }
+        if flow?.entire == true && !event.modifierFlags.contains(.command) { flow?.clearDocumentSelection() }
         if event.keyCode == 36 || event.keyCode == 76,
             event.modifierFlags.intersection([.command, .control, .shift, .option]).isEmpty,
             !event.isARepeat, retryCurrentFile()
@@ -256,6 +278,8 @@ final class PreviewTextView: NSTextView {
         clearNotice()
         tables.removeAll()
         wrapped = false
+        highlight(nil)
+        map = StreamMap()
         breaks.removeAll()
         string = ""
         // TextKit can keep retired fragments around after clearing storage.

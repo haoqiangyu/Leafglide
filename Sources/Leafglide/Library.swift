@@ -408,7 +408,13 @@ final class Library: ObservableObject {
         data.launchMode = mode
         data.applyLaunchMode()
         if !remembersReading {
-            for desk in app.desks { desk.forgetClosed() }
+            for desk in app.desks {
+                desk.forgetClosed()
+                desk.disableOutlineCache()
+            }
+            DispatchQueue.global(qos: .utility).async {
+                try? FileManager.default.removeItem(at: StreamDocument.cacheDirectory)
+            }
             recentChanged()
         }
         // Serialize this change after any pending archive write. Do not wait

@@ -4,11 +4,33 @@ import SwiftUI
 
 /// Each activation owns its viewport. Never publish a slice as a whole
 /// Snapshot (notably for search, recovery copies or revision comparisons).
-struct StreamDocument: Identifiable {
+final class StreamDocument: Identifiable {
     let id = UUID()
     let url: URL
     let page: LeafglidePreview.Prepared
     let language: ReaderLanguage
+    weak var viewer: LeafglidePreview?
+    var indexJob: BlockOperation?
+    var index = StreamOutline()
+    var matches = StreamMatches()
+    var percent = 0
+    var pendingSelection = false
+    var preferredHit: (page: Int, offset: Int)?
+    var restoredIndex: Int?
+    let input: StreamText
+    static var cacheDirectory: URL {
+        URL.cachesDirectory.appendingPathComponent("Leafglide/StreamOutline", isDirectory: true)
+    }
+
+    init(url: URL, page: LeafglidePreview.Prepared, language: ReaderLanguage) throws {
+        guard let stamp = page.stamp else { throw Failure.unstable }
+        input = StreamText(url: url, stamp: stamp, language: language, raw: page.rawMode)
+        self.url = url
+        self.page = page
+        self.language = language
+    }
+
+    deinit { indexJob?.cancel() }
 }
 
 struct StreamPage: NSViewControllerRepresentable {
@@ -23,7 +45,17 @@ struct StreamPage: NSViewControllerRepresentable {
         viewer.onFailure = { [weak desk, id = document.id] failure in
             desk?.streamFailed(failure, id: id)
         }
+        document.viewer = viewer
         viewer.display(document.page, url: document.url, language: document.language)
+        viewer.bindCopy { [weak desk, id = document.id] in
+            guard let desk, desk.stream?.id == id else { return }
+            desk.copyStream(raw: desk.stream?.page.rawMode == true)
+        }
+        DispatchQueue.main.async { [weak viewer] in
+            guard desk.stream === document else { return }
+            if document.pendingSelection { viewer?.selectDocument(); document.pendingSelection = false }
+            else if !desk.find && desk.jump == nil { viewer?.focusStream() }
+        }
         return viewer
     }
 

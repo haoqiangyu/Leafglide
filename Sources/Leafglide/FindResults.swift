@@ -7,10 +7,10 @@ struct FindResults: View {
     @ObservedObject var d: Desk
     static let pageSize = 500
     var body: some View {
-        let count = d.hits.count
+        let count = d.resultCount
         let version = d.resultsVersion
         let first = d.match / Self.pageSize * Self.pageSize
-        let populated = d.showingResults && !d.searching && d.hits.indices.contains(d.match)
+        let populated = d.showingResults && d.resultsReady && (0..<count).contains(d.match)
         let paging = populated && count > Self.pageSize
         let end = min(count, first + Self.pageSize)
         VStack(spacing: 0) {
@@ -105,7 +105,7 @@ private struct ResultNumber: NSViewRepresentable {
             guard let field, !field.isHidden, let desk, desk.resultsVersion == version else { return }
             if desk.selectNumber(field.stringValue, version: version) {
                 field.stringValue = String(desk.match + 1)
-                desk.reader.takeFocus()
+                desk.focusDocument()
             } else {
                 field.stringValue = String(index + 1)
                 field.selectText(nil)
@@ -172,6 +172,27 @@ private final class ResultRow: NSTableRowView {
 }
 
 final class FindResultCell: NSTableCellView {
+    private static let snippets = WorkLane(limit: 2, qos: .utility)
+    private var loading: BlockOperation?
+    deinit { loading?.cancel() }
+
+    func configureStream(_ stream: StreamDocument, index: Int, version: UInt, desk: Desk) {
+        let target = stream.matches[index]
+        let section = desk.source ? L("源码", "Source") : L("正文", "Text")
+        let placeholder = FindExcerpt(stream: desk.query as NSString, range: NSRange(location: 0, length: desk.query.utf16.count), section: section)
+        configure(placeholder, index: index, version: version, desk: desk)
+        let job = BlockOperation()
+        loading = job
+        job.addExecutionBlock { [weak job, weak self, weak desk, input = stream.input] in
+            guard let job, let excerpt = try? input.excerpt(target, section: section, op: job) else { return }
+            DispatchQueue.main.async { [weak self, weak desk] in
+                guard let self, let desk, self.loading === job, desk.resultsVersion == version else { return }
+                self.configure(excerpt, index: index, version: version, desk: desk)
+            }
+        }
+        Self.snippets.submit(job)
+    }
+
     private let heading = NSTextField(labelWithString: "")
     private let preview = NSTextField(wrappingLabelWithString: "")
     private let ordinal = NSTextField(labelWithString: "")
@@ -206,6 +227,8 @@ final class FindResultCell: NSTableCellView {
         preview.frame = NSRect(x: 16, y: 8, width: width, height: 33)
     }
     func configure(_ excerpt: FindExcerpt, index: Int, version: UInt, desk: Desk) {
+        loading?.cancel()
+        loading = nil
         self.desk = desk
         self.version = version
         self.index = index
@@ -230,7 +253,7 @@ final class FindResultCell: NSTableCellView {
     }
     override func accessibilityPerformPress() -> Bool {
         guard let desk, desk.resultsVersion == version, desk.showingResults,
-            desk.jump == nil, desk.hits.indices.contains(index), !desk.searching
+            desk.jump == nil, (0..<desk.resultCount).contains(index), desk.resultsReady
         else { return false }
         desk.selectResult(index, version: version)
         return true
@@ -250,12 +273,14 @@ final class FindResultTable: NSTableView, NSTableViewDataSource, NSTableViewDele
     func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
         let index = page.lowerBound + row
         guard let desk, desk.resultsVersion == version, page.contains(index),
-            desk.hits.indices.contains(index),
-            let excerpt = desk.reader.coordinates?.excerpt(for: desk.hits[index], language: language)
-        else { return nil }
+              (0..<desk.resultCount).contains(index) else { return nil }
         let cell = makeView(withIdentifier: reuse, owner: self) as? FindResultCell ?? FindResultCell(frame: .zero)
         cell.identifier = reuse
-        cell.configure(excerpt, index: index, version: version, desk: desk)
+        if let stream = desk.stream {
+            cell.configureStream(stream, index: index, version: version, desk: desk)
+        } else if let excerpt = desk.reader.coordinates?.excerpt(for: desk.hits[index], language: language) {
+            cell.configure(excerpt, index: index, version: version, desk: desk)
+        } else { return nil }
         return cell
     }
     override func mouseDown(with event: NSEvent) {
@@ -276,14 +301,14 @@ final class FindResultTable: NSTableView, NSTableViewDataSource, NSTableViewDele
         case 125: desk.next(1)
         case 126: desk.next(-1)
         case 115: desk.selectResult(0, version: version)
-        case 119: desk.selectResult(desk.hits.count - 1, version: version)
+        case 119: desk.selectResult(desk.resultCount - 1, version: version)
         case 116, 121:
             let step = max(1, Int(visibleRect.height / rowHeight) - 1)
             let target = desk.match + (event.keyCode == 121 ? step : -step)
-            desk.selectResult(min(max(0, target), desk.hits.count - 1), version: version)
+            desk.selectResult(min(max(0, target), desk.resultCount - 1), version: version)
         case 36, 76:
             if selectedRow >= 0 { desk.selectResult(page.lowerBound + selectedRow, version: version) }
-            desk.reader.takeFocus()
+            desk.focusDocument()
         case 53: desk.showFind(false)
         default: super.keyDown(with: event)
         }

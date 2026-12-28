@@ -50,7 +50,7 @@ struct NavigationFocus {
         case let table as FolderTable:
             guard table.desk === desk, desk.folderVisible else { return false }
         case let table as FindResultTable:
-            guard table.desk === desk, desk.showingResults, !desk.searching, !desk.hits.isEmpty else { return false }
+            guard table.desk === desk, desk.showingResults, desk.resultsReady, desk.resultCount > 0 else { return false }
         default: return false
         }
         return window.makeFirstResponder(control)

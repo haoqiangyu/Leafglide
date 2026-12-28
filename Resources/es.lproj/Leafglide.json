@@ -297,7 +297,7 @@
   "Saving…": "Guardando…",
   "Files opened from Finder always take priority.": "Los archivos abiertos desde el Finder siempre tienen prioridad.",
   "Outline": "Índice",
-  "The outline is unavailable while streaming.": "El índice no está disponible al leer por secciones.",
+  "Copying the entire document may use a lot of memory.": "Copiar todo el documento puede consumir mucha memoria.",
   "No headings": "Sin títulos",
   "Reading progress": "Progreso de lectura",
   "Stop scanning": "Detener exploración",

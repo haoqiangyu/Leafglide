@@ -297,7 +297,7 @@
   "Saving…": "Sparar…",
   "Files opened from Finder always take priority.": "Filer som öppnas från Finder har alltid företräde.",
   "Outline": "Disposition",
-  "The outline is unavailable while streaming.": "Dispositionen är inte tillgänglig vid avsnittsvis läsning.",
+  "Copying the entire document may use a lot of memory.": "Det kan gå åt mycket minne för att kopiera hela dokumentet.",
   "No headings": "Inga rubriker",
   "Reading progress": "Läsförlopp",
   "Stop scanning": "Stoppa genomsökning",

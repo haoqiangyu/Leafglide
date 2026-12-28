@@ -37,6 +37,16 @@ public struct HeadingOutline: RandomAccessCollection {
                 return
             }
         }
+        collapse(folded)
+    }
+
+    package init(stream headings: [Heading], folded: Set<String>) {
+        self.headings = headings
+        endIndex = headings.count
+        if !folded.isEmpty { collapse(folded) }
+    }
+
+    private mutating func collapse(_ folded: Set<String>) {
         var i = 0
         while i + 1 < headings.count {
             if headings[i + 1].level > headings[i].level && folded.contains(headings[i].id) {

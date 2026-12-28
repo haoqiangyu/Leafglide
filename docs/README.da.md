@@ -36,7 +36,7 @@ Skift mellem tekst og kilde med `⌘/`. Læs fodnoter, formler og Mermaid-diagra
 
 Tryk på `⌘,`, og vælg **Generelt → Sprog** for at skifte sprog. Du finder vejledningen under **Hjælp → Brugervejledning**.
 
-> **[v1.1.0](https://github.com/haoqiangyu/Leafglide/releases/tag/v1.1.0)** Appen indlæser store UTF-8-arkiver i dele efter behov. Dokumenter med mange linjer eller dybt indlejret indhold kan overskride grænserne. Forhåndsvisningen viser kilden til formler og diagrammer og indlæser store arkiver i dele. Rullepositionen er omtrentlig, og tabeller og kode kan se anderledes ud ved overgangene.
+> **[v1.1.1](https://github.com/haoqiangyu/Leafglide/releases/tag/v1.1.1)** Appen indlæser store UTF-8-arkiver i dele efter behov. Dokumenter med mange linjer eller dybt indlejret indhold kan overskride grænserne. Forhåndsvisningen viser kilden til formler og diagrammer og indlæser store arkiver i dele. Rullepositionen er omtrentlig, og tabeller og kode kan se anderledes ud ved overgangene.
 
 ## Homebrew · Opdatering
 

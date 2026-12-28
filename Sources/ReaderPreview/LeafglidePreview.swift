@@ -120,11 +120,11 @@ open class LeafglidePreview: NSViewController {
     package struct Prepared {
         var index = 0
         var progress = 0.0
-        var rawMode = false
+        package var rawMode = false
         let layout: PreviewLayout
         package var stamp: Stamp?
         var count = 0
-        var totalBytes = 0
+        package var totalBytes = 0
         var measured: NSSize?
         var source = false
         var notice: PreviewNotice?
@@ -161,13 +161,6 @@ open class LeafglidePreview: NSViewController {
         _ url: URL, page: Int?, matching: Stamp?, language: ReaderLanguage, op: BlockOperation, width: CGFloat, raw: Bool = false
     ) throws -> Prepared {
         func check() -> Bool { op.isCancelled }
-        func render(_ source: Source, section: Bool = false) throws -> PreviewLayout {
-            guard source.lineOffsets.count <= 32_000 else { throw Failure.complexity }
-            // A slice can start in the middle of a table, without its
-            // Markdown delimiter row. Never fuse those rows into one paragraph.
-            let doc = try MarkdownAdapter.preview(source, preserveBreaks: section, cancelled: check)
-            return try format(doc, language, op, width: width)
-        }
         if page == nil {
             do {
                 guard
@@ -175,7 +168,9 @@ open class LeafglidePreview: NSViewController {
                         url, limit: 1 << 20, matching: nil, cancelled: check
                     ).source
                 else { throw Failure.unstable }
-                return try Prepared(layout: render(source))
+                guard source.lineOffsets.count <= 32_000 else { throw Failure.complexity }
+                let doc = try MarkdownAdapter.preview(source, cancelled: check)
+                return try Prepared(layout: format(doc, language, op, width: width))
             } catch Failure.tooLarge {
                 // Keep the single-document memory budget. Fetch one section.
             } catch Failure.complexity {
@@ -184,12 +179,10 @@ open class LeafglidePreview: NSViewController {
         }
         let slice = try PreviewSlice.read(url, index: page ?? 0, matching: matching, cancelled: check)
         do {
-            guard !raw, !slice.splitsLine else { throw Failure.complexity }
-            let source = try Source(slice.bytes, url: url)
-            guard source.lineOffsets.count <= 6000, source.lineLengthBound <= 16 << 10 else {
-                throw Failure.complexity
-            }
-            let layout = try render(source, section: true)
+            guard !raw else { throw Failure.complexity }
+            let doc = try StreamText.parse(slice, url: url, cancelled: check)
+            var layout = try format(doc, language, op, width: width, indexRows: page != nil)
+            layout.map.base = slice.range.lowerBound + slice.bytes.count - doc.source.text.utf8.count
             return Prepared(layout: layout, stamp: slice.stamp, count: slice.count, totalBytes: slice.totalBytes)
         } catch Failure.complexity {
             let style = NSMutableParagraphStyle()
@@ -201,8 +194,11 @@ open class LeafglidePreview: NSViewController {
                     .font: NSFont.monospacedSystemFont(ofSize: 13, weight: .regular),
                     .foregroundColor: NSColor.labelColor, .paragraphStyle: style,
                 ])
-            return try Prepared(
-                layout: PreviewLayout(string, cancelled: check), stamp: slice.stamp,
+            var layout = try PreviewLayout(string, cancelled: check)
+            layout.map.base = slice.range.lowerBound + slice.bytes.count - slice.raw.utf8.count
+            layout.map.raw = slice.raw
+            return Prepared(
+                layout: layout, stamp: slice.stamp,
                 count: slice.count, totalBytes: slice.totalBytes, source: true)
         }
     }
@@ -323,8 +319,9 @@ open class LeafglidePreview: NSViewController {
         }
     }
     nonisolated static func format(
-        _ doc: Snapshot, _ language: ReaderLanguage, _ op: BlockOperation, width: CGFloat
+        _ doc: Snapshot, _ language: ReaderLanguage, _ op: BlockOperation, width: CGFloat, indexRows: Bool = false
     ) throws -> PreviewLayout {
+        var map = StreamMap()
         let out = NSMutableAttributedString()
         var tables = [PreviewTable]()
         let p = NSMutableParagraphStyle()
@@ -358,7 +355,15 @@ open class LeafglidePreview: NSViewController {
             var font = NSFont.systemFont(ofSize: 15)
             var color = NSColor.labelColor
             var paragraph: NSParagraphStyle = p
-            var str = doc.body.substring(with: b.range)
+            let str = StreamText.row(b, in: doc, language: language)
+            if indexRows {
+                var byte = b.source.lowerBound
+                if case .heading = b.kind {
+                    let lines = doc.source.lineBytes
+                    byte = lines[lines.floorIndex(byte)]
+                }
+                map.rows.append((byte, out.length))
+            }
             switch b.kind {
             case .heading(let level):
                 font = .systemFont(ofSize: max(16, CGFloat(30 - level * 3)), weight: .semibold)
@@ -369,15 +374,9 @@ open class LeafglidePreview: NSViewController {
             case .code:
                 font = .monospacedSystemFont(ofSize: 13, weight: .regular)
                 paragraph = codeStyle
-            case .table:
+            case .table, .formula, .diagram:
                 font = .monospacedSystemFont(ofSize: 13, weight: .regular)
-            case .formula(let code):
-                str = "TeX · " + language.text("源码", "Source") + "\n$$" + code + "$$"
-                font = .monospacedSystemFont(ofSize: 13, weight: .regular)
-            case .diagram(let code):
-                str = "Mermaid · " + language.text("源码", "Source") + "\n" + code
-                font = .monospacedSystemFont(ofSize: 13, weight: .regular)
-            case .rule: str = "──────────────────"
+            case .rule: break
             case .quote(let label):
                 color = label == "WARNING" || label == "CAUTION" ? warning : accent
                 paragraph = quote
@@ -464,6 +463,22 @@ open class LeafglidePreview: NSViewController {
                         .font, value: NSFont.monospacedSystemFont(ofSize: 14, weight: .regular), range: r)
                 }
             }
+            if indexRows {
+                let rowStart = out.length - map.delta
+                var mathDelta = 0
+                for (span, item) in replacements {
+                    if case .math(let code) = span.style {
+                        mathDelta += code.utf16.count + 2 - span.range.length
+                    } else if let item {
+                        let start = rowStart + span.range.location - b.range.location + mathDelta
+                        let width: Int
+                        if case .thumbnail = item { width = 1 }
+                        else { width = item.placeholder(language).utf16.count + 3 + span.range.length }
+                        map.images.append((start, span.range.length, width))
+                        map.delta += width - span.range.length
+                    }
+                }
+            }
             for (number, entry) in replacements.reversed().enumerated() {
                 let (span, image) = entry
                 if number.isMultiple(of: 256) && op.isCancelled { throw CancellationError() }
@@ -501,6 +516,7 @@ open class LeafglidePreview: NSViewController {
         }
         if out.length == 0 { out.append(NSAttributedString(string: language.text("此文档为空", "Empty document"))) }
         var layout = try PreviewLayout(out, cancelled: { op.isCancelled })
+        layout.map = map
         layout.thumbnails = thumbnails
         try layout.format(tables: tables, width: width, cancelled: { op.isCancelled })
         return layout

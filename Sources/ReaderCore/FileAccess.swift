@@ -638,3 +638,28 @@ public struct PreviewSlice {
         }
     }
 }
+
+extension PreviewSlice {
+    /// A scan uses the same cuts as the viewport, but opens the file only once.
+    /// Do not hold an NSFileCoordinator read claim while parsing a large file.
+    package static func scan(_ url: URL, matching stamp: Stamp, cancelled: () -> Bool,
+                             visit: (PreviewSlice) throws -> Void) throws {
+        guard stamp.regular, stamp.size > 0, Stamp(url) == stamp else { throw Failure.unstable }
+        let handle = try FileHandle(forReadingFrom: url)
+        defer { try? handle.close() }
+        let count = sliceCount(bytes: Int(stamp.size))
+        for i in 0..<count {
+            if cancelled() { throw CancellationError() }
+            guard Stamp(descriptor: handle.fileDescriptor) == stamp else { throw Failure.unstable }
+            try autoreleasepool {
+                let slice = try Self(handle, stamp: stamp, index: i, cancelled: cancelled)
+                guard Stamp(descriptor: handle.fileDescriptor) == stamp, Stamp(url) == stamp else {
+                    throw Failure.unstable
+                }
+                try visit(slice)
+            }
+        }
+        if cancelled() { throw CancellationError() }
+        guard Stamp(url) == stamp else { throw Failure.unstable }
+    }
+}

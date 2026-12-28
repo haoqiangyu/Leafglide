@@ -297,7 +297,7 @@
   "Saving…": "সেভ হচ্ছে…",
   "Files opened from Finder always take priority.": "Finder থেকে খোলা ফাইল সব সময় অগ্রাধিকার পায়।",
   "Outline": "সূচি",
-  "The outline is unavailable while streaming.": "খণ্ডে খণ্ডে পড়ার সময় সূচি পাওয়া যায় না।",
+  "Copying the entire document may use a lot of memory.": "পুরো নথি কপি করতে অনেক মেমরি লাগতে পারে।",
   "No headings": "শিরোনাম নেই",
   "Reading progress": "পড়ার অগ্রগতি",
   "Stop scanning": "স্ক্যান থামান",

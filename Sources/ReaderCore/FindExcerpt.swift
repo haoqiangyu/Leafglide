@@ -109,3 +109,19 @@ extension ReadingCoordinates {
             after: plain(String(trailing)))
     }
 }
+
+extension FindExcerpt {
+    package init(stream text: NSString, range: NSRange, section: String) {
+        self.section = section
+        func part(_ start: Int, _ stop: Int) -> String {
+            let lo = min(text.length, max(0, start))
+            let hi = min(text.length, max(lo, stop))
+            guard hi > lo else { return "" }
+            let r = text.rangeOfComposedCharacterSequences(for: NSRange(location: lo, length: hi - lo))
+            return text.substring(with: r).replacingOccurrences(of: "\n", with: " ")
+        }
+        before = part(range.location - 36, range.location)
+        match = part(range.location, range.location + min(96, range.length))
+        after = part(NSMaxRange(range), NSMaxRange(range) + 56)
+    }
+}

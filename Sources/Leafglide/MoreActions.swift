@@ -63,7 +63,7 @@ struct MoreActions: NSViewRepresentable {
                 guard desk.folderVisible, let root = desk.folder.ref?.url else { return }
                 menu.folder(desk, root: root)
             case .findScope:
-                guard desk.find, desk.doc != nil else { return }
+                guard desk.find, desk.displayedURL != nil else { return }
                 menu.findScope(desk)
             }
             let leading = (kind == .findScope) != desk.library.language.rightToLeft
@@ -150,19 +150,22 @@ struct MoreActions: NSViewRepresentable {
         func document(_ desk: Desk, tab: Tab) {
             guard let url = tab.url else { return }
             func command(_ title: String, enabled: Bool = true, checked: Bool = false,
-                         needsDocument: Bool = false, _ action: @escaping (Desk) -> Void) {
-                let ready = !needsDocument || tab !== desk.active || desk.doc != nil
+                         needsDocument: Bool = false, supportsStream: Bool = false, _ action: @escaping (Desk) -> Void) {
+                let ready = !needsDocument || tab !== desk.active || desk.doc != nil || (supportsStream && desk.stream != nil)
                 add(title, enabled: enabled && ready, checked: checked) { [weak desk, weak tab] in
                     guard let desk, let tab, tab.url == url, desk.jump == nil, desk.window?.attachedSheet == nil
                     else { return }
-                    desk.performTabAction(on: tab, needsDocument: needsDocument, action)
+                    desk.performTabAction(on: tab, needsDocument: needsDocument) { owner in
+                        if !needsDocument || supportsStream || owner.doc != nil { action(owner) }
+                    }
                 }
             }
 
-            command(L("复制原始 Markdown", "Copy original Markdown"), needsDocument: true) { desk in
-                if let text = desk.doc?.source.text { desk.copy(text, kind: .source) }
+            command(L("复制原始 Markdown", "Copy original Markdown"), needsDocument: true, supportsStream: true) { $0.copyOriginal() }
+            command(L("选择整个文档", "Select entire document"), needsDocument: true, supportsStream: true) { $0.selectDocument() }
+            if tab === desk.active, desk.stream != nil {
+                command(L("另存为…", "Save As…")) { $0.saveStream(raw: $0.source) }
             }
-            command(L("选择整个文档", "Select entire document"), needsDocument: true) { $0.reader.selectAll(true) }
             addItem(.separator())
             command(L("跳转历史…", "Navigation history…"), enabled: tab.hasJumpHistory) { $0.openJumpHistory() }
             command(L("在新窗口打开", "Open in new window")) { desk in
@@ -210,7 +213,7 @@ struct MoreActions: NSViewRepresentable {
             }
             add(L("源码", "Source"), checked: desk.source && desk.lineInput == nil) { desk.findInSource(true) }
             addItem(.separator())
-            add(L("跳转到源码行…", "Go to source line…")) { desk.beginLineInput() }
+            add(L("跳转到源码行…", "Go to source line…"), enabled: desk.doc != nil) { desk.beginLineInput() }
         }
 
         @objc private func choose(_ sender: NSMenuItem) {

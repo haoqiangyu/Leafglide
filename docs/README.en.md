@@ -30,7 +30,7 @@ Select a Markdown file in Finder and press **Space** to preview it. To search a 
 - **Check the source.** Press `⌘/` to switch between Markdown and the rendered page. Read highlighted code, footnotes, equations and Mermaid diagrams. Copy individual cells or entire tables.
 - **Edit alongside the reader.** Leafglide opens files read-only. Press `⇧⌘E` to edit in your preferred app. When you save, Leafglide reloads the file and tries to return to the same passage.
 
-> **Large files.** Leafglide loads UTF-8 files larger than 32 MiB in sections without full-document search, an outline or whole-file copying. Quick Look shows equations and diagrams as source.
+> **Large files.** Leafglide loads UTF-8 files larger than 32 MiB in sections. You can search the whole document, browse its outline and copy all its text. Scroll positions are approximate. Quick Look shows equations and diagrams as source.
 
 ## Upgrade or migrate
 

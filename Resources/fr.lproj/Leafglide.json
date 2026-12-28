@@ -297,7 +297,7 @@
   "Saving…": "Enregistrement…",
   "Files opened from Finder always take priority.": "Les fichiers ouverts depuis le Finder ont la priorité.",
   "Outline": "Plan",
-  "The outline is unavailable while streaming.": "Le plan est indisponible lors de la lecture par sections.",
+  "Copying the entire document may use a lot of memory.": "La copie du document entier peut consommer beaucoup de mémoire.",
   "No headings": "Aucun titre",
   "Reading progress": "Progression",
   "Stop scanning": "Arrêter l’analyse",

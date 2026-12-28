@@ -297,7 +297,7 @@
   "Saving…": "正在儲存…",
   "Files opened from Finder always take priority.": "從 Finder 開啟檔案時，優先顯示所選檔案。",
   "Outline": "目錄",
-  "The outline is unavailable while streaming.": "分段閱讀時無法顯示完整目錄",
+  "Copying the entire document may use a lot of memory.": "複製整份文件可能會佔用大量記憶體。",
   "No headings": "沒有標題",
   "Reading progress": "閱讀進度",
   "Stop scanning": "停止掃描",

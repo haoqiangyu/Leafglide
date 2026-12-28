@@ -36,7 +36,7 @@ Apri il file nel tuo editor con `⇧⌘E`. Quando salvi, Leafglide ricarica il d
 
 Per cambiare lingua, premi `⌘,` e scegli **Generali → Lingua**. Trovi il manuale in **Aiuto → Guida utente**.
 
-> **[v1.1.0](https://github.com/haoqiangyu/Leafglide/releases/tag/v1.1.0)** L’app carica i file UTF-8 di grandi dimensioni a sezioni, su richiesta. Troppe righe o livelli di annidamento possono superare i limiti di elaborazione. La visualizzazione rapida carica i file grandi a sezioni, stima la posizione di scorrimento e mostra il sorgente di formule e diagrammi. La resa delle tabelle e dei blocchi di codice può variare tra sezioni.
+> **[v1.1.1](https://github.com/haoqiangyu/Leafglide/releases/tag/v1.1.1)** L’app carica i file UTF-8 di grandi dimensioni a sezioni, su richiesta. Troppe righe o livelli di annidamento possono superare i limiti di elaborazione. La visualizzazione rapida carica i file grandi a sezioni, stima la posizione di scorrimento e mostra il sorgente di formule e diagrammi. La resa delle tabelle e dei blocchi di codice può variare tra sezioni.
 
 ## Homebrew · Aggiornamento
 

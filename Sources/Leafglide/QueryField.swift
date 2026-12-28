@@ -88,7 +88,7 @@ struct QueryField: NSViewRepresentable {
             tab = desk.active.id
         }
         var current: Desk? {
-            guard let desk, desk.active.id == tab, desk.jump == nil, desk.doc != nil,
+            guard let desk, desk.active.id == tab, desk.jump == nil, desk.displayedURL != nil,
                   outline ? desk.outlineSearchVisible : desk.find else {
                 return nil
             }
@@ -123,7 +123,7 @@ struct QueryField: NSViewRepresentable {
                 }
                 return true
             }
-            if let desk = current, desk.showingResults, desk.searching || !desk.hits.isEmpty {
+            if let desk = current, desk.showingResults, desk.searching || desk.resultCount > 0 {
                 switch commandSelector {
                 case #selector(NSResponder.moveDown(_:)):
                     desk.next(1)

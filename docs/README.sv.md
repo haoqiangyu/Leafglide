@@ -36,7 +36,7 @@ Växla mellan läsvyn och Markdown-källan med `⌘/`. Läs färgmarkerad kod, f
 
 Tryck på `⌘,` och välj **Allmänt → Språk**. Öppna **Hjälp → Användarhandbok** för att läsa handboken på valt språk.
 
-> **[v1.1.0](https://github.com/haoqiangyu/Leafglide/releases/tag/v1.1.0)** Appen läser in stora UTF-8-filer i delar efter behov. Det finns även gränser för radantal och nästlingsdjup. Överblick läser in stora filer efter behov och uppskattar rullningsläget. Tabeller och kod kan se annorlunda ut vid gränsen mellan två delar. Formler och diagram visas som källkod.
+> **[v1.1.1](https://github.com/haoqiangyu/Leafglide/releases/tag/v1.1.1)** Appen läser in stora UTF-8-filer i delar efter behov. Det finns även gränser för radantal och nästlingsdjup. Överblick läser in stora filer efter behov och uppskattar rullningsläget. Tabeller och kod kan se annorlunda ut vid gränsen mellan två delar. Formler och diagram visas som källkod.
 
 ## Homebrew · Uppdatera
 

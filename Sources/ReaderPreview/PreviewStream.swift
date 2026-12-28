@@ -37,6 +37,12 @@ final class PreviewStream: NSView {
     private var position: CGFloat = 0
     private var clipY: CGFloat = 0
     private var deferred: CGFloat = 0
+    var copyAll: (() -> Void)?
+    private(set) var entire = false
+    private var destination: (page: Int, byte: Int?, hit: NSRange?)?
+    private var results: StreamMatches?
+    private var selected = -1
+
 
     init(scroll: NSScrollView, count: Int, totalBytes: Int) {
         self.count = count
@@ -151,6 +157,7 @@ final class PreviewStream: NSView {
         text.frame = NSRect(x: 0, y: viewport.maxY, width: viewport.width, height: viewport.height)
         if text.superview !== self { addSubview(text) }
         text.present(layout)
+        text.highlight(results?.highlight(selected, on: i))
         measure(text, prepared: measured)
         views[i] = text
         if extent == 0 {
@@ -158,7 +165,8 @@ final class PreviewStream: NSView {
             position = extent * initialProgress
         }
         updating = false
-        changed()
+        if entire { text.setSelectedRange(NSRange(location: 0, length: layout.display.length)) }
+        if destination?.page == i { reveal() } else { changed() }
         if deferred != 0, views[index] != nil {
             let delta = deferred
             deferred = 0
@@ -176,6 +184,7 @@ final class PreviewStream: NSView {
             moveClip()
         } else if viewport.minY != clipY {
             // Native scroller drag, accessibility or a programmatic seek.
+            destination = nil
             clipY = viewport.minY
             position = min(extent, max(0, clipY))
             deferred = 0
@@ -201,6 +210,7 @@ final class PreviewStream: NSView {
     }
 
     func advance(by delta: CGFloat) {
+        destination = nil
         let i = index
         let carry = deferred.sign == delta.sign ? deferred : 0
         guard views[i] != nil else {
@@ -271,7 +281,63 @@ final class PreviewStream: NSView {
     }
 
     func scrollTo(_ y: CGFloat) {
+        destination = nil
         deferred = 0
         seek(y)
+    }
+}
+
+extension PreviewStream {
+    func selectDocument() {
+        guard let text = views[index] else { return }
+        entire = true
+        window?.makeFirstResponder(text)
+        for view in views.values { view.setSelectedRange(NSRange(location: 0, length: view.string.utf16.count)) }
+    }
+
+    @discardableResult func clearDocumentSelection() -> Bool {
+        guard entire else { return false }
+        entire = false
+        for view in views.values { view.setSelectedRange(NSRange(location: 0, length: 0)) }
+        return true
+    }
+
+    func show(_ matches: StreamMatches?, index: Int, jump: Bool) {
+        results = matches
+        selected = index
+        if destination?.hit != nil { destination = nil }
+        for (page, view) in views { view.highlight(matches?.highlight(index, on: page)) }
+        if jump, let matches, index >= 0, index < matches.count {
+            let hit = matches[index]
+            go(page: hit.page, hit: hit.range)
+        }
+    }
+
+    func go(page: Int, byte: Int? = nil, hit: NSRange? = nil) {
+        guard page >= 0, page < count else { return }
+        clearDocumentSelection()
+        deferred = 0
+        destination = (page, byte, hit)
+        if views[page] == nil { seek(top(page)) } else { reveal() }
+    }
+
+    private func reveal() {
+        guard let target = destination, let view = views[target.page] else { return }
+        destination = nil
+        let i = target.page
+        let offset = target.byte.map { view.map.offset(byte: $0) } ?? view.map.display(target.hit?.location ?? 0)
+        let padding = target.byte == nil ? min(64, viewport.height * 0.20) : 8
+        let y = view.lineY(offset) - padding
+        let fraction = min(1, max(0, y / travel(i)))
+        seek(top(i) + fraction * (top(i + 1) - top(i)))
+        if target.byte != nil { window?.makeFirstResponder(view) }
+    }
+
+    var visibleByte: Int? {
+        guard let view = views[index] else { return nil }
+        let point = NSPoint(x: view.textContainerInset.width, y: max(0, viewport.minY - view.frame.minY + 10))
+        let offset = view.characterIndexForInsertion(at: point)
+        guard offset != NSNotFound else { return nil }
+        return view.map.byte(at: offset - view.breaks.count(in: 0..<offset))
     }
 }

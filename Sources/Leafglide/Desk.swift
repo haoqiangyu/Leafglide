@@ -151,7 +151,14 @@ final class Desk: NSObject, ObservableObject, NSWindowDelegate {
     var toast: String { notice?.text ?? "" }
     private var pendingDocumentAction: ((Desk) -> Void)?
     @Published var doc: Snapshot?
-    @Published private(set) var stream: StreamDocument?
+    @Published private(set) var stream: StreamDocument? {
+        willSet { stream?.indexJob?.cancel() }
+    }
+    var resultCount: Int { stream?.matches.count ?? hits.count }
+    var resultsReady: Bool { !searching || stream != nil }
+    var headings: [Heading] { doc?.headings ?? stream?.index.headings ?? [] }
+    @Published var streamCopyPercent: Int?
+
     var displayedURL: URL? { doc?.source.url ?? stream?.url }
     @Published var find = false
     var searchOrder = SearchOrder()
@@ -238,8 +245,8 @@ final class Desk: NSObject, ObservableObject, NSWindowDelegate {
     }
     @Published private var displayedHeading: Int?
     var section: String? {
-        guard let doc, let displayedHeading, doc.headings.indices.contains(displayedHeading) else { return nil }
-        return doc.headings[displayedHeading].id
+        guard let displayedHeading, headings.indices.contains(displayedHeading) else { return nil }
+        return headings[displayedHeading].id
     }
     // When a subtree is collapsed, highlight the closest visible ancestor.
     // Keep the actual heading for Previous/Next and the navigation history.
@@ -267,7 +274,7 @@ final class Desk: NSObject, ObservableObject, NSWindowDelegate {
     private var submitOutline = false
     private var outlineMoves = [NavigationMovement]()
     var filteringOutline: Bool { outlineJob != nil }
-    var hasHeadings: Bool { doc?.headings.isEmpty == false }
+    var hasHeadings: Bool { !headings.isEmpty }
     var outlineVisible: Bool { sidebarVisible && !files && !showingResults }
     var outlineSearchVisible: Bool { outlineSearchOpen && outlineVisible && hasHeadings }
     var outlineCursor: Int? {
@@ -570,7 +577,7 @@ final class Desk: NSObject, ObservableObject, NSWindowDelegate {
     func performTabAction(on tab: Tab, needsDocument: Bool, _ action: @escaping (Desk) -> Void) {
         guard tabs.contains(where: { $0 === tab }) else { return }
         if tab !== active { activate(tab) }
-        if !needsDocument || doc != nil {
+        if !needsDocument || displayedURL != nil {
             action(self)
         } else if parseJob != nil {
             // Switching tabs starts an asynchronous read. Run once after the reader is ready.
@@ -895,7 +902,7 @@ final class Desk: NSObject, ObservableObject, NSWindowDelegate {
                                 url, bytes: bytes, progress: fraction, source: prepareSource,
                                 language: language, op: op, width: width)
                             version = page.stamp
-                            preparedStream = StreamDocument(url: url, page: page, language: language)
+                            preparedStream = try StreamDocument(url: url, page: page, language: language)
                             return nil
                         } catch Failure.unstable where i < 4 { continue }
                     } catch Failure.unstable where i < 4 { Thread.sleep(forTimeInterval: 0.04) }
@@ -1138,19 +1145,15 @@ final class Desk: NSObject, ObservableObject, NSWindowDelegate {
             headerReader = nil
             lastChanges = nil
             review = nil
-            refreshOutline()
-            displayedHeading = nil
-            headingIndex = nil
         }
-        pendingDocumentAction = nil
         target = nil
-        searchJob?.cancel()
-        searchJob = nil
-        pendingSearch = nil
-        searching = false
-        hits = []
-        find = false
-        active.find = false
+        lineInput = nil
+        displayedHeading = nil
+        headingIndex = nil
+        let existing = stream.flatMap { old in
+            old.input.stamp == document.input.stamp && old.indexJob == nil ? old.index : nil
+        }
+        if stream?.page.stamp != document.page.stamp { active.folded = [] }
         active.follow = false
         active.displayedRevision = nil
         active.displayedDigest = nil
@@ -1158,12 +1161,29 @@ final class Desk: NSObject, ObservableObject, NSWindowDelegate {
         active.headerSelection = nil
         SnapshotCache.shared.remove(document.url, for: active.id)
         stream = document
+        if let existing {
+            document.index = existing
+            refreshOutline()
+        } else {
+            startStreamOutline(document)
+        }
+        search(jump: false, keep: true)
+        if let action = pendingDocumentAction {
+            pendingDocumentAction = nil
+            action(self)
+        }
         if first, let ref = active.place?.ref { recordVisit(ref) }
         library.save()
     }
 
     func streamPosition(_ fraction: Double, id: UUID) {
         guard stream?.id == id else { return }
+        if let document = stream, !document.index.headings.isEmpty {
+            DispatchQueue.main.async { [weak self] in
+                guard let self, self.stream?.id == id else { return }
+                self.updateStreamHeading()
+            }
+        }
         let percent = Int(fraction * 100)
         guard active.place?.anchor?.progress != fraction || active.place?.percent != percent || progress != percent
         else { return }
@@ -1184,6 +1204,11 @@ final class Desk: NSObject, ObservableObject, NSWindowDelegate {
             load()
         } else {
             stream = nil
+            searchJob?.cancel()
+            searchJob = nil
+            searching = false
+            hits = []
+            refreshOutline()
             accessIssue = failure
             problem = .reading(failure)
         }
@@ -1317,6 +1342,15 @@ final class Desk: NSObject, ObservableObject, NSWindowDelegate {
         if relabel { search(jump: false, keep: true) }
     }
     func visit(_ heading: Heading) {
+        if let stream {
+            guard !headings.isEmpty else { return }
+            let i = headings.floorIndex(heading.block) { $0.block }
+            guard headings[i].id == heading.id else { return }
+            record()
+            stream.viewer?.visit(page: stream.index.pages[i], byte: heading.block)
+            stream.viewer?.focusStream()
+            return
+        }
         guard let doc, let current = doc.heading(at: heading.block),
             current.block == heading.block, current.id == heading.id
         else { return }
@@ -1354,8 +1388,9 @@ final class Desk: NSObject, ObservableObject, NSWindowDelegate {
             outlineSearchOpen = false
             outlineFilter = ""
         }
-        guard let doc, !outlineFilter.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-            outline = HeadingOutline(doc, folded: active.folded)
+        guard hasHeadings, !outlineFilter.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            if let stream { outline = HeadingOutline(stream: stream.index.headings, folded: active.folded) }
+            else { outline = HeadingOutline(doc, folded: active.folded) }
             return
         }
         let job = BlockOperation()
@@ -1363,7 +1398,7 @@ final class Desk: NSObject, ObservableObject, NSWindowDelegate {
         // Keep the last list in place between keystrokes. A new document
         // revision must drop its predecessor's heading storage immediately.
         if !keepRows { outline = HeadingOutline() }
-        job.addExecutionBlock { [weak self, weak job, headings = doc.headings, filter = outlineFilter, exact = outlineExact] in
+        job.addExecutionBlock { [weak self, weak job, headings = headings, filter = outlineFilter, exact = outlineExact] in
             guard let job, let result = try? HeadingOutline(filter: filter, headings: headings, exact: exact, cancelled: { job.isCancelled })
             else { return }
             DispatchQueue.main.async { [weak self, weak job] in
@@ -1410,10 +1445,13 @@ final class Desk: NSObject, ObservableObject, NSWindowDelegate {
         outlineFilter = input
         refreshOutline(keepRows: true)
     }
+    func focusDocument() {
+        if let stream { stream.viewer?.focusStream() } else { reader.takeFocus() }
+    }
     func closeOutlineSearch() {
         outlineSearchOpen = false
         filterOutline("")
-        reader.takeFocus()
+        focusDocument()
     }
     func moveOutlineMatch(_ movement: NavigationMovement) {
         guard !submitOutline else { return }
@@ -1496,6 +1534,7 @@ final class Desk: NSObject, ObservableObject, NSWindowDelegate {
         }
     }
     func cancelReadingSelection() -> Bool {
+        if stream?.viewer?.clearDocumentSelection() == true { return true }
         if headerReader?.hasFocusedSelection == true, headerReader?.cancelSelection() == true { return true }
         if reader.cancelSelection() || headerReader?.cancelSelection() == true { return true }
         return clearHiddenSelection()
@@ -1535,8 +1574,19 @@ final class Desk: NSObject, ObservableObject, NSWindowDelegate {
         if headerReader?.hasFocusedSelection == true { return headerReader }
         return nil
     }
-    var canFindSelection: Bool { focusedSelection != nil }
+    var canFindSelection: Bool {
+        focusedSelection != nil || (jump == nil && stream?.viewer?.selectionQuery != nil)
+    }
     func findSelection() {
+        if let stream, jump == nil, let term = stream.viewer?.selectionQuery {
+            stream.preferredHit = (term.page, term.offset)
+            find = true
+            active.find = true
+            active.usedFind = true
+            focusRequest += 1
+            setQuery(term.text, selectedOffset: term.offset)
+            return
+        }
         guard let view = focusedSelection else { return }
         guard let term = view.selectionQuery else {
             let message = view.selectionTooLongForFind
@@ -1580,6 +1630,12 @@ final class Desk: NSObject, ObservableObject, NSWindowDelegate {
             searchJob = nil
             searching = false
             hits = []
+            if let stream {
+                stream.matches = StreamMatches()
+                stream.viewer?.show(nil, index: -1, jump: false)
+                stream.viewer?.focusStream()
+                return
+            }
             reader.search([], index: -1, jump: false)
             reader.takeFocus()
         }
@@ -1592,6 +1648,10 @@ final class Desk: NSObject, ObservableObject, NSWindowDelegate {
         queuedSteps = 0
         hits = []
         searching = false
+        if let stream {
+            searchStream(stream, jump: jump, keep: keep, refining: refining)
+            return
+        }
         reader.search([], index: -1, jump: false)
         if !keep && doc != nil {
             active.matchAnchor = nil
@@ -1682,10 +1742,10 @@ final class Desk: NSObject, ObservableObject, NSWindowDelegate {
         if move && preview { previewAnchor = active.place?.anchor }
     }
     private(set) var usedResults = false
-    var showingResults: Bool { find && lineInput == nil && active.findResults && doc != nil }
+    var showingResults: Bool { find && lineInput == nil && active.findResults && displayedURL != nil }
 
     func toggleResults() {
-        guard doc != nil, lineInput == nil else { return }
+        guard displayedURL != nil, lineInput == nil else { return }
         if !find { showFind(true) }
         objectWillChange.send()
         usedResults = true
@@ -1703,12 +1763,12 @@ final class Desk: NSObject, ObservableObject, NSWindowDelegate {
 
     @discardableResult
     func selectNumber(_ input: String, version: UInt) -> Bool {
-        guard showingResults, jump == nil, resultsVersion == version, !searching else { return false }
+        guard showingResults, jump == nil, resultsVersion == version, resultsReady else { return false }
         guard input.utf8.count <= 64,
             let value = Int(input.trimmingCharacters(in: .whitespacesAndNewlines)),
-            value > 0, value <= hits.count
+            value > 0, value <= resultCount
         else {
-            notify(L("请输入 1 到 \(hits.count) 之间的序号", "Enter a result number from 1 to \(hits.count)"), tone: .warning)
+            notify(L("请输入 1 到 \(resultCount) 之间的序号", "Enter a result number from 1 to \(resultCount)"), tone: .warning)
             return false
         }
         selectResult(value - 1, version: version)
@@ -1717,14 +1777,32 @@ final class Desk: NSObject, ObservableObject, NSWindowDelegate {
 
     func selectResult(_ index: Int, version: UInt) {
         guard showingResults, jump == nil, resultsVersion == version,
-            hits.indices.contains(index), !searching else { return }
+            (0..<resultCount).contains(index), resultsReady else { return }
+        if stream != nil { queuedSteps = 0 }
         next(index - match)
     }
 
     func next(_ n: Int) {
-        guard doc != nil, lineInput == nil else { return }
+        guard displayedURL != nil, lineInput == nil else { return }
         searchOrder.used(.document)
         previewAnchor = nil
+        if let stream {
+            stream.restoredIndex = nil
+            stream.preferredHit = nil
+            if searching && !(0..<resultCount).contains(match + n + queuedSteps) {
+                queuedSteps += n
+                pendingSearch?.submitNow()
+                return
+            }
+            guard resultCount > 0 else { showFind(true); return }
+            let target = (match + (n + queuedSteps) % resultCount + resultCount) % resultCount
+            queuedSteps = 0
+            recordSearchOrigin()
+            match = target
+            active.match = target
+            stream.viewer?.show(stream.matches, index: match, jump: true)
+            return
+        }
         if searching {
             if searchNavigation != reader.navigationVersion {
                 queuedSteps = 0
@@ -1940,6 +2018,7 @@ final class Desk: NSObject, ObservableObject, NSWindowDelegate {
         notify(ok ? kind.confirmation : L("无法复制", "Copy failed"), tone: ok ? .success : .warning)
     }
     func finishCopy() {
+        if streamCopyPercent != nil { streamCopyPercent = nil }
         copying = false
         applyIfReady()
     }
@@ -1952,5 +2031,127 @@ final class Desk: NSObject, ObservableObject, NSWindowDelegate {
         let p = Transfer.shared.pasteboard
         p.clearContents()
         copied(p.setString(text, forType: .string), kind: kind)
+    }
+}
+
+extension Desk {
+    private static let streamLane = WorkLane(limit: 2, qos: .utility)
+
+    func disableOutlineCache() {
+        guard let stream, let job = stream.indexJob else { return }
+        job.cancel()
+        stream.index = StreamOutline()
+        startStreamOutline(stream)
+    }
+
+    private func startStreamOutline(_ document: StreamDocument) {
+        let op = BlockOperation()
+        let cache = library.remembersReading ? StreamDocument.cacheDirectory : nil
+        document.indexJob = op
+        refreshOutline()
+        op.addExecutionBlock { [weak self, weak op, input = document.input, lease = active.lease] in
+            guard let op else { return }
+            defer { withExtendedLifetime(lease) {} }
+            do {
+                try StreamOutline.scan(input.url, stamp: input.stamp, cache: cache, cancelled: { op.isCancelled }) { batch in
+                    DispatchQueue.main.async { [weak self] in
+                        guard let self, let stream = self.stream, stream.indexJob === op, !op.isCancelled else { return }
+                        stream.index.append(batch)
+                        self.refreshOutline(keepRows: true)
+                        self.updateStreamHeading()
+                    }
+                }
+                DispatchQueue.main.async { [weak self] in
+                    guard let self, let stream = self.stream, stream.indexJob === op else { return }
+                    stream.indexJob = nil
+                    self.objectWillChange.send()
+                }
+            } catch {
+                DispatchQueue.main.async { [weak self] in
+                    guard let self, let stream = self.stream, stream.indexJob === op, !op.isCancelled else { return }
+                    stream.indexJob = nil
+                    stream.index = StreamOutline()
+                    self.refreshOutline()
+                    self.notify(L("无法读取文件", "Cannot read file"), tone: .warning)
+                }
+            }
+        }
+        Self.streamLane.submit(op)
+    }
+
+    private func updateStreamHeading() {
+        guard let stream, let byte = stream.viewer?.visibleByte, let first = headings.first else { return }
+        let current = first.block <= byte ? headings.floorIndex(byte) { $0.block } : nil
+        headingIndex = current
+        if displayedHeading != current { displayedHeading = current }
+    }
+
+    private func searchStream(_ document: StreamDocument, jump: Bool, keep: Bool, refining: Bool) {
+        document.matches = StreamMatches()
+        if jump || keep { document.preferredHit = nil }
+        document.percent = 0
+        document.viewer?.show(nil, index: -1, jump: false)
+        guard find, !query.isEmpty else { return }
+        let initial = active.place?.anchor
+        document.restoredIndex = keep ? active.match : nil
+        let op = BlockOperation()
+        searchJob = op
+        searching = true
+        match = 0
+        op.addExecutionBlock { [weak self, weak op, input = document.input, query, exact, lease = active.lease] in
+            guard let op else { return }
+            defer { withExtendedLifetime(lease) {} }
+            do {
+                try input.search(query, exact: exact, op: op) { batch, percent in
+                    DispatchQueue.main.async { [weak self] in
+                        guard let self, let stream = self.stream, self.searchJob === op, !op.isCancelled else { return }
+                        let first = stream.matches.count == 0
+                        stream.matches.append(batch)
+                        stream.percent = percent
+                        self.objectWillChange.send()
+                        guard self.resultCount > 0 else { return }
+                        if let index = stream.restoredIndex, index < self.resultCount || percent == 100 {
+                            self.match = min(index, self.resultCount - 1)
+                            self.active.match = self.match
+                            stream.restoredIndex = nil
+                            stream.viewer?.show(stream.matches, index: self.match, jump: false)
+                        }
+                        if percent == 100, let target = stream.preferredHit,
+                           let index = stream.matches.nearest(page: target.page, offset: target.offset) {
+                            self.match = index
+                            self.active.match = index
+                            stream.preferredHit = nil
+                            stream.viewer?.show(stream.matches, index: index, jump: false)
+                        }
+                        if self.queuedSteps != 0, percent == 100 || (0..<self.resultCount).contains(self.match + self.queuedSteps) {
+                            let steps = self.queuedSteps
+                            self.queuedSteps = 0
+                            if percent == 100 { self.searching = false }
+                            self.next(steps)
+                        } else if first && jump && initial == self.active.place?.anchor {
+                            if !refining || self.previewAnchor == nil || self.previewAnchor != initial { self.recordSearchOrigin() }
+                            self.active.match = 0
+                            stream.viewer?.show(stream.matches, index: 0, jump: true)
+                            if refining { self.previewAnchor = self.active.place?.anchor }
+                        }
+                    }
+                }
+                DispatchQueue.main.async { [weak self] in
+                    guard let self, self.searchJob === op else { return }
+                    self.searching = false
+                    self.searchJob = nil
+                }
+            } catch {
+                DispatchQueue.main.async { [weak self] in
+                    guard let self, self.searchJob === op, !op.isCancelled else { return }
+                    self.searchJob = nil
+                    self.searching = false
+                    self.stream?.matches = StreamMatches()
+                    self.stream?.viewer?.show(nil, index: -1, jump: false)
+                    self.notify(L("无法读取文件", "Cannot read file"), tone: .warning)
+                }
+            }
+        }
+        pendingSearch = Self.streamLane.schedule(op, after: 0.15)
     }
 }

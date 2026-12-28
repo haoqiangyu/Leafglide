@@ -297,7 +297,7 @@
   "Saving…": "저장 중…",
   "Files opened from Finder always take priority.": "Finder에서 연 파일이 항상 우선합니다.",
   "Outline": "목차",
-  "The outline is unavailable while streaming.": "구간별로 읽는 동안에는 개요를 표시할 수 없습니다.",
+  "Copying the entire document may use a lot of memory.": "문서 전체를 복사하면 메모리가 많이 사용될 수 있습니다.",
   "No headings": "제목 없음",
   "Reading progress": "읽기 진행률",
   "Stop scanning": "탐색 중단",
