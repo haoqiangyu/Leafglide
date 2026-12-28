@@ -120,7 +120,8 @@ extension RenderingTests {
         XCTAssertEqual(view.selectedText, "first")
         XCTAssertEqual(tabs.count, 2)
         XCTAssertFalse(view.interacting)
-        XCTAssertNil(view.tabDestination("file:///tmp/file.md"))
+        XCTAssertEqual(view.tabDestination("file:///tmp/file.md#part")?.path, "/tmp/file.md")
+        XCTAssertNil(view.tabDestination("file:///tmp/file.ipa"))
         XCTAssertNil(view.tabDestination("javascript:alert(1)"))
         XCTAssertNil(view.tabDestination("image.png"))
     }

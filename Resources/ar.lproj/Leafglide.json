@@ -43,7 +43,6 @@
   "Link target not found": "لم يُعثر على وجهة الرابط",
   "Link target “{0}” not found": "لم يُعثر على وجهة الرابط «{0}»",
   "Unsupported link": "رابط غير مدعوم",
-  "Only local Markdown links are supported": "تُدعم روابط Markdown المحلية فقط",
   "Copy failed": "تعذّر النسخ",
   "Locate": "تحديد الموقع",
   "Choose the new location of “{0}”. Reading will resume in this tab once the file loads.": "اختر الموقع الجديد للملف «{0}». ستُستأنف القراءة في علامة التبويب هذه بعد تحميله.",
@@ -522,5 +521,11 @@
   "Search again": "إعادة البحث",
   "Current window": "النافذة الحالية",
   "Where should this folder open?": "أين تريد فتح هذا المجلد؟",
-  "Remember my choice": "تذكّر اختياري"
+  "Remember my choice": "تذكّر اختياري",
+  "Remote file links can’t be opened directly": "لا يمكن فتح روابط الملفات البعيدة مباشرةً",
+  "Link blocked for safety": "حُظر الرابط لأسباب أمنية",
+  "Couldn’t open link": "تعذّر فتح الرابط",
+  "No app can open this link": "لا يوجد تطبيق يمكنه فتح هذا الرابط",
+  "Open this link in {0}?": "هل تريد فتح هذا الرابط في {0}؟",
+  "Allow {0}: links in this tab until the document changes": "السماح بروابط {0}: في علامة التبويب هذه حتى يتغير المستند"
 }

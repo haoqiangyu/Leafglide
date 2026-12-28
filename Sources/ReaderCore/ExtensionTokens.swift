@@ -6,6 +6,7 @@ struct ExtensionTokens {
     enum Kind {
         case math(display: Bool)
         case note
+        case quote
     }
 
     static func scan(
@@ -238,6 +239,24 @@ struct ExtensionTokens {
         return nil
     }
 
+    // CommonMark treats the stars in 字**“ and ”**字 as facing away
+    // from the quotation. Mask only the adjacent quote, leaving cmark
+    // responsible for pairing delimiters and parsing the contents.
+    private func strongQuote(at i: Int) -> NSRange? {
+        guard i > start, i + 2 < end, bytes[i + 1] == 42,
+            bytes[i - 1] >= 128, bytes[i + 2] >= 128 else { return nil }
+        let stars = text.utf8.index(text.startIndex, offsetBy: i)
+        let left = text.unicodeScalars[text.unicodeScalars.index(before: stars)]
+        let right = scalar(i + 2)
+        if left.properties.isIdeographic, "“‘「『".unicodeScalars.contains(right) {
+            return range(i + 2, i + 2 + right.utf8.count)
+        }
+        if right.properties.isIdeographic, "”’」』".unicodeScalars.contains(left) {
+            return range(i - left.utf8.count, i)
+        }
+        return nil
+    }
+
     private mutating func read(
         cancelled: () -> Bool, visit: (Kind, NSRange, NSRange) -> Bool
     ) -> Bool {
@@ -262,6 +281,8 @@ struct ExtensionTokens {
             case 96:
                 i = skipCode(i)
                 continue
+            case 42:
+                if let quote = strongQuote(at: i), !visit(.quote, quote, quote) { return false }
             case 91 where i + 1 < end && bytes[i + 1] == 94:
                 if let close = noteEnd(i) {
                     let next = close + 1

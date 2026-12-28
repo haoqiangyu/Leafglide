@@ -6,6 +6,7 @@ struct Protection {
     enum Token {
         case math(String, Bool)
         case note(String, Bool)
+        case quote(String)
     }
     var text: String
     var metadata: String?
@@ -82,6 +83,7 @@ struct Protection {
             start = NSMaxRange(header)
         }
         if text.containsByte(36) || text.containsByte(94)
+            || (text.containsByte(42) && (text.containsByte(0xE2) || text.containsByte(0xE3)))
             || (text.containsByte(92) && (text.containsByte(40) || text.containsByte(91)))
         {
             let plan = ExtensionScan(source, start: start, compact: compactScan)
@@ -101,6 +103,8 @@ struct Protection {
                     switch kind {
                     case .math(let display):
                         token = .math(fragment.substring(with: content), display)
+                    case .quote:
+                        token = .quote(fragment.substring(with: content))
                     case .note:
                         let id = fragment.substring(with: content)
                         let colon = NSMaxRange(range) == NSMaxRange(content) + 2

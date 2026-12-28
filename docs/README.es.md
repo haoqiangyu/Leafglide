@@ -36,7 +36,7 @@ Abre el archivo en tu editor con `⇧⌘E`. Al guardar, Leafglide actualiza el d
 
 Para cambiar el idioma, pulsa `⌘,` y elige **General → Idioma**. La guía está siempre en **Ayuda → Guía de uso**.
 
-> **[v1.1.1](https://github.com/haoqiangyu/Leafglide/releases/tag/v1.1.1)** La app carga los archivos UTF-8 grandes por secciones según se necesitan. Los documentos con demasiadas líneas o niveles de anidamiento pueden superar los límites de lectura. Vista rápida carga los archivos grandes por partes, estima la posición de desplazamiento y muestra el código de fórmulas y diagramas. La presentación de tablas y bloques de código puede variar entre partes.
+> **[v1.1.2](https://github.com/haoqiangyu/Leafglide/releases/tag/v1.1.2)** La app carga los archivos UTF-8 grandes por secciones según se necesitan. Los documentos con demasiadas líneas o niveles de anidamiento pueden superar los límites de lectura. Vista rápida carga los archivos grandes por partes, estima la posición de desplazamiento y muestra el código de fórmulas y diagramas. La presentación de tablas y bloques de código puede variar entre partes.
 
 ## Homebrew · Actualizar
 

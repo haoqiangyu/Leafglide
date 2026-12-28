@@ -681,7 +681,14 @@ final class Desk: NSObject, ObservableObject, NSWindowDelegate {
             self.reader.jump(to: pos)
             return true
         }
-        reader.onLink = { [weak self] in self?.link($0) }
+        reader.onLink = { [weak self, weak reader] path in
+            guard let self, self.reader === reader else { return }
+            self.link(path)
+        }
+        reader.onRevealLink = { [weak self, weak reader] url, address in
+            guard let self, self.reader === reader else { return }
+            self.revealLink(url, address: address)
+        }
         reader.onLinkInTab = { [weak self, weak reader] url, fragment in
             guard let self, self.reader === reader, let here = self.active.place, self.doc != nil,
                 url.isFileURL, url == here.ref.url || Paths.extensions.contains(url.pathExtension.lowercased())
@@ -1965,21 +1972,27 @@ final class Desk: NSObject, ObservableObject, NSWindowDelegate {
         setQuery(term)
     }
     func link(_ link: String) {
-        guard let url = active.url, let resolved = Paths.resolve(link, relativeTo: url) else {
-            notify(L("不支持此链接", "Unsupported link"))
-            return
-        }
-        if !resolved.isFileURL {
-            NSWorkspace.shared.open(resolved)
-            return
+        guard let url = active.url else { return }
+        let resolved: URL
+        switch Paths.linkDestination(link, relativeTo: url) {
+        case .invalid:
+            return linkWarning(L("不支持此链接", "Unsupported link"), address: link)
+        case .remoteFile:
+            return linkWarning(L("无法直接打开远程文件链接", "Remote file links can’t be opened directly"), address: link)
+        case .blocked:
+            return linkWarning(L("已出于安全考虑拦截此链接", "Link blocked for safety"), address: link)
+        case .system(let target):
+            return openExternal(target, address: link, confirm: false)
+        case .confirm(let target):
+            return openExternal(target, address: link, confirm: true)
+        case .reveal(let file):
+            return revealLink(file, address: link)
+        case .document(let file):
+            resolved = file
         }
         let fragment = Paths.fragment(link)
         if Paths.same(resolved, url) {
             navigate(fragment ?? "", recording: true)
-            return
-        }
-        guard Paths.extensions.contains(resolved.pathExtension.lowercased()) else {
-            notify(L("仅支持本地 Markdown 链接", "Only local Markdown links are supported"))
             return
         }
         record()
@@ -1995,9 +2008,10 @@ final class Desk: NSObject, ObservableObject, NSWindowDelegate {
         render()
     }
     func notify(
-        _ value: String, tone: Notice.Tone = .info, editorAction: Notice.EditorAction? = nil, findTerm: String? = nil
+        _ value: String, tone: Notice.Tone = .info, editorAction: Notice.EditorAction? = nil,
+        findTerm: String? = nil, linkAddress: String? = nil
     ) {
-        let next = Notice(text: value, tone: tone, editorAction: editorAction, findTerm: findTerm,
+        let next = Notice(text: value, tone: tone, editorAction: editorAction, findTerm: findTerm, linkAddress: linkAddress,
                           atTop: tone == .success && reader.selectionNearBottom)
         notice = next
         hide?.cancel()

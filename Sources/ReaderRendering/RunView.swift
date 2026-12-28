@@ -195,17 +195,73 @@ final class RunView: Flipped, NSViewToolTipOwner {
         window?.invalidateCursorRects(for: self)
     }
 
+    // Track a whole mounted run once, even for a directory containing
+    // hundreds of links. AppKit's automatic tooltip delay can be disabled.
+    private var linkTracking: NSTrackingArea?
+
+    private func registerLinkTracking() {
+        guard linkTracking == nil, spans.contains(where: {
+            if case .link = $0.style { return true }
+            return false
+        }) else { return }
+        let area = NSTrackingArea(rect: .zero, options: [.inVisibleRect, .activeInKeyWindow,
+            .mouseEnteredAndExited, .mouseMoved], owner: self, userInfo: nil)
+        linkTracking = area
+        addTrackingArea(area)
+    }
+
+    override func mouseEntered(with event: NSEvent) { mouseMoved(with: event) }
+    override func mouseExited(with event: NSEvent) { hideLinkHint() }
+    override func viewWillMove(toWindow newWindow: NSWindow?) {
+        hideLinkHint()
+        super.viewWillMove(toWindow: newWindow)
+    }
+    private func hideLinkHint() {
+        if reader?.linkHover?.run === self { reader?.linkHover?.dismiss() }
+    }
+
+    override func mouseMoved(with event: NSEvent) {
+        let point = convert(event.locationInWindow, from: nil)
+        guard let reader, !reader.interacting, !reader.model.source, visibleRect.contains(point),
+            let rect = linkRegions.first(where: { $0.rect.contains(point) })?.rect
+                ?? hints.first(where: { $0.rect.contains(point) })?.rect,
+            let span = interactiveSpan(at: point), case .link(let path) = span.style
+        else { hideLinkHint(); return }
+        if let current = reader.linkHover, current.run === self, current.target == span.range {
+            current.anchor = rect
+            return
+        }
+        reader.linkHover?.dismiss()
+        reader.linkHover = LinkHover(run: self, anchor: rect, target: span.range) { run in
+            run.linkHint(span, path)
+        }
+    }
+
     func view(
         _ view: NSView, stringForToolTip tag: NSView.ToolTipTag, point: NSPoint,
         userData data: UnsafeMutableRawPointer?
     ) -> String {
+        if reader?.linkHover?.run === self { return "" }
         if let hint = hints.first(where: { $0.tag == tag }) {
+            if let span = interactiveSpan(at: point), case .link(let path) = span.style {
+                return linkHint(span, path)
+            }
             return original.attribute(.toolTip, at: hint.offset, effectiveRange: nil) as? String ?? ""
         }
         guard let region = linkRegions.first(where: { $0.tag == tag }),
             case .link(let path) = spans[region.span].style
         else { return "" }
-        return Self.tooltip(path)
+        return linkHint(spans[region.span], path)
+    }
+
+    // Build only the hovered label. Neither laying out nor hovering a link
+    // should query Launch Services or access the target file.
+    private func linkHint(_ span: Span, _ path: String) -> String {
+        let address = Paths.linkPreview(path)
+        guard let doc = reader?.doc, span.range.length > 0, span.range.length <= 256 else { return address }
+        let text = doc.copy(span.range)
+        guard !text.isEmpty, !text.utf8.elementsEqual(path.utf8) else { return address }
+        return Paths.linkPreview(text, limit: 96) + "\n→ " + address
     }
 
     override func resetCursorRects() {
@@ -388,6 +444,11 @@ final class RunView: Flipped, NSViewToolTipOwner {
         }
     }
     private func reset(keepColumns: Bool = false) {
+        hideLinkHint()
+        if let linkTracking {
+            removeTrackingArea(linkTracking)
+            self.linkTracking = nil
+        }
         discardLayout()
         if isHidden { isHidden = false }
         inlineImage = nil
@@ -481,6 +542,7 @@ final class RunView: Flipped, NSViewToolTipOwner {
         guard reader.model.text.compare(prior, options: .literal, range: next) == .orderedSame else {
             return false
         }
+        hideLinkHint()
         jumpInk?.removeFromSuperview()
         range = next
         spans = proposed
@@ -793,6 +855,7 @@ final class RunView: Flipped, NSViewToolTipOwner {
         if let manager = textLayoutManager { manager.ensureLayout(for: manager.documentRange) }
         measure(width: width, fontSize: font.pointSize)
         if compactLinks { registerLinks(str) } else { registerHints() }
+        registerLinkTracking()
         if code && block >= 0, !reader.model.plainCode.contains(block), let lang = CodeLanguage(label: language) {
             let token = generation
             let start = range.location - reader.doc.blocks[block].range.location
@@ -885,6 +948,7 @@ final class RunView: Flipped, NSViewToolTipOwner {
         p.firstLineHeadIndent = firstIndent
         let font = NSFont.systemFont(ofSize: reader.style.size * 0.91)
         p.lineSpacing = max(1, (reader.style.spacing - 1.25) * font.pointSize)
+        hideLinkHint()
         jumpInk?.removeFromSuperview()
         range = next
         original = NSAttributedString(
@@ -1091,6 +1155,7 @@ final class RunView: Flipped, NSViewToolTipOwner {
     override func mouseDown(with event: NSEvent) { reader?.track(event) }
     @objc private func findSelection() { reader?.onFindSelection?() }
     override func rightMouseDown(with event: NSEvent) {
+        hideLinkHint()
         guard let reader else { return }
         reader.interacting = true
         reader.onBusy?(true)
@@ -1108,7 +1173,7 @@ final class RunView: Flipped, NSViewToolTipOwner {
     }
 
     private struct LinkAction {
-        enum Operation { case open, tab(URL), address, text }
+        enum Operation { case open, tab(URL), reveal(URL), address, text }
         let operation: Operation
         let revision: UUID
         let span: Span
@@ -1121,6 +1186,7 @@ final class RunView: Flipped, NSViewToolTipOwner {
         switch action.operation {
         case .open: reader.onLink?(path)
         case .tab(let url): reader.openInTab(url, path: path)
+        case .reveal(let url): reader.onRevealLink?(url, path)
         case .address: reader.copyString(path, as: .link)
         case .text: reader.copyRange(action.span.range)
         }
@@ -1147,11 +1213,25 @@ final class RunView: Flipped, NSViewToolTipOwner {
                 item.representedObject = LinkAction(operation: operation, revision: doc.revision, span: span)
                 item.image = NSImage(systemSymbolName: icon, accessibilityDescription: nil)
             }
-            if let url = reader.tabDestination(path) {
-                linkItem(theme.label("在新标签页打开", "Open in New Tab"), .tab(url), "plus.square.on.square")
+            func openItem() {
+                if reader.onLink != nil {
+                    linkItem(theme.label("打开链接", "Open Link"), .open, "arrow.up.right")
+                }
             }
-            if reader.onLink != nil {
-                linkItem(theme.label("打开链接", "Open Link"), .open, "arrow.up.right")
+            func revealItem(_ url: URL) {
+                linkItem(theme.label("在访达中显示", "Reveal in Finder"), .reveal(url), "folder")
+            }
+            switch Paths.linkDestination(path, relativeTo: doc.source.url) {
+            case .document(let url):
+                if reader.onLinkInTab != nil {
+                    linkItem(theme.label("在新标签页打开", "Open in New Tab"), .tab(url), "plus.square.on.square")
+                }
+                openItem()
+                if reader.onRevealLink != nil, path.utf8.first != 35 { revealItem(url) }
+            case .reveal(let url):
+                if reader.onRevealLink != nil { revealItem(url) } else { openItem() }
+            case .system, .confirm: openItem()
+            case .invalid, .remoteFile, .blocked: break
             }
             linkItem(theme.label("复制链接地址", "Copy Link Address"), .address, "link")
             linkItem(theme.label("复制链接文字", "Copy Link Text"), .text, "doc.on.doc")

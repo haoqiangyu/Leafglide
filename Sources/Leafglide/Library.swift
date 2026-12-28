@@ -526,7 +526,10 @@ func L(_ zh: String, _ en: ReaderMessage) -> String { Library.shared.language.te
 
 final class Tab: Identifiable {
     weak var openedFrom: Tab?
-    var displayedRevision: UUID?
+    var linkApprovals = Set<LinkApproval>()
+    var displayedRevision: UUID? {
+        didSet { if oldValue != displayedRevision { linkApprovals.removeAll() } }
+    }
     var displayedDigest: Data?
     var hasDisplayed: Bool { displayedRevision != nil }
     var resumeOnAccess = false

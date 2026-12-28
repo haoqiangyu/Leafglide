@@ -21,6 +21,12 @@ public enum Paths {
         guard let marker = raw.firstIndex(of: 35) else { return nil }
         return String(decoding: raw[raw.index(after: marker)...], as: UTF8.self)
     }
+
+    // Strip queries and fragments before decoding literal %3F and %23.
+    static func pathPart(_ value: String) -> String {
+        String(decoding: value.utf8.prefix(while: { $0 != 35 && $0 != 63 }), as: UTF8.self)
+    }
+
     public static func resolve(_ value: String, relativeTo document: URL) -> URL? {
         guard !value.isEmpty, !value.hasPrefix("//"), !value.contains("\0") else { return nil }
         if value.utf8.first == 35 { return document }
@@ -28,9 +34,7 @@ public enum Paths {
             guard ["http", "https"].contains(scheme) else { return nil }
             return URL(string: value)
         }
-        // A repository's ?raw=true or cache-busting query isn't part of
-        // the local filename. Split before decoding literal %3F and %23.
-        let path = String(decoding: value.utf8.prefix(while: { $0 != 35 && $0 != 63 }), as: UTF8.self)
+        let path = pathPart(value)
         let decoded = path.removingPercentEncoding ?? path
         guard !decoded.contains("\0") else { return nil }
         if decoded.isEmpty { return document }

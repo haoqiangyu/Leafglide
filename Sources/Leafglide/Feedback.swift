@@ -19,14 +19,16 @@ struct Notice: Identifiable {
     let tone: Tone
     var editorAction: EditorAction?
     var findTerm: String?
+    var linkAddress: String?
     var atTop = false
     var actionLabel: String? {
+        if linkAddress != nil { return L("复制链接地址", "Copy Link Address") }
         if findTerm != nil { return L("文内查找", "Find in document") }
         return editorAction?.label
     }
     var dismissible: Bool {
         if case .choose = editorAction { return true }
-        return findTerm != nil
+        return findTerm != nil || linkAddress != nil
     }
     var symbol: String {
         switch tone {
@@ -36,7 +38,7 @@ struct Notice: Identifiable {
         }
     }
     var duration: Double {
-        if findTerm != nil { return 7 }
+        if findTerm != nil || linkAddress != nil { return 7 }
         if tone == .warning || text.count > 44 { return 4 }
         return 2.6
     }
@@ -82,7 +84,9 @@ struct NoticeView: View {
                 .layoutPriority(-1)
             if let label = notice.actionLabel {
                 Button {
-                    if notice.findTerm != nil { desk.findMissingTarget(notice) }
+                    if let address = notice.linkAddress {
+                        if desk.notice?.id == notice.id { desk.copy(address, kind: .link) }
+                    } else if notice.findTerm != nil { desk.findMissingTarget(notice) }
                     else { desk.performEditorAction(notice) }
                 } label: {
                     Text(label).font(.system(size: 13, weight: .semibold))

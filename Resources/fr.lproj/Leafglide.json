@@ -43,7 +43,6 @@
   "Link target not found": "Cible du lien introuvable",
   "Link target “{0}” not found": "Cible du lien « {0} » introuvable",
   "Unsupported link": "Lien non pris en charge",
-  "Only local Markdown links are supported": "Seuls les liens Markdown locaux sont pris en charge",
   "Copy failed": "Échec de la copie",
   "Locate": "Localiser",
   "Choose the new location of “{0}”. Reading will resume in this tab once the file loads.": "Indiquez le nouvel emplacement de « {0} ». La lecture reprendra dans cet onglet après le chargement.",
@@ -522,5 +521,11 @@
   "Search again": "Relancer la recherche",
   "Current window": "Fenêtre actuelle",
   "Where should this folder open?": "Où ouvrir ce dossier ?",
-  "Remember my choice": "Mémoriser mon choix"
+  "Remember my choice": "Mémoriser mon choix",
+  "Remote file links can’t be opened directly": "Les liens vers des fichiers distants ne peuvent pas être ouverts directement",
+  "Link blocked for safety": "Lien bloqué par mesure de sécurité",
+  "Couldn’t open link": "Impossible d’ouvrir le lien",
+  "No app can open this link": "Aucune app ne peut ouvrir ce lien",
+  "Open this link in {0}?": "Ouvrir ce lien dans {0} ?",
+  "Allow {0}: links in this tab until the document changes": "Autoriser les liens {0}: dans cet onglet jusqu’à la modification du document"
 }

@@ -43,7 +43,6 @@
   "Link target not found": "Fant ikke lenkemålet",
   "Link target “{0}” not found": "Fant ikke lenkemålet «{0}»",
   "Unsupported link": "Lenken støttes ikke",
-  "Only local Markdown links are supported": "Bare lenker til lokale Markdown-filer støttes",
   "Copy failed": "Kopiering mislyktes",
   "Locate": "Finn fil",
   "Choose the new location of “{0}”. Reading will resume in this tab once the file loads.": "Velg den nye plasseringen til «{0}». Lesingen fortsetter i denne fanen når filen er lastet inn.",
@@ -522,5 +521,11 @@
   "Search again": "Søk på nytt",
   "Current window": "Gjeldende vindu",
   "Where should this folder open?": "Hvor vil du åpne denne mappen?",
-  "Remember my choice": "Husk valget mitt"
+  "Remember my choice": "Husk valget mitt",
+  "Remote file links can’t be opened directly": "Lenker til eksterne filer kan ikke åpnes direkte",
+  "Link blocked for safety": "Lenken er blokkert av sikkerhetshensyn",
+  "Couldn’t open link": "Kunne ikke åpne lenken",
+  "No app can open this link": "Ingen app kan åpne denne lenken",
+  "Open this link in {0}?": "Åpne denne lenken i {0}?",
+  "Allow {0}: links in this tab until the document changes": "Tillat {0}:-lenker i denne fanen til dokumentet endres"
 }

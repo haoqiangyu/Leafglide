@@ -43,7 +43,6 @@
   "Link target not found": "找不到連結指向的位置",
   "Link target “{0}” not found": "找不到連結目標「{0}」",
   "Unsupported link": "不支援此連結",
-  "Only local Markdown links are supported": "僅支援本機 Markdown 連結",
   "Copy failed": "無法複製",
   "Locate": "重新定位",
   "Choose the new location of “{0}”. Reading will resume in this tab once the file loads.": "選擇「{0}」的新位置。成功讀取後將在目前分頁繼續閱讀。",
@@ -522,5 +521,11 @@
   "Search again": "重新搜尋",
   "Current window": "目前視窗",
   "Where should this folder open?": "要在哪個視窗開啟此資料夾？",
-  "Remember my choice": "記住我的選擇"
+  "Remember my choice": "記住我的選擇",
+  "Remote file links can’t be opened directly": "無法直接打開遠端檔案連結",
+  "Link blocked for safety": "基於安全考量，已封鎖此連結",
+  "Couldn’t open link": "無法打開連結",
+  "No app can open this link": "沒有可打開此連結的 App",
+  "Open this link in {0}?": "允許使用「{0}」打開此連結嗎？",
+  "Allow {0}: links in this tab until the document changes": "在此標籤頁允許 {0}: 連結，直到文件變更"
 }

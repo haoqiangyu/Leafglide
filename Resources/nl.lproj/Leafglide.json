@@ -43,7 +43,6 @@
   "Link target not found": "Linkdoel niet gevonden",
   "Link target “{0}” not found": "Linkdoel ‘{0}’ niet gevonden",
   "Unsupported link": "Link niet ondersteund",
-  "Only local Markdown links are supported": "Alleen links naar lokale Markdown-bestanden worden ondersteund",
   "Copy failed": "Kopiëren mislukt",
   "Locate": "Zoek bestand",
   "Choose the new location of “{0}”. Reading will resume in this tab once the file loads.": "Kies de nieuwe locatie van ‘{0}’. Na het laden kun je in dit tabblad verder lezen.",
@@ -522,5 +521,11 @@
   "Search again": "Zoek opnieuw",
   "Current window": "Huidig venster",
   "Where should this folder open?": "Waar wil je deze map openen?",
-  "Remember my choice": "Mijn keuze onthouden"
+  "Remember my choice": "Mijn keuze onthouden",
+  "Remote file links can’t be opened directly": "Links naar externe bestanden kunnen niet rechtstreeks worden geopend",
+  "Link blocked for safety": "Link geblokkeerd om veiligheidsredenen",
+  "Couldn’t open link": "Kan link niet openen",
+  "No app can open this link": "Geen enkele app kan deze link openen",
+  "Open this link in {0}?": "Deze link openen in {0}?",
+  "Allow {0}: links in this tab until the document changes": "Sta {0}:-links toe op dit tabblad totdat het document verandert"
 }

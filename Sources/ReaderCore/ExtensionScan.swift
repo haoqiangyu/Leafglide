@@ -67,6 +67,9 @@ struct ExtensionScan {
                         candidate = true
                         keep = true
                     }
+                case 42 where i + 2 < end && bytes[i + 1] == 42 && bytes[i + 2] >= 128:
+                    keep = true
+                    candidate = true
                 case 94 where i > lines[row] && bytes[i - 1] == 91:
                     keep = true
                     candidate = true

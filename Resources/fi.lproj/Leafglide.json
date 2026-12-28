@@ -43,7 +43,6 @@
   "Link target not found": "Linkin kohdetta ei löytynyt",
   "Link target “{0}” not found": "Linkin kohdetta ”{0}” ei löytynyt",
   "Unsupported link": "Linkkiä ei tueta",
-  "Only local Markdown links are supported": "Vain paikallisia Markdown-linkkejä tuetaan",
   "Copy failed": "Kopiointi epäonnistui",
   "Locate": "Paikanna",
   "Choose the new location of “{0}”. Reading will resume in this tab once the file loads.": "Valitse tiedoston ”{0}” uusi sijainti. Lukeminen jatkuu tässä välilehdessä, kun tiedosto on ladattu.",
@@ -522,5 +521,11 @@
   "Search again": "Hae uudelleen",
   "Current window": "Nykyinen ikkuna",
   "Where should this folder open?": "Missä kansio avataan?",
-  "Remember my choice": "Muista valintani"
+  "Remember my choice": "Muista valintani",
+  "Remote file links can’t be opened directly": "Etätiedostojen linkkejä ei voi avata suoraan",
+  "Link blocked for safety": "Linkki estettiin turvallisuussyistä",
+  "Couldn’t open link": "Linkkiä ei voitu avata",
+  "No app can open this link": "Mikään sovellus ei voi avata tätä linkkiä",
+  "Open this link in {0}?": "Avataanko linkki sovelluksessa {0}?",
+  "Allow {0}: links in this tab until the document changes": "Salli {0}:-linkit tässä välilehdessä, kunnes dokumentti muuttuu"
 }

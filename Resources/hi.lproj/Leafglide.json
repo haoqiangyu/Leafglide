@@ -43,7 +43,6 @@
   "Link target not found": "लिंक का लक्ष्य नहीं मिला",
   "Link target “{0}” not found": "लिंक का लक्ष्य “{0}” नहीं मिला",
   "Unsupported link": "असमर्थित लिंक",
-  "Only local Markdown links are supported": "केवल स्थानीय Markdown लिंक समर्थित हैं",
   "Copy failed": "कॉपी नहीं हुआ",
   "Locate": "ढूँढें",
   "Choose the new location of “{0}”. Reading will resume in this tab once the file loads.": "“{0}” का नया स्थान चुनें। फ़ाइल लोड होने पर इसी टैब में पढ़ना जारी रख सकेंगे।",
@@ -522,5 +521,11 @@
   "Search again": "फिर से खोजें",
   "Current window": "वर्तमान विंडो",
   "Where should this folder open?": "यह फ़ोल्डर कहाँ खोलें?",
-  "Remember my choice": "मेरी पसंद याद रखें"
+  "Remember my choice": "मेरी पसंद याद रखें",
+  "Remote file links can’t be opened directly": "दूरस्थ फ़ाइलों के लिंक सीधे नहीं खोले जा सकते",
+  "Link blocked for safety": "सुरक्षा के लिए लिंक ब्लॉक किया गया",
+  "Couldn’t open link": "लिंक नहीं खोला जा सका",
+  "No app can open this link": "इस लिंक को खोलने के लिए कोई ऐप नहीं है",
+  "Open this link in {0}?": "यह लिंक {0} में खोलें?",
+  "Allow {0}: links in this tab until the document changes": "दस्तावेज़ बदलने तक इस टैब में {0}: लिंक की अनुमति दें"
 }

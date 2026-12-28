@@ -36,7 +36,7 @@ Open het bestand met `⇧⌘E` in je editor. Zodra je het bewaart, laadt Leafgli
 
 Druk op `⌘,` en kies **Algemeen → Taal** om de taal te wijzigen. Je vindt de handleiding via **Help → Gebruikershandleiding**.
 
-> **[v1.1.1](https://github.com/haoqiangyu/Leafglide/releases/tag/v1.1.1)** De app laadt grote UTF-8-bestanden zo nodig in delen. Documenten met zeer veel regels of diepe nesting kunnen de verwerkingslimieten overschrijden. Snelle weergave laadt grote bestanden in delen, schat de scrolpositie en toont de bron van formules en diagrammen. De opmaak van tabellen en codeblokken kan op de grens tussen delen afwijken.
+> **[v1.1.2](https://github.com/haoqiangyu/Leafglide/releases/tag/v1.1.2)** De app laadt grote UTF-8-bestanden zo nodig in delen. Documenten met zeer veel regels of diepe nesting kunnen de verwerkingslimieten overschrijden. Snelle weergave laadt grote bestanden in delen, schat de scrolpositie en toont de bron van formules en diagrammen. De opmaak van tabellen en codeblokken kan op de grens tussen delen afwijken.
 
 ## Homebrew · Bijwerken
 

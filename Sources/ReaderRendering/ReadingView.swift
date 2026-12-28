@@ -104,6 +104,7 @@ public final class ReaderScroller: NSScrollView {
     public var documentView: NSView? { surface?.documentView }
 
     let page = Page()
+    var linkHover: LinkHover?
     var doc: Snapshot!
     public private(set) var coordinates: ReadingCoordinates?
     var model = Layout()
@@ -248,6 +249,7 @@ public final class ReaderScroller: NSScrollView {
     }
     private var tableOffsets = [Int: TableOffset]()
     func didPan(_ block: Int, x: CGFloat, width: CGFloat) {
+        linkHover?.dismiss()
         defer { horizontal[block] = x }
         guard let doc, doc.blocks.indices.contains(block), case .table(let grid) = doc.blocks[block].kind else {
             return
@@ -313,6 +315,7 @@ public final class ReaderScroller: NSScrollView {
         }
     }
     public var onLink: ((String) -> Void)?
+    public var onRevealLink: ((URL, String) -> Void)?
     public var onLinkInTab: ((URL, String?) -> Void)?
     func openInTab(_ url: URL, path: String) {
         // The gesture has completed. Allow the tab controller to save the
@@ -322,8 +325,7 @@ public final class ReaderScroller: NSScrollView {
     }
     func tabDestination(_ path: String) -> URL? {
         guard onLinkInTab != nil, let doc, !model.source,
-            let url = Paths.resolve(path, relativeTo: doc.source.url), url.isFileURL,
-            url == doc.source.url || Paths.extensions.contains(url.pathExtension.lowercased())
+            case .document(let url) = Paths.linkDestination(path, relativeTo: doc.source.url)
         else { return nil }
         return url
     }
@@ -359,6 +361,7 @@ public final class ReaderScroller: NSScrollView {
     // gesture. Moving down also counts, even when still following the end.
     public private(set) var navigationVersion: UInt = 0
     func navigated(leaveEnd: Bool = true) {
+        linkHover?.dismiss()
         clearSourceRow()
         navigationVersion &+= 1
         if leaveEnd { onBrowse?() }
@@ -532,6 +535,7 @@ public final class ReaderScroller: NSScrollView {
     // particularly when the final section is shorter than the window.
     private var destination: (anchor: Anchor, block: Int, index: Int, top: CGFloat)?
     public func closeDocument() {
+        linkHover?.dismiss()
         clearSourceRow()
         invalidatePointer()
         if RunView.poolSuspended { RunView.purge() }
@@ -566,6 +570,7 @@ public final class ReaderScroller: NSScrollView {
     public func takeFocus() { window?.makeFirstResponder(page) }
     fileprivate func resize(to newSize: NSSize, apply: () -> Void) {
         let old = frame.size
+        if newSize != old { linkHover?.dismiss() }
         // A status bar or find field can take the last line out of view.
         // Remember only an endpoint that the reader can actually see.
         let edge = !rebuilding && old.width == newSize.width && newSize.height > 0 && newSize.height < old.height
@@ -905,7 +910,10 @@ public final class ReaderScroller: NSScrollView {
         }
         rebuild(old)
     }
-    @objc func scrolled() { fillViewport(margin: 96) }
+    @objc func scrolled() {
+        linkHover?.dismiss()
+        fillViewport(margin: 96)
+    }
 
     private func fillViewport(margin: CGFloat, target: Int? = nil) {
         guard !waitingForSize, !rebuilding, doc != nil, !model.pieces.isEmpty, viewport.width > 0,

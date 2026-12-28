@@ -43,7 +43,6 @@
   "Link target not found": "Tujuan tautan tidak ditemukan",
   "Link target “{0}” not found": "Tujuan tautan “{0}” tidak ditemukan",
   "Unsupported link": "Tautan tidak didukung",
-  "Only local Markdown links are supported": "Hanya tautan Markdown lokal yang didukung",
   "Copy failed": "Penyalinan gagal",
   "Locate": "Temukan file",
   "Choose the new location of “{0}”. Reading will resume in this tab once the file loads.": "Pilih lokasi baru “{0}”. Setelah file dimuat, Anda bisa melanjutkan membaca di tab ini.",
@@ -522,5 +521,11 @@
   "Search again": "Cari lagi",
   "Current window": "Jendela saat ini",
   "Where should this folder open?": "Di mana folder ini akan dibuka?",
-  "Remember my choice": "Ingat pilihan saya"
+  "Remember my choice": "Ingat pilihan saya",
+  "Remote file links can’t be opened directly": "Tautan ke file jarak jauh tidak dapat dibuka langsung",
+  "Link blocked for safety": "Tautan diblokir demi keamanan",
+  "Couldn’t open link": "Tidak dapat membuka tautan",
+  "No app can open this link": "Tidak ada aplikasi yang dapat membuka tautan ini",
+  "Open this link in {0}?": "Buka tautan ini di {0}?",
+  "Allow {0}: links in this tab until the document changes": "Izinkan tautan {0}: di tab ini sampai dokumen berubah"
 }

@@ -212,6 +212,12 @@ Links in project documentation can lead straight to an API entry or table cell. 
 
 To read a reference alongside your original document, **⌘-click** a link within the document or to another local Markdown file. The destination opens in a new tab on the right. Press **⌘W** to return to your selection and search results. Web links still open in your browser.
 
+Local links can use relative paths, absolute paths or `file:///…` URLs. Click a Markdown link to read the document in Leafglide. Click a link to any other local file or folder to select it in Finder.
+
+Hover over a link for half a second to see its label and destination. Email, phone and text links use your default apps. Review the app and address before opening other apps or connecting to servers. If you allow links in this tab, that choice applies to the same scheme and app until the document changes. Server links such as SMB and FTP always ask. Press Esc to cancel.
+
+If a link fails to open, copy the original address from the message. Remote `file://server/path` links, scripts and embedded data can only be copied.
+
 Right-click a link and choose **Copy Link Text** for its visible label or **Copy Link Address** to keep the relative path and fragment.
 
 Switch to source view to find or copy HTML comments. Comments in code examples remain visible in the text view.

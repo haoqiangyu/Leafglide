@@ -93,7 +93,8 @@ extension RenderingTests {
                     clicked = ""
                     run.activate(at: point)
                     XCTAssertEqual(clicked, path)
-                    XCTAssertEqual(run.view(run, stringForToolTip: region.tag, point: point, userData: nil), path)
+                    let tip = run.view(run, stringForToolTip: region.tag, point: point, userData: nil)
+                    XCTAssertEqual(tip, doc.copy(span.range) + "\n→ " + path)
                 }
                 let gap = (run.string as NSString).range(of: "·")
                 let rect = run.rect(at: run.range.location + gap.location)
@@ -171,7 +172,7 @@ extension RenderingTests {
         XCTAssertEqual(Set(run.linkRegions.map(\.span)), Set(0..<34))
         for region in run.linkRegions {
             XCTAssertEqual(
-                run.view(run, stringForToolTip: region.tag, point: region.rect.origin, userData: nil), "a.md")
+                run.view(run, stringForToolTip: region.tag, point: region.rect.origin, userData: nil), "visit\n→ a.md")
         }
         XCTAssertEqual(run.accessibilityCustomActions()?.count, 34)
     }

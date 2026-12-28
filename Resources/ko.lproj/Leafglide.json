@@ -43,7 +43,6 @@
   "Link target not found": "링크 대상을 찾을 수 없음",
   "Link target “{0}” not found": "링크 대상 ‘{0}’을 찾을 수 없음",
   "Unsupported link": "지원하지 않는 링크",
-  "Only local Markdown links are supported": "로컬 Markdown 링크만 지원합니다.",
   "Copy failed": "복사 실패",
   "Locate": "위치 찾기",
   "Choose the new location of “{0}”. Reading will resume in this tab once the file loads.": "‘{0}’의 새 위치를 선택하세요. 파일을 불러오면 이 탭에서 읽기를 이어갑니다.",
@@ -522,5 +521,11 @@
   "Search again": "다시 검색",
   "Current window": "현재 윈도우",
   "Where should this folder open?": "이 폴더를 어디에서 열까요?",
-  "Remember my choice": "내 선택 기억하기"
+  "Remember my choice": "내 선택 기억하기",
+  "Remote file links can’t be opened directly": "원격 파일 링크는 직접 열 수 없습니다",
+  "Link blocked for safety": "보안을 위해 링크가 차단되었습니다",
+  "Couldn’t open link": "링크를 열 수 없습니다",
+  "No app can open this link": "이 링크를 열 수 있는 앱이 없습니다",
+  "Open this link in {0}?": "{0}에서 이 링크를 여시겠습니까?",
+  "Allow {0}: links in this tab until the document changes": "문서가 변경될 때까지 이 탭에서 {0}: 링크 허용"
 }

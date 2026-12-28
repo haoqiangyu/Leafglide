@@ -36,7 +36,7 @@ Avaa ulkoinen editori painamalla `⇧⌘E`. Kun tallennat, Leafglide lataa dokum
 
 Paina `⌘,` ja valitse **Yleiset → Kieli**. Avaa valitun kielen opas kohdasta **Ohje → Käyttöopas**.
 
-> **[v1.1.1](https://github.com/haoqiangyu/Leafglide/releases/tag/v1.1.1)** Appi lataa suuret UTF-8-tiedostot osissa tarpeen mukaan. Myös rivimäärälle ja sisäkkäisten rakenteiden syvyydelle on rajat. Pikakatselu lataa suuria tiedostoja tarpeen mukaan ja arvioi vierityskohdan. Taulukoiden ja koodin asettelu voi vaihdella osien rajakohdissa. Kaavat ja kaaviot näkyvät lähdekoodina.
+> **[v1.1.2](https://github.com/haoqiangyu/Leafglide/releases/tag/v1.1.2)** Appi lataa suuret UTF-8-tiedostot osissa tarpeen mukaan. Myös rivimäärälle ja sisäkkäisten rakenteiden syvyydelle on rajat. Pikakatselu lataa suuria tiedostoja tarpeen mukaan ja arvioi vierityskohdan. Taulukoiden ja koodin asettelu voi vaihdella osien rajakohdissa. Kaavat ja kaaviot näkyvät lähdekoodina.
 
 ## Homebrew · Päivitys
 

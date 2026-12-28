@@ -36,7 +36,7 @@ Wechsle mit `⌘/` zwischen Leseansicht und Quelltext. Lies Fußnoten, Formeln u
 
 Drücke `⌘,` und wähle **Allgemein → Sprache**, um die Sprache zu ändern. Die Anleitung findest du unter **Hilfe → Benutzerhandbuch**.
 
-> **[v1.1.1](https://github.com/haoqiangyu/Leafglide/releases/tag/v1.1.1)** Die App lädt große UTF-8-Dateien bei Bedarf abschnittsweise. Sehr viele Zeilen oder tiefe Verschachtelungen können die Verarbeitung begrenzen. Die Übersicht lädt große Dateien abschnittsweise und schätzt die Scrollposition. Formeln und Diagramme erscheinen als Quelltext. Die Darstellung von Tabellen und Codeblöcken kann an Abschnittsgrenzen abweichen.
+> **[v1.1.2](https://github.com/haoqiangyu/Leafglide/releases/tag/v1.1.2)** Die App lädt große UTF-8-Dateien bei Bedarf abschnittsweise. Sehr viele Zeilen oder tiefe Verschachtelungen können die Verarbeitung begrenzen. Die Übersicht lädt große Dateien abschnittsweise und schätzt die Scrollposition. Formeln und Diagramme erscheinen als Quelltext. Die Darstellung von Tabellen und Codeblöcken kann an Abschnittsgrenzen abweichen.
 
 ## Homebrew · Aktualisieren
 

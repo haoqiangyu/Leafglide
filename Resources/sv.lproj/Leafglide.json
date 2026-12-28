@@ -43,7 +43,6 @@
   "Link target not found": "Länkmålet hittades inte",
   "Link target “{0}” not found": "Länkmålet ”{0}” hittades inte",
   "Unsupported link": "Länken stöds inte",
-  "Only local Markdown links are supported": "Endast lokala Markdown-länkar stöds",
   "Copy failed": "Kunde inte kopiera",
   "Locate": "Leta upp",
   "Choose the new location of “{0}”. Reading will resume in this tab once the file loads.": "Välj den nya platsen för ”{0}”. Läsningen fortsätter i den här fliken när filen har lästs in.",
@@ -522,5 +521,11 @@
   "Search again": "Sök igen",
   "Current window": "Aktuellt fönster",
   "Where should this folder open?": "Var vill du öppna den här mappen?",
-  "Remember my choice": "Kom ihåg mitt val"
+  "Remember my choice": "Kom ihåg mitt val",
+  "Remote file links can’t be opened directly": "Länkar till fjärrfiler kan inte öppnas direkt",
+  "Link blocked for safety": "Länken blockerades av säkerhetsskäl",
+  "Couldn’t open link": "Kunde inte öppna länken",
+  "No app can open this link": "Ingen app kan öppna den här länken",
+  "Open this link in {0}?": "Öppna länken i {0}?",
+  "Allow {0}: links in this tab until the document changes": "Tillåt {0}:-länkar i den här fliken tills dokumentet ändras"
 }

@@ -43,7 +43,6 @@
   "Link target not found": "リンク先が見つかりません",
   "Link target “{0}” not found": "リンク先「{0}」が見つかりません",
   "Unsupported link": "このリンクには対応していません",
-  "Only local Markdown links are supported": "ローカルのMarkdownへのリンクのみ対応しています",
   "Copy failed": "コピーできませんでした",
   "Locate": "場所を指定",
   "Choose the new location of “{0}”. Reading will resume in this tab once the file loads.": "「{0}」の移動先を選択してください。読み込み後、このタブで閲覧を再開します。",
@@ -522,5 +521,11 @@
   "Search again": "再検索",
   "Current window": "現在のウインドウ",
   "Where should this folder open?": "このフォルダをどこで開きますか？",
-  "Remember my choice": "選択を記憶する"
+  "Remember my choice": "選択を記憶する",
+  "Remote file links can’t be opened directly": "リモートファイルへのリンクは直接開けません",
+  "Link blocked for safety": "安全のためリンクをブロックしました",
+  "Couldn’t open link": "リンクを開けませんでした",
+  "No app can open this link": "このリンクを開けるアプリがありません",
+  "Open this link in {0}?": "このリンクを「{0}」で開きますか？",
+  "Allow {0}: links in this tab until the document changes": "書類が変更されるまでこのタブで {0}: リンクを許可"
 }

@@ -43,7 +43,6 @@
   "Link target not found": "ربط کی منزل نہیں ملی",
   "Link target “{0}” not found": "ربط کی منزل ”{0}“ نہیں ملی",
   "Unsupported link": "یہ ربط نہیں کھولا جا سکتا",
-  "Only local Markdown links are supported": "صرف مقامی Markdown روابط کی معاونت ہے",
   "Copy failed": "نقل نہیں ہو سکی",
   "Locate": "مقام بتائیں",
   "Choose the new location of “{0}”. Reading will resume in this tab once the file loads.": "”{0}“ کا نیا مقام چنیں۔ فائل لوڈ ہونے پر اسی ٹیب میں مطالعہ جاری رہے گا۔",
@@ -522,5 +521,11 @@
   "Search again": "دوبارہ تلاش کریں",
   "Current window": "موجودہ ونڈو",
   "Where should this folder open?": "یہ فولڈر کہاں کھولا جائے؟",
-  "Remember my choice": "میرا انتخاب یاد رکھیں"
+  "Remember my choice": "میرا انتخاب یاد رکھیں",
+  "Remote file links can’t be opened directly": "دور دراز فائلوں کے لنکس براہ راست نہیں کھولے جا سکتے",
+  "Link blocked for safety": "حفاظت کے لیے لنک بلاک کر دیا گیا",
+  "Couldn’t open link": "لنک نہیں کھل سکا",
+  "No app can open this link": "کوئی ایپ یہ لنک نہیں کھول سکتی",
+  "Open this link in {0}?": "یہ لنک {0} میں کھولیں؟",
+  "Allow {0}: links in this tab until the document changes": "دستاویز بدلنے تک اس ٹیب میں {0}: لنکس کی اجازت دیں"
 }

@@ -43,7 +43,6 @@
   "Link target not found": "লিঙ্কের গন্তব্য পাওয়া যায়নি",
   "Link target “{0}” not found": "লিঙ্কের গন্তব্য “{0}” পাওয়া যায়নি",
   "Unsupported link": "লিঙ্ক সমর্থিত নয়",
-  "Only local Markdown links are supported": "শুধু স্থানীয় Markdown লিঙ্ক সমর্থিত",
   "Copy failed": "কপি ব্যর্থ",
   "Locate": "অবস্থান খুঁজুন",
   "Choose the new location of “{0}”. Reading will resume in this tab once the file loads.": "“{0}”-এর নতুন অবস্থান বেছে নিন। ফাইল লোড হলে এই ট্যাবেই পড়া চলবে।",
@@ -522,5 +521,11 @@
   "Search again": "আবার খুঁজুন",
   "Current window": "বর্তমান উইন্ডো",
   "Where should this folder open?": "এই ফোল্ডারটি কোথায় খুলবেন?",
-  "Remember my choice": "আমার পছন্দ মনে রাখুন"
+  "Remember my choice": "আমার পছন্দ মনে রাখুন",
+  "Remote file links can’t be opened directly": "দূরবর্তী ফাইলের লিঙ্ক সরাসরি খোলা যায় না",
+  "Link blocked for safety": "নিরাপত্তার জন্য লিঙ্কটি ব্লক করা হয়েছে",
+  "Couldn’t open link": "লিঙ্ক খোলা যায়নি",
+  "No app can open this link": "এই লিঙ্কটি খোলার মতো কোনো অ্যাপ নেই",
+  "Open this link in {0}?": "{0} দিয়ে এই লিঙ্কটি খুলবেন?",
+  "Allow {0}: links in this tab until the document changes": "নথি পরিবর্তন না হওয়া পর্যন্ত এই ট্যাবে {0}: লিঙ্কের অনুমতি দিন"
 }

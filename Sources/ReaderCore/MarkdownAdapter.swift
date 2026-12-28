@@ -595,7 +595,7 @@ final class Builder {
     }
 
     static let urlPattern = try! NSRegularExpression(
-        pattern: #"(?i)(?:https?://|www\.)[^\s<>]+(?<![.,;!?。，；）)])|(?<![\w.+-])[\w.+-]{1,64}@[\w-]+\.[a-z]+"#)
+        pattern: #"(?i)(?:(?<![a-z0-9+.-])(?:[a-z][a-z0-9+.-]{0,62}://|(?:mailto|tel|sms):)|www\.)[^\s<>]+(?<![.,;!?。，；）)])|(?<![\w.+-])[\w.+-]{1,64}@[\w-]+\.[a-z]+"#)
     func literal(_ s: String) {
         let start = count
         add(s)
@@ -607,7 +607,7 @@ final class Builder {
         else { return }
         for m in Self.urlPattern.matches(in: s, range: NSRange(location: 0, length: count - start)) {
             let url = (s as NSString).substring(with: m.range)
-            let dest = url.hasPrefix("www.") ? "https://" + url : url.contains("://") ? url : "mailto:" + url
+            let dest = url.prefix(4).lowercased() == "www." ? "https://" + url : url.contains(":") ? url : "mailto:" + url
             spans.append(
                 Span(
                     range: NSRange(location: start + m.range.location, length: m.range.length), style: .link(dest)
@@ -639,6 +639,8 @@ final class Builder {
                 add("ƒ", .math(tex))
                 if block { displayFormula = tex }
                 objects.append((NSRange(location: start, length: count - start), tex))
+            case .quote(let quote):
+                add(quote)
             case .note(let key, let definition):
                 if let n = protected.notes[key], !inLink, !hasHTMLLink {
                     let name = definition ? "fn-\(n)" : "ref-\(n)"

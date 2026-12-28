@@ -43,7 +43,6 @@
   "Link target not found": "Destino do link não encontrado",
   "Link target “{0}” not found": "Destino do link “{0}” não encontrado",
   "Unsupported link": "Link incompatível",
-  "Only local Markdown links are supported": "Só há suporte a links Markdown locais",
   "Copy failed": "Falha ao copiar",
   "Locate": "Localizar",
   "Choose the new location of “{0}”. Reading will resume in this tab once the file loads.": "Escolha o novo local de “{0}”. A leitura será retomada nesta aba após o carregamento.",
@@ -522,5 +521,11 @@
   "Search again": "Buscar novamente",
   "Current window": "Janela atual",
   "Where should this folder open?": "Onde deseja abrir esta pasta?",
-  "Remember my choice": "Lembrar minha escolha"
+  "Remember my choice": "Lembrar minha escolha",
+  "Remote file links can’t be opened directly": "Não é possível abrir diretamente links para arquivos remotos",
+  "Link blocked for safety": "Link bloqueado por segurança",
+  "Couldn’t open link": "Não foi possível abrir o link",
+  "No app can open this link": "Nenhum app pode abrir este link",
+  "Open this link in {0}?": "Abrir este link em {0}?",
+  "Allow {0}: links in this tab until the document changes": "Permitir links {0}: nesta aba até o documento mudar"
 }
