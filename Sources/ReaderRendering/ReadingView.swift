@@ -315,6 +315,8 @@ public final class ReaderScroller: NSScrollView {
         }
     }
     public var onLink: ((String) -> Void)?
+    public var allowsOpenWith: ((URL) -> Bool)?
+    public var onChooseApplication: ((URL, String) -> Void)?
     public var onRevealLink: ((URL, String) -> Void)?
     public var onLinkInTab: ((URL, String?) -> Void)?
     func openInTab(_ url: URL, path: String) {
@@ -387,7 +389,7 @@ public final class ReaderScroller: NSScrollView {
     public var onShowFormula: ((Int) -> Void)?
     public var onRemote: (() -> Void)?
     public var onRevealImage: ((URL) -> Void)?
-    public var onGrant: (() -> Void)?
+    public var onGrant: ((URL) -> Void)?
     public var onImage: ((ImagePreview) -> Void)?
     public var onRendered: ((Bool) -> Void)?
     public var visibleAnchor: Anchor? { capture() }

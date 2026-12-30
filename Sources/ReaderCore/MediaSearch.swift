@@ -18,8 +18,7 @@ extension ReadingCoordinates {
         let objects = document.objects
         let fallbacks = document.imageFallbacks
         guard !query.isEmpty, !cancelled() else { return [] }
-        if source || (fallbacks.isEmpty && (objects.isEmpty || query.utf8.allSatisfy({ (48...57).contains($0) })))
-        {
+        if source || (fallbacks.isEmpty && objects.isEmpty) {
             return Search.matches(
                 in: text, query: query, exactCase: exactCase, first: first, cancelled: cancelled)
         }
@@ -46,6 +45,22 @@ extension ReadingCoordinates {
         }
         var replacements = [Replacement]()
         var buffer = [UInt16]()
+        // A matching node or TeX expression highlights the whole object once.
+        // Merge in reading order without expanding the transcript or exposing
+        // source offsets to the layout engine.
+        var payload = 0
+        func includeObjects(before limit: Int) {
+            while payload < objects.count && objects[payload].0.location < limit {
+                if cancelled() { return }
+                let (range, content) = objects[payload]
+                payload += 1
+                guard range.location >= lastEnd,
+                    content.range(of: query, options: exactCase ? [] : .caseInsensitive) != nil else { continue }
+                if results.isEmpty { first?(range) }
+                results.append(range, scratch: &scratch)
+                lastEnd = NSMaxRange(range)
+            }
+        }
         while start < text.length {
             if cancelled() { return [] }
             // A no-alt image is a boundary. Scanning up to it instead of
@@ -164,6 +179,7 @@ extension ReadingCoordinates {
                 let lower = position(hit.location, trailing: false)
                 let upper = position(NSMaxRange(hit), trailing: true)
                 // Multiple letters in a single label identify one atomic object.
+                includeObjects(before: lower)
                 guard lower >= lastEnd else { continue }
                 let range = NSRange(location: lower, length: upper - lower)
                 if results.isEmpty { first?(range) }
@@ -174,6 +190,7 @@ extension ReadingCoordinates {
             // atomic label was already highlighted. Resume inside that label
             // in projected coordinates, without re-emitting previous hits.
             start = position(resume, trailing: false)
+            includeObjects(before: start)
             object = base + i
             skip = i < replacements.count ? max(0, resume - replacements[i].projected.location) : 0
         }

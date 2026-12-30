@@ -937,26 +937,8 @@ final class Tile: Flipped {
 
     private func message(_ text: String, starts: [Int] = []) -> NSTextView {
         let width = max(1, frame.width - 24 - (starts.isEmpty ? 0 : 22))
-        let label = NSTextView(usingTextLayoutManager: true)
-        label.isRichText = false
-        label.isEditable = false
-        label.isSelectable = true
-        label.enabledTextCheckingTypes = 0
-        label.drawsBackground = false
-        label.textContainerInset = NSSize(width: 0, height: 4)
-        label.textContainer?.lineFragmentPadding = 0
-        label.isVerticallyResizable = false
-        label.setFrameSize(NSSize(width: width, height: 30))
-        label.textContainer?.size = NSSize(width: width, height: .greatestFiniteMagnitude)
-        label.font = reader?.style.mono
-        label.textColor = reader?.style.ink
-        label.string = text
-        if let manager = label.textLayoutManager {
-            manager.ensureLayout(for: manager.documentRange)
-            let height = ceil(manager.usageBoundsForTextContainer.height) + 8
-            label.setFrameSize(NSSize(width: width, height: max(30, height)))
-        }
-        return label
+        return NoticeText.make(text, font: reader!.style.mono, color: reader!.style.ink, width: width,
+                               minimum: 30, inset: 4)
     }
     // Reuse the same downsample while a window moves a few points. Round
     // up only for decoding. The button still fits the exact available width.
@@ -967,8 +949,9 @@ final class Tile: Flipped {
         let s = owner.style
         let url = value.utf8.count <= 16384 ? Paths.resolve(value, relativeTo: owner.doc.source.url) : nil
         // Do not display query strings or credentials for external resources.
-        let name = url?.isFileURL == true ? url?.lastPathComponent : url?.host
-        let label = name.map { String($0.unicodeScalars.prefix(240)).components(separatedBy: .controlCharacters).joined() }
+        let label = url.flatMap { url in
+            url.isFileURL ? Paths.linkPreview(url.path, limit: 1024) : url.host.map { Paths.linkPreview($0) }
+        }
         let source = ReadingAction(s.label("查看源码", "View source")) { [weak self] in
             guard let self else { return }
             self.reader?.onShowSource?(self.piece.block)
@@ -976,17 +959,28 @@ final class Tile: Flipped {
         let retry = ReadingAction(s.label("重试", "Retry")) { [weak self] in
             self?.media(value, diagram: false, retry: true, slot: index, imageWidth: imageWidth)
         }
+        func reveal(_ url: URL) -> ReadingAction {
+            ReadingAction(s.label("在访达中显示", "Show in Finder")) { [weak self] in
+                self?.reader?.onRevealImage?(url)
+            }
+        }
         let actions: [ReadingAction]
         switch issue {
         case .remoteOff:
             actions = [ReadingAction(s.label("加载本篇外链图片", "Load remote images")) { [weak self] in self?.reader?.onRemote?() }]
         case .local(.permission):
-            actions = [ReadingAction(s.label("允许访问文件夹…", "Allow folder access…")) { [weak self] in self?.reader?.onGrant?() }, retry]
+            if let url, url.isFileURL {
+                let grant = ReadingAction(s.label("允许访问文件夹…", "Allow folder access…")) { [weak self] in
+                    self?.reader?.onGrant?(url)
+                }
+                let copy = ReadingAction(s.label("复制路径", "Copy path")) { [weak self] in
+                    self?.reader?.copyString(url.path, as: .path)
+                }
+                actions = [grant, reveal(url), copy, retry]
+            } else { actions = [source, retry] }
         case .local(.unsupported):
             if let url, url.isFileURL, url.pathExtension.lowercased() == "svg" {
-                actions = [source, ReadingAction(s.label("在访达中显示", "Show in Finder")) { [weak self] in
-                    self?.reader?.onRevealImage?(url)
-                }]
+                actions = [source, reveal(url)]
             } else { actions = [source] }
         case .invalid: actions = [source]
         default: actions = [source, retry]
@@ -1030,6 +1024,7 @@ final class Tile: Flipped {
                 let available = min(self.frame.width, imageWidth.map { CGFloat($0) } ?? self.frame.width)
                 let scale = min(1, available / image.size.width, 720 / image.size.height)
                 b.setFrameSize(NSSize(width: image.size.width * scale, height: image.size.height * scale))
+                b.toolTip = s.label("放大图片", "Zoom image")
                 b.setAccessibilityLabel(
                     diagram ? "Mermaid " + String(value.prefix(100)) : s.label("放大图片", "Zoom image"))
                 if !diagram { self.placePicture(b, image: image, reader: reader) }

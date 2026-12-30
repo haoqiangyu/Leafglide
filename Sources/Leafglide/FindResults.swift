@@ -278,7 +278,7 @@ final class FindResultTable: NSTableView, NSTableViewDataSource, NSTableViewDele
         cell.identifier = reuse
         if let stream = desk.stream {
             cell.configureStream(stream, index: index, version: version, desk: desk)
-        } else if let excerpt = desk.reader.coordinates?.excerpt(for: desk.hits[index], language: language) {
+        } else if let excerpt = desk.reader.coordinates?.excerpt(for: desk.hits[index], language: language, query: desk.query, exactCase: desk.exact) {
             cell.configure(excerpt, index: index, version: version, desk: desk)
         } else { return nil }
         return cell

@@ -27,11 +27,11 @@ Select a Markdown file in Finder and press **Space** to preview it. To search a 
 [Read the notes in the screenshot (Chinese)](山间观星笔记.md)
 
 - **Navigate long documents.** Jump to a heading and press `⌘[` to return. Each tab remembers your place so you can pick up where you left off. Drag a tab to another window to move it there.
-- **Preview links.** Hover for half a second to see the link text and destination. Click to read a local Markdown file in Leafglide or select another file or folder in Finder.
+- **Preview links.** Hover for half a second to see the link text and destination. Click a Markdown link to read it in Leafglide. Open PDFs and images in their default apps or right-click to choose another app.
 - **Check the source.** Press `⌘/` to switch between Markdown and the rendered page. Read highlighted code, footnotes, equations and Mermaid diagrams. Copy individual cells or entire tables.
 - **Edit alongside the reader.** Leafglide opens files read-only. Press `⇧⌘E` to edit in your preferred app. When you save, Leafglide reloads the file and tries to return to the same passage.
 
-> **Large files.** Leafglide loads UTF-8 files larger than 32 MiB in sections. You can search the whole document, browse its outline and copy all its text. Scroll positions are approximate. Quick Look shows equations and diagrams as source.
+> **Large files.** Leafglide loads UTF-8 files larger than 32 MiB in sections. You can search the whole document, browse its outline and copy all its text. Scroll positions are approximate. Quick Look renders equations and diagrams and falls back to source on failure or when over budget.
 
 ## Upgrade or migrate
 

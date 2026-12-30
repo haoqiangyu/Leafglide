@@ -29,6 +29,11 @@ struct Options: Codable, Equatable {
     }
     var theme = 0, language = 0
     var font = ""
+    private var folderTextFiles: Bool?
+    var includeTXT: Bool {
+        get { folderTextFiles ?? false }
+        set { folderTextFiles = newValue }
+    }
     var wrap = false, preserve = false, hidden = false, remote = false
 }
 // Keep bookmarks in the recent list and open sessions only. The reading
@@ -530,6 +535,7 @@ final class Tab: Identifiable {
     var displayedRevision: UUID? {
         didSet { if oldValue != displayedRevision { linkApprovals.removeAll() } }
     }
+    var recentChanges: (url: URL, digest: Data, changes: RevisionChanges)?
     var displayedDigest: Data?
     var hasDisplayed: Bool { displayedRevision != nil }
     var resumeOnAccess = false

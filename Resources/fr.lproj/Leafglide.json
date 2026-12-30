@@ -161,7 +161,6 @@
   "Navigation history…": "Historique de navigation…",
   "Close": "Fermer",
   "Reading latest version…": "Lecture de la dernière version…",
-  "Updated. Selection kept.": "Mis à jour. Sélection conservée.",
   "Clear the selection to refresh automatically": "Désélectionnez le texte pour actualiser automatiquement",
   "Show selection": "Voir la sélection",
   "Showing the last readable version": "Dernière version lisible affichée",
@@ -366,6 +365,8 @@
   "Next tab": "Onglet suivant",
   "Previous tab": "Onglet précédent",
   "Help": "Aide",
+  "Allow and retry": "Autoriser et réessayer",
+  "To load “{0}”, allow access to this folder.": "Pour charger « {0} », autorisez l’accès à ce dossier.",
   "Select the folder containing linked documents or images.": "Sélectionnez le dossier contenant les documents ou images liés.",
   "Table header · Row 1": "En-tête du tableau · Ligne 1",
   "Table · Row {0}": "Tableau · Ligne {0}",
@@ -527,5 +528,9 @@
   "Couldn’t open link": "Impossible d’ouvrir le lien",
   "No app can open this link": "Aucune app ne peut ouvrir ce lien",
   "Open this link in {0}?": "Ouvrir ce lien dans {0} ?",
-  "Allow {0}: links in this tab until the document changes": "Autoriser les liens {0}: dans cet onglet jusqu’à la modification du document"
+  "Allow {0}: links in this tab until the document changes": "Autoriser les liens {0}: dans cet onglet jusqu’à la modification du document",
+  "Show and search TXT files in folders": "Afficher et rechercher les fichiers TXT dans les dossiers",
+  "Downsampled preview": "Aperçu en résolution réduite",
+  "Open With…": "Ouvrir avec…",
+  "Showing the previous version. Clear the selection to refresh.": "Version précédente affichée. Désélectionnez le texte pour actualiser."
 }

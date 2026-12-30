@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 import ReaderCore
 import XCTest
 
@@ -150,6 +150,51 @@ extension RenderingTests {
         XCTAssertNil(reason(url))
         try fm.setAttributes([.posixPermissions: 0], ofItemAtPath: url.path)
         if getuid() != 0 { XCTAssertEqual(reason(url), .permission) }
+    }
+
+    @MainActor func testImageGrantTargetsResolvedPictureAndPathIsSelectable() async throws {
+        guard getuid() != 0 else { throw XCTSkip("Root can read mode 000 files") }
+        let fm = FileManager.default
+        let root = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        let image = root.appendingPathComponent("图 标/app_icon.png")
+        let document = root.appendingPathComponent("notes/report.md")
+        try fm.createDirectory(at: image.deletingLastPathComponent(), withIntermediateDirectories: true)
+        defer { try? fm.removeItem(at: root) }
+        try fm.createDirectory(at: document.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data([1]).write(to: image)
+        try fm.setAttributes([.posixPermissions: 0], ofItemAtPath: image.path)
+        let raw = "![icon](../图%20标/app_icon.png?size=2#icon)"
+        let doc = try MarkdownAdapter.parse(Source(Data(raw.utf8), url: document))
+        for width: CGFloat in [250, 960] {
+            let view = reader()
+            defer { view.closeDocument() }
+            var grant: URL?, reveal: URL?, copied: String?
+            view.onGrant = { grant = $0 }
+            view.onRevealImage = { reveal = $0 }
+            view.onCopy = { copied = $0 }
+            var style = ReadingStyle()
+            style.chinese = false
+            view.setFrameSize(NSSize(width: width, height: 900))
+            view.show(doc, source: false, style: style, anchor: nil)
+            let tile = try XCTUnwrap(view.tiles[0])
+            for _ in 0..<200 where tile.pending > 0 { try await Task.sleep(nanoseconds: 10_000_000) }
+            let notice = try XCTUnwrap(tile.subviews.compactMap { $0 as? ImageNotice }.first)
+            let fields = notice.subviews.compactMap { $0 as? NSTextView }
+            XCTAssertEqual(fields.map(\.string), ["Read access required", image.path])
+            XCTAssertTrue(fields.allSatisfy { $0.isSelectable && !$0.isEditable })
+            for (index, item) in notice.subviews.enumerated() {
+                XCTAssertTrue(notice.bounds.contains(item.frame))
+                for other in notice.subviews.prefix(index) { XCTAssertFalse(item.frame.intersects(other.frame)) }
+            }
+            let buttons = notice.subviews.compactMap { $0 as? ReadingAction }
+            for name in ["Allow folder access…", "Show in Finder", "Copy path"] {
+                XCTAssertTrue(try XCTUnwrap(buttons.first { $0.title == name }).accessibilityPerformPress())
+            }
+            XCTAssertEqual(grant?.path, image.path)
+            XCTAssertEqual(reveal?.path, image.path)
+            XCTAssertEqual(copied, image.path)
+            XCTAssertEqual(view.copyKind, .path)
+        }
     }
 
     @MainActor func testImagePolicyNeverSuggestsFolderForBlockedURLs() throws {

@@ -128,8 +128,11 @@ extension RenderingTests {
         XCTAssertEqual(run.formula(at: p), "x")
         var copied = ""
         view.onCopy = { copied = $0 }
+        var zoomed = false
+        view.onImage = { _ in zoomed = true }
         run.activate(p)
-        XCTAssertEqual(copied, "x")
+        XCTAssertTrue(zoomed)
+        XCTAssertEqual(copied, "")
         XCTAssertEqual(run.accessibilityLabel(), doc.copy(run.range))
         view.selectAll(true)
         XCTAssertFalse(rebind(30))
@@ -238,14 +241,13 @@ extension RenderingTests {
             style.chinese = false
             view.show(doc, source: false, style: style, anchor: nil)
             let tile = try XCTUnwrap(view.tiles[0])
-            let box = try XCTUnwrap(tile.subviews.first { v in
-                v.subviews.compactMap { $0 as? ReadingAction }.count == 2
-            })
-            let label = try XCTUnwrap(box.subviews.compactMap { $0 as? NSTextView }.first)
+            let box = try XCTUnwrap(tile.subviews.compactMap { $0 as? SourceNotice }.first)
+            let label = box.preview
             XCTAssertLessThan(label.string.utf8.count, 1024)
             XCTAssertTrue(label.string.hasSuffix("…"))
             let range = try XCTUnwrap(doc.objects.first?.0)
             let buttons = box.subviews.compactMap { $0 as? ReadingAction }
+            XCTAssertEqual(buttons.count, 2)
             for button in buttons {
                 XCTAssertTrue(box.bounds.contains(button.frame))
                 XCTAssertTrue(button.accessibilityPerformPress())
@@ -259,8 +261,10 @@ extension RenderingTests {
                 XCTAssertEqual(hint, label.string)
                 XCTAssertEqual(run.accessibilityLabel(), "前🧭 " + label.string + " 后")
                 copied = nil
-                run.activate(shown)
-                XCTAssertTrue(copied?().utf8.elementsEqual(body.utf8) == true)
+                shown = -1
+                run.activate(range.location)
+                XCTAssertNil(copied)
+                XCTAssertEqual(shown, range.location)
             }
             let ax = view.page.documentElement
             ax.setAccessibilitySelectedTextRange(range)

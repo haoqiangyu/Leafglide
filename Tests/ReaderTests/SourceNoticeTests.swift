@@ -5,10 +5,29 @@ import XCTest
 @testable import ReaderRendering
 
 extension RenderingTests {
+    func testMermaidLabelsCanDescribeURLsAndClicks() {
+        XCTAssertNil(Mermaid.issue("""
+            sequenceDiagram
+                participant App as 客户端
+                participant API as api.example.org
+                Note over App: 启动<br/>检查缓存
+                App->>API: POST https://api.example.org/session
+                API-->>App: click here or use http://example.org
+            """))
+        XCTAssertNil(Mermaid.issue("graph LR\nA[\"click here\"] --> B[\"href=https://example.org\"]"))
+        XCTAssertNil(Mermaid.issue("sequenceDiagram\nApp->>API: x < a and y < b"))
+        XCTAssertEqual(Mermaid.issue("graph LR; click A callback"), .restricted(line: 1, token: "click"))
+        XCTAssertEqual(Mermaid.issue("graph LR\nA[\"<a href='x'>\"]"), .restricted(line: 2, token: "<a"))
+        XCTAssertEqual(Mermaid.issue("graph LR\nA[\"<img src='x'>\"]"), .restricted(line: 2, token: "<img"))
+        XCTAssertEqual(Mermaid.issue("%%{init: {}}%%\ngraph LR"), .restricted(line: 1, token: "%%{"))
+    }
+
     @MainActor func testSourceNoticePreflightAndLocalizedCache() throws {
+        let board = NSPasteboard.withUniqueName()
+        defer { board.releaseGlobally() }
         for (code, issue) in [
             ("journey", DiagramIssue.unsupported),
-            ("graph LR\nclick A \"https://example.invalid\"", .restricted),
+            ("graph LR\nclick A \"https://example.invalid\"", .restricted(line: 2, token: "click")),
             ("graph LR\n" + String(repeating: "A-->B\n", count: 900), .limit),
             ("graph LR\n" + String(repeating: "x", count: 65536), .limit)
         ] {
@@ -27,6 +46,14 @@ extension RenderingTests {
                 let tile = try XCTUnwrap(view.tiles[0])
                 let box = try XCTUnwrap(tile.subviews.compactMap { $0 as? SourceNotice }.first)
                 XCTAssertTrue(box.title.hasPrefix(issue.title(style)), box.title)
+                XCTAssertTrue(box.status.isSelectable)
+                XCTAssertFalse(box.status.isEditable)
+                XCTAssertEqual(box.status.enabledTextCheckingTypes, 0)
+                box.status.selectAll(nil)
+                XCTAssertEqual(box.status.selectedRange(), NSRange(location: 0, length: box.title.utf16.count))
+                XCTAssertTrue(box.status.writeSelection(to: board, types: box.status.writablePasteboardTypes))
+                XCTAssertEqual(board.string(forType: .string), box.title)
+                XCTAssertEqual(box.preview.selectedRange().length, 0)
                 XCTAssertFalse(box.subviews.contains { ($0 as? ReadingAction)?.title == style.label("重试", "Retry") })
                 XCTAssertTrue(code.utf8.starts(with: box.preview.string.utf8))
                 XCTAssertLessThanOrEqual(box.preview.string.unicodeScalars.count, 768)
@@ -57,7 +84,9 @@ extension RenderingTests {
                 style.chinese = chinese
                 view.show(doc, source: false, style: style, anchor: nil)
                 func verify(_ host: NSView) {
-                    let controls = host.subviews.filter { $0 is ReadingLabel || $0 is ReadingAction }
+                    let controls = host.subviews.filter {
+                        $0 is ReadingLabel || $0 is ReadingAction || $0 === (host as? SourceNotice)?.status
+                    }
                     XCTAssertGreaterThanOrEqual(controls.count, 3)
                     for (i, control) in controls.enumerated() {
                         XCTAssertTrue(host.bounds.contains(control.frame))
@@ -70,7 +99,7 @@ extension RenderingTests {
                 XCTAssertTrue(formula.bounds.contains(formula.preview.frame))
                 for child in formula.subviews where child !== formula.preview {
                     XCTAssertFalse(child.frame.intersects(formula.preview.frame))
-                    if child is ReadingAction || child is ReadingLabel {
+                    if child is ReadingAction || child === formula.status {
                         XCTAssertLessThanOrEqual(child.frame.maxY, formula.preview.frame.minY)
                     }
                 }

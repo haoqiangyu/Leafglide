@@ -161,7 +161,6 @@
   "Navigation history…": "नेविगेशन इतिहास…",
   "Close": "बंद करें",
   "Reading latest version…": "नया संस्करण पढ़ रहे हैं…",
-  "Updated. Selection kept.": "अपडेट हुआ। चयन बना है।",
   "Clear the selection to refresh automatically": "अपने आप रीफ़्रेश करने के लिए चयन हटाएँ",
   "Show selection": "चयन दिखाएँ",
   "Showing the last readable version": "पिछला पठनीय संस्करण दिख रहा है",
@@ -366,6 +365,8 @@
   "Next tab": "अगला टैब",
   "Previous tab": "पिछला टैब",
   "Help": "सहायता",
+  "Allow and retry": "अनुमति दें और फिर प्रयास करें",
+  "To load “{0}”, allow access to this folder.": "“{0}” लोड करने के लिए इस फ़ोल्डर को ऐक्सेस करने की अनुमति दें।",
   "Select the folder containing linked documents or images.": "लिंक किए गए दस्तावेज़ों या चित्रों वाला फ़ोल्डर चुनें।",
   "Table header · Row 1": "तालिका शीर्षलेख · पंक्ति 1",
   "Table · Row {0}": "तालिका · पंक्ति {0}",
@@ -527,5 +528,9 @@
   "Couldn’t open link": "लिंक नहीं खोला जा सका",
   "No app can open this link": "इस लिंक को खोलने के लिए कोई ऐप नहीं है",
   "Open this link in {0}?": "यह लिंक {0} में खोलें?",
-  "Allow {0}: links in this tab until the document changes": "दस्तावेज़ बदलने तक इस टैब में {0}: लिंक की अनुमति दें"
+  "Allow {0}: links in this tab until the document changes": "दस्तावेज़ बदलने तक इस टैब में {0}: लिंक की अनुमति दें",
+  "Show and search TXT files in folders": "फ़ोल्डर में TXT फ़ाइलें दिखाएँ और खोजें",
+  "Downsampled preview": "कम रिज़ॉल्यूशन वाला पूर्वावलोकन",
+  "Open With…": "इससे खोलें…",
+  "Showing the previous version. Clear the selection to refresh.": "पुराना संस्करण दिख रहा है। रीफ़्रेश करने के लिए चयन हटाएँ।"
 }

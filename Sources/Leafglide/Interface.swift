@@ -107,8 +107,8 @@ struct Root: View {
         .onChange(of: library.options) { old, new in
             d.window?.appearance = new.theme == 0 ? nil : NSAppearance(named: new.theme == 1 ? .aqua : .darkAqua)
             if old.preserve != new.preserve { d.load(reparse: true) }
-            if old.hidden != new.hidden { d.folder.schedule() }
-            if d.globalSearchVisible && (old.hidden != new.hidden || old.preserve != new.preserve || old.language != new.language) {
+            if old.hidden != new.hidden || old.includeTXT != new.includeTXT { d.folder.schedule() }
+            if d.globalSearchVisible && (old.hidden != new.hidden || old.includeTXT != new.includeTXT || old.preserve != new.preserve || old.language != new.language) {
                 d.jump?.refreshGlobalSearch()
             }
             // Mounted file, outline and results panes observe the desk.
@@ -374,7 +374,7 @@ private struct Toolbar: View {
                 let symbol = d.showsUpdate ? "arrow.clockwise.circle" : "info.circle"
                 ViewThatFits(in: .horizontal) {
                     Label(message, systemImage: symbol).fixedSize()
-                    if d.showsUpdate { Label(L("已更新", "Updated"), systemImage: symbol).fixedSize() }
+                    if d.showsUpdate { Label(L("待刷新", "Pending"), systemImage: symbol).fixedSize() }
                     Text(message).lineLimit(1)
                 }
                 .font(.system(size: 12, weight: .semibold))
@@ -647,7 +647,7 @@ private struct Banner: View {
             } else if d.showsUpdate {
                 Image(systemName: "arrow.clockwise.circle")
                 Text(d.checkingUpdate ? L("正在读取新版…", "Reading latest version…")
-                    : L("文档已更新，选区已保留", "Updated. Selection kept."))
+                    : L("正在显示旧版，清除选区后自动刷新", "Showing the previous version. Clear the selection to refresh."))
                     .lineLimit(2).help(L("清除选区后将自动刷新", "Clear the selection to refresh automatically"))
                 Spacer(minLength: 2)
                 Button(L("查看选区", "Show selection")) { d.showPendingSelection() }
@@ -832,7 +832,7 @@ private struct FindBar: View {
                 Divider().frame(height: 16)
                 QueryField(
                     desk: d, request: d.focusRequest, visible: d.find, query: d.lineInput ?? d.query,
-                    hint: L("查找", "Find")
+                    hint: d.lineInput == nil ? L("查找", "Find") : L("源码行", "Source line")
                 )
                 .frame(minWidth: 60, maxWidth: .infinity)
                 if d.lineInput == nil {

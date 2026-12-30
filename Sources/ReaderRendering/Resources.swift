@@ -10,20 +10,22 @@ final class Bitmap: NSObject {
     let image: NSImage
     let descent: CGFloat
     let decodedBytes: Int?
+    let originalPixels: NSSize?
     let usesStandardRGB: Bool
-    init(_ image: NSImage, _ descent: CGFloat = 0, decodedBytes: Int? = nil, usesStandardRGB: Bool = false) {
+    init(_ image: NSImage, _ descent: CGFloat = 0, decodedBytes: Int? = nil, originalPixels: NSSize? = nil, usesStandardRGB: Bool = false) {
         self.usesStandardRGB = usesStandardRGB
         self.decodedBytes = decodedBytes
+        self.originalPixels = originalPixels
         self.image = image
         self.descent = descent
     }
     // Inspect the decoded pixels before AppKit picks a display representation.
     // No second image conversion, including on a cache hit.
-    convenience init(_ pixels: CGImage, width: Int) {
+    convenience init(_ pixels: CGImage, width: Int, original: NSSize? = nil) {
         let ratio = min(1, Double(width) / Double(pixels.width))
         let size = NSSize(width: Double(pixels.width) * ratio, height: Double(pixels.height) * ratio)
         self.init(NSImage(cgImage: pixels, size: size), decodedBytes: pixels.bytesPerRow * pixels.height,
-                  usesStandardRGB: pixels.bitsPerComponent == 8 && pixels.colorSpace?.name == CGColorSpace.sRGB)
+                  originalPixels: original ?? NSSize(width: pixels.width, height: pixels.height), usesStandardRGB: pixels.bitsPerComponent == 8 && pixels.colorSpace?.name == CGColorSpace.sRGB)
     }
 }
 final class Resources: NSObject {
@@ -395,7 +397,10 @@ final class Resources: NSObject {
                     cg = image
                 }
                 if let version, Stamp(url) != version { return nil }
-                return Bitmap(cg, width: size)
+                let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any]
+                let rotated = (properties?[kCGImagePropertyOrientation] as? Int ?? 1) >= 5
+                let original = rotated ? NSSize(width: h, height: w) : NSSize(width: w, height: h)
+                return Bitmap(cg, width: size, original: original)
             }
             #if LEAF_BENCH
                 Self.beforeImageDelivery?(url, bitmap != nil)
@@ -501,12 +506,15 @@ final class Mermaid: NSObject, WKNavigationDelegate {
         guard source.utf8.count <= byteLimit, source.utf8.lazy.filter({ $0 == 10 }).prefix(900).count < 900 else {
             return .limit
         }
-        guard !source.contains("%%{"),
-            source.range(
-                of: #"(?i)(?:\bclick\s|https?:|href\s*=|<\s*(?:script|img|iframe))"#, options: .regularExpression)
-                == nil
-        else {
-            return .restricted
+        // URLs and words like "click" in messages are plain text. Match
+        // commands at statement boundaries and active markup at its tag.
+        if let match = source.range(
+            of: #"(?im)%%\{|(?:^|;)[\t ]*click(?=\s)|<\s*(?:script|img|iframe)\b|<(?:a|link|image)\b(?=[^<>]*\bhref\s*=)"#,
+            options: .regularExpression
+        ) {
+            let line = 1 + source[..<match.lowerBound].utf8.lazy.filter { $0 == 10 }.count
+            let token = source[match].filter { !$0.isWhitespace && $0 != ";" }
+            return .restricted(line: line, token: String(token))
         }
         let line =
             source.split(separator: "\n").lazy.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
@@ -581,7 +589,8 @@ final class Mermaid: NSObject, WKNavigationDelegate {
         web = view
         view.loadHTMLString(
             """
-            <!doctype html><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+            <!doctype html><meta http-equiv="x-dns-prefetch-control" content="off">
+            <meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'none'; img-src 'none'; font-src 'none'; frame-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
             <style>*{margin:0}body{overflow:hidden}svg{display:block}</style><body></body>
             """, baseURL: nil)
     }

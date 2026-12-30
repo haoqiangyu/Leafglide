@@ -161,7 +161,6 @@
   "Navigation history…": "이동 기록…",
   "Close": "닫기",
   "Reading latest version…": "최신 버전 읽는 중…",
-  "Updated. Selection kept.": "업데이트됨. 선택 영역이 유지됩니다.",
   "Clear the selection to refresh automatically": "선택을 해제하면 자동으로 새로 고칩니다.",
   "Show selection": "선택 영역 보기",
   "Showing the last readable version": "마지막으로 읽을 수 있었던 버전 표시 중",
@@ -366,6 +365,8 @@
   "Next tab": "다음 탭",
   "Previous tab": "이전 탭",
   "Help": "도움말",
+  "Allow and retry": "허용하고 다시 시도",
+  "To load “{0}”, allow access to this folder.": "‘{0}’을(를) 불러오려면 이 폴더에 대한 접근을 허용하세요.",
   "Select the folder containing linked documents or images.": "연결된 문서나 이미지가 있는 폴더를 선택하세요.",
   "Table header · Row 1": "표 머리글 · 1행",
   "Table · Row {0}": "표 · {0}행",
@@ -527,5 +528,9 @@
   "Couldn’t open link": "링크를 열 수 없습니다",
   "No app can open this link": "이 링크를 열 수 있는 앱이 없습니다",
   "Open this link in {0}?": "{0}에서 이 링크를 여시겠습니까?",
-  "Allow {0}: links in this tab until the document changes": "문서가 변경될 때까지 이 탭에서 {0}: 링크 허용"
+  "Allow {0}: links in this tab until the document changes": "문서가 변경될 때까지 이 탭에서 {0}: 링크 허용",
+  "Show and search TXT files in folders": "폴더에 TXT 파일 표시 및 검색",
+  "Downsampled preview": "저해상도 미리보기",
+  "Open With…": "다음으로 열기…",
+  "Showing the previous version. Clear the selection to refresh.": "이전 버전을 표시 중입니다. 선택을 해제하면 새로 고침됩니다."
 }

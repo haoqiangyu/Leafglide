@@ -161,7 +161,6 @@
   "Navigation history…": "Siirtymishistoria…",
   "Close": "Sulje",
   "Reading latest version…": "Luetaan uusinta versiota…",
-  "Updated. Selection kept.": "Päivitetty. Valinta säilytettiin.",
   "Clear the selection to refresh automatically": "Poista valinta automaattista päivitystä varten",
   "Show selection": "Näytä valinta",
   "Showing the last readable version": "Näytetään viimeisin luettavissa ollut versio",
@@ -366,6 +365,8 @@
   "Next tab": "Seuraava välilehti",
   "Previous tab": "Edellinen välilehti",
   "Help": "Ohje",
+  "Allow and retry": "Salli ja yritä uudelleen",
+  "To load “{0}”, allow access to this folder.": "Salli pääsy tähän kansioon, jotta ”{0}” voidaan ladata.",
   "Select the folder containing linked documents or images.": "Valitse kansio, joka sisältää linkitetyt dokumentit tai kuvat.",
   "Table header · Row 1": "Taulukon otsikko · Rivi 1",
   "Table · Row {0}": "Taulukko · Rivi {0}",
@@ -527,5 +528,9 @@
   "Couldn’t open link": "Linkkiä ei voitu avata",
   "No app can open this link": "Mikään sovellus ei voi avata tätä linkkiä",
   "Open this link in {0}?": "Avataanko linkki sovelluksessa {0}?",
-  "Allow {0}: links in this tab until the document changes": "Salli {0}:-linkit tässä välilehdessä, kunnes dokumentti muuttuu"
+  "Allow {0}: links in this tab until the document changes": "Salli {0}:-linkit tässä välilehdessä, kunnes dokumentti muuttuu",
+  "Show and search TXT files in folders": "Näytä TXT-tiedostot kansioissa ja sisällytä ne hakuun",
+  "Downsampled preview": "Pienennetty esikatselu",
+  "Open With…": "Avaa ohjelmalla…",
+  "Showing the previous version. Clear the selection to refresh.": "Edellinen versio näkyy. Päivitä poistamalla valinta."
 }

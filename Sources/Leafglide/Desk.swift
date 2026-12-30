@@ -179,26 +179,21 @@ final class Desk: NSObject, ObservableObject, NSWindowDelegate {
     @Published private(set) var lineInput: String?
     var lineCommand: JumpQuery? {
         guard let lineInput, let doc else { return nil }
-        return JumpQuery.sourceLine(lineInput, lines: doc.source.lineBytes.count)
+        let value = lineInput.trimmingCharacters(in: .whitespacesAndNewlines)
+        let command = value.hasPrefix(":") || value.hasPrefix("：") ? value : ":" + value
+        return JumpQuery.sourceLine(command, lines: doc.source.lineBytes.count) ?? .invalidLine
     }
     func editFind(_ input: String) {
-        if let doc, JumpQuery.sourceLine(input, lines: doc.source.lineBytes.count) != nil {
-            if lineInput == nil {
-                rememberMatch()
-                lineInput = input
-                search(jump: false, keep: true)
-            } else {
-                lineInput = input
-            }
-        } else {
-            setQuery(input)
-        }
+        if lineInput != nil { lineInput = input }
+        else { setQuery(input) }
     }
     func beginLineInput() {
         guard doc != nil else { return }
         settings = false
-        editFind(":")
         showFind(true)
+        rememberMatch()
+        lineInput = ""
+        search(jump: false, keep: true)
     }
     func findLiteral() {
         guard let lineInput else { return }
@@ -317,8 +312,15 @@ final class Desk: NSObject, ObservableObject, NSWindowDelegate {
     }
     @discardableResult
     private func applyIfReady() -> Bool {
-        guard !busy else { return false }
+        guard !busy || (staged.flatMap { transferableSelection(to: $0) } != nil) else { return false }
         return applyPendingUpdate(pendingRevision)
+    }
+
+    private func transferableSelection(to snapshot: Snapshot) -> ReadingSelection? {
+        guard !copying, let doc, let lastChanges, !reader.isInteracting,
+            headerReader?.isHoldingRevision != true, active.headerSelection == nil, reader.parkedSelection == nil
+        else { return nil }
+        return reader.savedSelection(preserve: parsedBreaks)?.moved(from: doc, to: snapshot, changes: lastChanges)
     }
 
     // A second save may already be on disk inside FileWatch's coalescing
@@ -685,6 +687,11 @@ final class Desk: NSObject, ObservableObject, NSWindowDelegate {
             guard let self, self.reader === reader else { return }
             self.link(path)
         }
+        reader.allowsOpenWith = Self.canOpenAttachment
+        reader.onChooseApplication = { [weak self, weak reader] url, address in
+            guard let self, self.reader === reader else { return }
+            self.openAttachment(url, address: address, choose: true)
+        }
         reader.onRevealLink = { [weak self, weak reader] url, address in
             guard let self, self.reader === reader else { return }
             self.revealLink(url, address: address)
@@ -702,10 +709,10 @@ final class Desk: NSObject, ObservableObject, NSWindowDelegate {
         }
         reader.onImage = { [weak self] in self?.zoom($0) }
         reader.onRevealImage = { url in
-            guard url.isFileURL, url.pathExtension.lowercased() == "svg" else { return }
+            guard url.isFileURL else { return }
             NSWorkspace.shared.activateFileViewerSelecting([url])
         }
-        reader.onGrant = { [weak self] in self?.panel(folder: true, grant: true) }
+        reader.onGrant = { [weak self] image in self?.panel(folder: true, grant: true, image: image) }
         reader.onLargeByteCopy = { [weak self] prepare in
             guard let self else { return }
             Transfer.shared.startBytes(self, kind: self.reader.copyKind, prepare)
@@ -729,7 +736,7 @@ final class Desk: NSObject, ObservableObject, NSWindowDelegate {
             guard let self, self.reader === reader else { return }
             self.trackBanner()
             if self.source && !busy { self.active.headerSelection = nil }
-            if !busy { self.applyIfReady() }
+            if !busy || (self.pending && !self.reader.isInteracting) { self.applyIfReady() }
         }
         reader.onPosition = { [weak self, weak reader] anchor, index, progress in
             guard let self, let reader, self.reader === reader, let doc = self.doc else { return }
@@ -1061,6 +1068,7 @@ final class Desk: NSObject, ObservableObject, NSWindowDelegate {
                         if (self.copying || (self.busy && !rename)) && !manual {
                             guard let version else { self.watch?.recheck(); return }
                             self.update = .ready(snapshot, stamp: version, preserve: preserve)
+                            self.applyIfReady()
                         } else {
                             self.parsedBreaks = preserve
                             self.commit(snapshot)
@@ -1239,11 +1247,19 @@ final class Desk: NSObject, ObservableObject, NSWindowDelegate {
             lastChanges = nil
             review = nil
         }
+        // A cached tab can be parsed again with a new revision ID. Only
+        // restore its summary when the file and bytes still match.
+        if lastChanges == nil, let saved = active.recentChanges,
+            saved.url == snapshot.source.url, saved.digest == snapshot.source.digest {
+            lastChanges = saved.changes.forRevision(snapshot.revision)
+        }
+        active.recentChanges = lastChanges.map { (snapshot.source.url, snapshot.source.digest, $0) }
         if let previous = doc?.source, let lastChanges {
             active.notes.rebase(from: previous, to: snapshot, using: lastChanges)
         }
         if !first { rememberMatch() }
-        var movedSelection: ReadingSelection?, movedHeader: ReadingSelection?
+        var movedSelection = transferableSelection(to: snapshot)
+        var movedHeader: ReadingSelection?
         if let previous = doc?.source, (previous.url != snapshot.source.url || reconnected),
             previous.digest == snapshot.source.digest {
             let destination = snapshot.source.url
@@ -1621,6 +1637,10 @@ final class Desk: NSObject, ObservableObject, NSWindowDelegate {
         jump?.dismiss(restore: false)
         previewAnchor = nil
         if find && show {
+            if lineInput != nil {
+                lineInput = nil
+                search(jump: false, keep: true)
+            }
             focusRequest += 1
             return
         }
@@ -1986,7 +2006,7 @@ final class Desk: NSObject, ObservableObject, NSWindowDelegate {
         case .confirm(let target):
             return openExternal(target, address: link, confirm: true)
         case .reveal(let file):
-            return revealLink(file, address: link)
+            return openAttachment(file, address: link)
         case .document(let file):
             resolved = file
         }

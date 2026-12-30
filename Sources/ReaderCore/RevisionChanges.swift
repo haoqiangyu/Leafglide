@@ -21,7 +21,11 @@ public struct RevisionChanges {
     public let bomChanged: Bool
     public let hasBOM: Bool
 
-    func unchangedRow(_ row: Int) -> Int? {
+    public func compares(_ old: Source, _ new: Source) -> Bool {
+        previousDigest == old.digest && revision == new.revision
+    }
+
+    public func unchangedRow(_ row: Int) -> Int? {
         var shift = 0
         for region in regions {
             if region.before.contains(row) { return nil }
@@ -29,6 +33,10 @@ public struct RevisionChanges {
             shift += region.after.count - region.before.count
         }
         return row + shift
+    }
+
+    public func forRevision(_ id: UUID) -> Self {
+        Self(previousDigest: previousDigest, revision: id, regions: regions, bomChanged: bomChanged, hasBOM: hasBOM)
     }
 
     public static func compare(_ old: Source, _ new: Source, cancelled: () -> Bool = { false }) throws -> Self? {

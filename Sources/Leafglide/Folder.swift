@@ -156,7 +156,7 @@ final class Folder: ObservableObject {
         for url in dirty { index.invalidate(url) }
         dirty.removeAll()
         let op = BlockOperation()
-        let hidden = Library.shared.options.hidden
+        let hidden = Library.shared.options.hidden, includeTXT = Library.shared.options.includeTXT
         let monitored = Set(watches.keys)
         let handler = changeHandler()
         op.addExecutionBlock { [weak self, weak op, lease, expanded, filter, index] in
@@ -170,7 +170,7 @@ final class Folder: ObservableObject {
             // event handlers still run on main and mark changes during a scan.
             var prepared = [URL: FileWatch]()
             let result = try? Tree.snapshot(
-                dir, expanded: expanded, hidden: hidden, filter: filter, index: index,
+                dir, expanded: expanded, hidden: hidden, filter: filter, includeTXT: includeTXT, index: index,
                 willMonitor: { url in
                     if !monitored.contains(url) {
                         prepared[url] = FileWatch(url, directory: true, changed: handler)

@@ -35,6 +35,8 @@ extension RenderingTests {
         XCTAssertEqual(run.accessibilityLabel(), #"First a^2 and \frac{x}{y} end"#)
         var values = [String]()
         view.onCopy = { values.append($0) }
+        var enlarged = 0
+        view.onImage = { _ in enlarged += 1 }
         var count = 0
         run.original.enumerateAttribute(.attachment, in: NSRange(location: 0, length: run.original.length)) {
             obj, range, _ in
@@ -49,7 +51,8 @@ extension RenderingTests {
             run.activate(index)
         }
         XCTAssertEqual(count, 2)
-        XCTAssertEqual(values, ["a^2", #"\frac{x}{y}"#])
+        XCTAssertEqual(enlarged, 2)
+        XCTAssertTrue(values.isEmpty)
         XCTAssertNil(run.formula(at: 0))
         run.copyTeX()
         XCTAssertEqual(values.last, "a^2\n\\frac{x}{y}")

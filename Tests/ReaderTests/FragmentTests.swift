@@ -20,7 +20,7 @@ extension RenderingTests {
                 run, stringForToolTip: hint.tag, point: NSPoint(x: hint.rect.midX, y: hint.rect.midY),
                 userData: nil)
         }
-        XCTAssertEqual(Array(tips.prefix(3)), ["one\n→ guide.md", "二\n→ second.md", "x^2"])
+        XCTAssertEqual(Array(tips.prefix(3)), ["one\n→ guide.md", "二\n→ second.md", "放大公式\nx^2"])
         XCTAssertEqual(Set(tips).count, 4, "\(tips)")
         XCTAssertEqual(hints.count, 4)
         XCTAssertFalse(tips.contains(""))

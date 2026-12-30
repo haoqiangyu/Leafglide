@@ -68,9 +68,14 @@ def verify(app):
         require(bool(flags.get('com.apple.security.files.user-selected.read-write')) == (target == app),
                 'Expected user-selected write access for the reader only')
         require(not flags.get('com.apple.security.get-task-allow'), 'Debuggable build')
-        require(bool(flags.get('com.apple.security.network.client')) == (target == app),
-                'Unexpected network entitlements')
+        require(flags.get('com.apple.security.network.client') is True and not flags.get('com.apple.security.network.server'),
+                'Expected WebKit client entitlement only')
     resources = files / 'Resources'
+    preview_assets = extension / 'Contents' / 'Resources'
+    for asset in [Path('mermaid.min.js'), *(notices.fonts / name for name in notices.font_files)]:
+        target = preview_assets / asset
+        require(target.is_file() and not target.is_symlink() and target.read_bytes() == (resources / asset).read_bytes(),
+                f'Incorrect offline preview resource: {asset}')
     for name in ('LICENSE', 'COPYING.md', 'Resources/Getting Started.md', 'Resources/使用指南.md'):
         require((resources / Path(name).name).read_bytes() == (Path(__file__).resolve().parents[1] / name).read_bytes(),
                 f'Incorrect bundled file: {name}')

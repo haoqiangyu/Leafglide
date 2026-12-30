@@ -1,6 +1,7 @@
 import AppKit
 import ReaderCore
 import ReaderRendering
+import UniformTypeIdentifiers
 
 extension Desk {
     func linkWarning(_ message: String, address: String) {
@@ -19,6 +20,40 @@ extension Desk {
             let denied = failure == EACCES || failure == EPERM
             linkWarning(denied ? L("需要文件访问权限", "Permission required") : L("无法打开链接", "Couldn’t open link"),
                         address: address)
+        }
+    }
+
+    // An untrusted document must not launch an app, installer, shortcut
+    // or script. Keep unknown types and symlinks on the Finder path.
+    static func canOpenAttachment(_ file: URL) -> Bool {
+        guard file.isFileURL, let info = try? file.resourceValues(forKeys:
+            [.isRegularFileKey, .isSymbolicLinkKey, .isExecutableKey, .contentTypeKey]),
+            info.isRegularFile == true, info.isSymbolicLink != true, info.isExecutable != true,
+            let type = info.contentType, !type.conforms(to: .executable), !type.conforms(to: .script)
+        else { return false }
+        return [UTType.pdf, .image, .audio, .movie, .plainText, .rtf, .spreadsheet, .presentation]
+            .contains(where: { type.conforms(to: $0) })
+            || ["doc", "docx", "xls", "xlsx", "ppt", "pptx", "odt"].contains(file.pathExtension.lowercased())
+    }
+
+    func openAttachment(_ file: URL, address: String, choose: Bool = false) {
+        guard Self.canOpenAttachment(file) else { return revealLink(file, address: address) }
+        guard let window, window.attachedSheet == nil, let revision = doc?.revision else { return }
+        func launch(_ application: URL?) {
+            guard let application, application != Bundle.main.bundleURL, Self.canOpenAttachment(file) else {
+                return revealLink(file, address: address)
+            }
+            launchLink(file, address: address, app: application)
+        }
+        guard choose else { return launch(NSWorkspace.shared.urlForApplication(toOpen: file)) }
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.application]
+        panel.directoryURL = URL(fileURLWithPath: "/Applications")
+        panel.prompt = L("用此应用打开", "Open in app")
+        panel.message = file.lastPathComponent
+        panel.beginSheetModal(for: window) { [weak self, weak tab = active] result in
+            guard result == .OK, self?.active === tab, self?.doc?.revision == revision else { return }
+            launch(panel.url)
         }
     }
 

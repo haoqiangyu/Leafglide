@@ -1,5 +1,6 @@
 import AppKit
 import ReaderCore
+import ReaderRendering
 import os
 
 private final class PreviewPanel: NSView {
@@ -18,6 +19,7 @@ private final class PreviewPanel: NSView {
 open class LeafglidePreview: NSViewController {
     private let text = PreviewTextView(usingTextLayoutManager: true)
     let previewFile = PreviewFile(language: ReaderLanguage.system)
+    private var finderPreview = false
     private var retryURL: URL?
     private let scroll = PreviewScrollView()
     private(set) var stream: PreviewStream?
@@ -154,13 +156,16 @@ open class LeafglidePreview: NSViewController {
 
     package func display(_ page: Prepared, url: URL, language: ReaderLanguage) {
         _ = view
+        finderPreview = false
         present(page, url: url, language: language)
     }
 
     private nonisolated static func prepare(
-        _ url: URL, page: Int?, matching: Stamp?, language: ReaderLanguage, op: BlockOperation, width: CGFloat, raw: Bool = false
+        _ url: URL, page: Int?, matching: Stamp?, language: ReaderLanguage, op: BlockOperation, width: CGFloat,
+        raw: Bool = false, previewDark: Bool? = nil
     ) throws -> Prepared {
         func check() -> Bool { op.isCancelled }
+        let media = previewDark.map { PreviewMedia(dark: $0) }
         if page == nil {
             do {
                 guard
@@ -170,7 +175,7 @@ open class LeafglidePreview: NSViewController {
                 else { throw Failure.unstable }
                 guard source.lineOffsets.count <= 32_000 else { throw Failure.complexity }
                 let doc = try MarkdownAdapter.preview(source, cancelled: check)
-                return try Prepared(layout: format(doc, language, op, width: width))
+                return try Prepared(layout: format(doc, language, op, width: width, media: media))
             } catch Failure.tooLarge {
                 // Keep the single-document memory budget. Fetch one section.
             } catch Failure.complexity {
@@ -181,7 +186,7 @@ open class LeafglidePreview: NSViewController {
         do {
             guard !raw else { throw Failure.complexity }
             let doc = try StreamText.parse(slice, url: url, cancelled: check)
-            var layout = try format(doc, language, op, width: width, indexRows: page != nil)
+            var layout = try format(doc, language, op, width: width, indexRows: page != nil && media == nil, media: media)
             layout.map.base = slice.range.lowerBound + slice.bytes.count - doc.source.text.utf8.count
             return Prepared(layout: layout, stamp: slice.stamp, count: slice.count, totalBytes: slice.totalBytes)
         } catch Failure.complexity {
@@ -206,6 +211,7 @@ open class LeafglidePreview: NSViewController {
     @objc(preparePreviewOfFileAtURL:completionHandler:)
     public func preparePreviewOfFile(at url: URL, completionHandler handler: @escaping (Error?) -> Void) {
         _ = view
+        finderPreview = true
         cancel()
         resetDocument()
         load(url, completion: handler)
@@ -228,9 +234,10 @@ open class LeafglidePreview: NSViewController {
         let op = BlockOperation()
         pendingRead = op
         let width = max(1, scroll.contentSize.width - 62)
+        let dark = finderAppearance
         op.addExecutionBlock { [weak self, weak op, weak stream] in
             guard let op, !op.isCancelled else { return }
-            let result = Self.result(url, page: index, matching: stamp, language: language, op: op, width: width, raw: raw)
+            let result = Self.result(url, page: index, matching: stamp, language: language, op: op, width: width, raw: raw, previewDark: dark)
             DispatchQueue.main.async { [weak self, weak stream] in
                 guard let self, let stream, self.stream === stream, self.pendingRead === op, !op.isCancelled
                 else { return }
@@ -254,10 +261,11 @@ open class LeafglidePreview: NSViewController {
     }
 
     private nonisolated static func result(
-        _ url: URL, page: Int?, matching: Stamp?, language: ReaderLanguage, op: BlockOperation, width: CGFloat, raw: Bool = false
+        _ url: URL, page: Int?, matching: Stamp?, language: ReaderLanguage, op: BlockOperation, width: CGFloat,
+        raw: Bool = false, previewDark: Bool? = nil
     ) -> Prepared {
         do {
-            var result = try prepare(url, page: page, matching: matching, language: language, op: op, width: width, raw: raw)
+            var result = try prepare(url, page: page, matching: matching, language: language, op: op, width: width, raw: raw, previewDark: previewDark)
             if result.count > 1, !op.isCancelled {
                 result.measured = autoreleasepool { result.layout.measure(contentWidth: width) }
             }
@@ -287,6 +295,13 @@ open class LeafglidePreview: NSViewController {
         }
     }
 
+    // The in-app segmented reader uses exact text offsets for search.
+    // Only Finder requests replace source spans with attachments.
+    private var finderAppearance: Bool? {
+        guard finderPreview else { return nil }
+        return view.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+    }
+
     private func load(_ url: URL, completion handler: @escaping (Error?) -> Void) {
         let started = CACurrentMediaTime()
         let token = OSSignpostID(log: trace)
@@ -296,12 +311,13 @@ open class LeafglidePreview: NSViewController {
         let op = BlockOperation()
         operation = op
         view.layoutSubtreeIfNeeded()
+        let dark = finderAppearance
         let width = text.contentWidth
         let language = ReaderLanguage.system
         op.completionBlock = { DispatchQueue.main.async { reply.finish() } }
         op.addExecutionBlock { [weak self, weak op] in
             guard let op, !op.isCancelled else { return }
-            let result = Self.result(url, page: nil, matching: nil, language: language, op: op, width: width)
+            let result = Self.result(url, page: nil, matching: nil, language: language, op: op, width: width, previewDark: dark)
             DispatchQueue.main.async { [weak self] in
                 guard let self, !op.isCancelled, self.operation === op else { return }
                 self.present(result, url: url, language: language)
@@ -319,7 +335,7 @@ open class LeafglidePreview: NSViewController {
         }
     }
     nonisolated static func format(
-        _ doc: Snapshot, _ language: ReaderLanguage, _ op: BlockOperation, width: CGFloat, indexRows: Bool = false
+        _ doc: Snapshot, _ language: ReaderLanguage, _ op: BlockOperation, width: CGFloat, indexRows: Bool = false, media: PreviewMedia? = nil
     ) throws -> PreviewLayout {
         var map = StreamMap()
         let out = NSMutableAttributedString()
@@ -336,6 +352,17 @@ open class LeafglidePreview: NSViewController {
         let codeTint = PreviewInk.code
         var images = PreviewImages(document: doc.source.url)
         var thumbnails = [PreviewThumbnail]()
+        func attachment(_ code: String, diagram: Bool, display: Bool) -> NSAttributedString? {
+            guard let image = media?.render(code, document: doc, diagram: diagram, display: display,
+                width: width, op: op) else { return nil }
+            let item = PreviewThumbnail()
+            item.image = image
+            let ratio = min(1, max(1, width) / max(1, image.size.width), 780 / max(1, image.size.height))
+            item.bounds = NSRect(x: 0, y: display ? 0 : -3,
+                width: image.size.width * ratio, height: image.size.height * ratio)
+            thumbnails.append(item)
+            return NSAttributedString(attachment: item)
+        }
         var lists = PreviewLists()
         let script = NSFont.systemFont(ofSize: 11.5)
         let quote = p.mutableCopy() as! NSMutableParagraphStyle
@@ -355,6 +382,19 @@ open class LeafglidePreview: NSViewController {
             var font = NSFont.systemFont(ofSize: 15)
             var color = NSColor.labelColor
             var paragraph: NSParagraphStyle = p
+            if media != nil {
+                let figure: NSAttributedString?
+                switch b.kind {
+                case .diagram(let code): figure = attachment(code, diagram: true, display: true)
+                case .formula(let code): figure = attachment(code, diagram: false, display: true)
+                default: figure = nil
+                }
+                if let figure {
+                    out.append(figure)
+                    out.append(NSAttributedString(string: "\n", attributes: [.paragraphStyle: p]))
+                    continue
+                }
+            }
             let str = StreamText.row(b, in: doc, language: language)
             if indexRows {
                 var byte = b.source.lowerBound
@@ -488,7 +528,11 @@ open class LeafglidePreview: NSViewController {
                 switch span.style {
                 case .math(let code):
                     if case .formula = b.kind { continue }
-                    row.replaceCharacters(in: r, with: "$" + code + "$")
+                    if let math = attachment(code, diagram: false, display: false) {
+                        row.replaceCharacters(in: r, with: math)
+                    } else {
+                        row.replaceCharacters(in: r, with: "$" + code + "$")
+                    }
                 case .image:
                     guard let item = image else { continue }
                     if case .thumbnail(let thumb) = item {

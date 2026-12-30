@@ -68,11 +68,7 @@ struct QueryField: NSViewRepresentable {
                     coordinator.last == request, let window = field.window
                 else { return }
                 window.makeFirstResponder(field)
-                if !coordinator.outline, coordinator.current?.lineInput == ":" {
-                    field.currentEditor()?.selectedRange = NSRange(location: 1, length: 0)
-                } else {
-                    field.selectText(nil)
-                }
+                field.selectText(nil)
             }
             field.scheduleFocus()
         }

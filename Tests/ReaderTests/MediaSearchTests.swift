@@ -7,12 +7,12 @@ import XCTest
 private let searchableGraph = "```mermaid\ngraph TD\nA-->SecretNode\n```\n"
 
 extension DocumentTests {
-    func testMediaLabelsAreSearchableButNotTheirPayloads() throws {
+    func testMediaLabelsAndPayloadsAreSearchable() throws {
         let doc = try parse("ƒ before $secretTex$ after\n\n$$z^2$$\n\n" + searchableGraph)
         let read = ReadingCoordinates(doc, source: false)
         let raw = ReadingCoordinates(doc, source: true)
         for secret in ["secretTex", "SecretNode"] {
-            XCTAssertTrue(read.matches(query: secret, chinese: true).isEmpty)
+            XCTAssertEqual(read.matches(query: secret, chinese: true).count, 1)
             XCTAssertEqual(raw.matches(query: secret, chinese: true).count, 1)
         }
         XCTAssertEqual(read.matches(query: "ƒ", chinese: true).map(doc.copy), ["ƒ"])
@@ -24,6 +24,19 @@ extension DocumentTests {
             let phrase = read.matches(query: "before \(label) after", chinese: zh)
             XCTAssertEqual(phrase.map(doc.copy), ["before secretTex after"])
         }
+    }
+
+    func testNodeMatchesMixedWithProseAndNumericFormulas() throws {
+        let doc = try parse("登录 42\n\n~~~mermaid\ngraph TD\nA[用户登录]-->B[登录成功]\n~~~\n\n$x_{42}$ 登录")
+        let read = ReadingCoordinates(doc, source: false)
+        let hits = read.matches(query: "登录", chinese: true)
+        XCTAssertEqual(hits.count, 3)
+        let graph = try XCTUnwrap(hits.dropFirst().first)
+        XCTAssertEqual(graph, doc.objects.first?.0)
+        XCTAssertEqual(read.matches(query: "42", chinese: true).count, 2)
+        let snippet = try XCTUnwrap(read.excerpt(for: graph, language: .chinese, query: "登录"))
+        XCTAssertEqual(snippet.match, "登录")
+        XCTAssertTrue(snippet.before.contains("用户"))
     }
 
     func testAtomicChartCanBeMatchedFromEitherEnd() throws {

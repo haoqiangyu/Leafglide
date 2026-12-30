@@ -161,7 +161,6 @@
   "Navigation history…": "نیویگیشن کی سرگزشت…",
   "Close": "بند کریں",
   "Reading latest version…": "تازہ ترین نسخہ پڑھا جا رہا ہے…",
-  "Updated. Selection kept.": "تازہ ہو گیا۔ انتخاب برقرار ہے۔",
   "Clear the selection to refresh automatically": "خودکار تازہ کاری کے لیے انتخاب ختم کریں",
   "Show selection": "انتخاب دکھائیں",
   "Showing the last readable version": "آخری قابل مطالعہ نسخہ دکھایا جا رہا ہے",
@@ -366,6 +365,8 @@
   "Next tab": "اگلا ٹیب",
   "Previous tab": "پچھلا ٹیب",
   "Help": "مدد",
+  "Allow and retry": "اجازت دیں اور دوبارہ کوشش کریں",
+  "To load “{0}”, allow access to this folder.": "”{0}“ لوڈ کرنے کے لیے اس فولڈر تک رسائی کی اجازت دیں۔",
   "Select the folder containing linked documents or images.": "متعلقہ دستاویزات یا تصاویر کا فولڈر چنیں۔",
   "Table header · Row 1": "جدول کی سرخی · قطار 1",
   "Table · Row {0}": "جدول · قطار {0}",
@@ -527,5 +528,9 @@
   "Couldn’t open link": "لنک نہیں کھل سکا",
   "No app can open this link": "کوئی ایپ یہ لنک نہیں کھول سکتی",
   "Open this link in {0}?": "یہ لنک {0} میں کھولیں؟",
-  "Allow {0}: links in this tab until the document changes": "دستاویز بدلنے تک اس ٹیب میں {0}: لنکس کی اجازت دیں"
+  "Allow {0}: links in this tab until the document changes": "دستاویز بدلنے تک اس ٹیب میں {0}: لنکس کی اجازت دیں",
+  "Show and search TXT files in folders": "فولڈرز میں TXT فائلیں دکھائیں اور تلاش کریں",
+  "Downsampled preview": "کم ریزولیوشن کا پیش منظر",
+  "Open With…": "اس کے ذریعے کھولیں…",
+  "Showing the previous version. Clear the selection to refresh.": "پچھلا ورژن دکھایا جا رہا ہے۔ تازہ کرنے کے لیے انتخاب ختم کریں۔"
 }

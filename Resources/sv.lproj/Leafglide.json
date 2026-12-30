@@ -161,7 +161,6 @@
   "Navigation history…": "Navigeringshistorik…",
   "Close": "Stäng",
   "Reading latest version…": "Läser in senaste versionen…",
-  "Updated. Selection kept.": "Uppdaterat. Markeringen finns kvar.",
   "Clear the selection to refresh automatically": "Avmarkera för att uppdatera automatiskt",
   "Show selection": "Visa markering",
   "Showing the last readable version": "Visar den senaste läsbara versionen",
@@ -366,6 +365,8 @@
   "Next tab": "Nästa flik",
   "Previous tab": "Föregående flik",
   "Help": "Hjälp",
+  "Allow and retry": "Tillåt och försök igen",
+  "To load “{0}”, allow access to this folder.": "Tillåt åtkomst till den här mappen för att läsa in ”{0}”.",
   "Select the folder containing linked documents or images.": "Välj mappen med länkade dokument eller bilder.",
   "Table header · Row 1": "Tabellhuvud · Rad 1",
   "Table · Row {0}": "Tabell · Rad {0}",
@@ -527,5 +528,9 @@
   "Couldn’t open link": "Kunde inte öppna länken",
   "No app can open this link": "Ingen app kan öppna den här länken",
   "Open this link in {0}?": "Öppna länken i {0}?",
-  "Allow {0}: links in this tab until the document changes": "Tillåt {0}:-länkar i den här fliken tills dokumentet ändras"
+  "Allow {0}: links in this tab until the document changes": "Tillåt {0}:-länkar i den här fliken tills dokumentet ändras",
+  "Show and search TXT files in folders": "Visa och sök i TXT-filer i mappar",
+  "Downsampled preview": "Förhandsvisning med lägre upplösning",
+  "Open With…": "Öppna med…",
+  "Showing the previous version. Clear the selection to refresh.": "Visar föregående version. Avmarkera för att uppdatera."
 }

@@ -5,6 +5,15 @@ import ReaderCore
 /// on a later network response. Closing it also drops the completion.
 public final class ImagePreview {
     public private(set) var image: NSImage
+    public private(set) var originalPixels: NSSize?
+    public var reduced: Bool {
+        guard let originalPixels, let rep = image.representations.first else { return false }
+        return CGFloat(rep.pixelsWide) < originalPixels.width || CGFloat(rep.pixelsHigh) < originalPixels.height
+    }
+    public func nativeScale(backing: CGFloat) -> CGFloat {
+        guard let originalPixels else { return 1 }
+        return originalPixels.width / max(1, image.size.width) / max(1, backing)
+    }
     private var isRaster = false
     public private(set) var usesStandardRGB = false
     public private(set) var loading = false
@@ -16,6 +25,7 @@ public final class ImagePreview {
 
     convenience init(_ bitmap: Bitmap) {
         self.init(bitmap.image)
+        originalPixels = bitmap.originalPixels
         usesStandardRGB = bitmap.usesStandardRGB
     }
 
@@ -31,6 +41,7 @@ public final class ImagePreview {
             self.failed = large == nil
             if let large {
                 self.image = large.image
+                self.originalPixels = large.originalPixels
                 self.usesStandardRGB = large.usesStandardRGB
             }
             self.onChange?()

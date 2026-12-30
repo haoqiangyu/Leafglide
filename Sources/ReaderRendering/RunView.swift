@@ -753,13 +753,17 @@ final class RunView: Flipped, NSViewToolTipOwner {
                             x: 0, y: -result.descent * scale, width: size.width * scale,
                             height: size.height * scale)
                         s.replaceCharacters(in: r, with: NSAttributedString(attachment: a))
+                        let cursor: NSCursor
+                        if #available(macOS 15, *) { cursor = .zoomIn } else { cursor = .pointingHand }
+                        s.addAttributes([.cursor: cursor, .toolTip: theme.label("放大公式", "Zoom formula")
+                            + "\n" + Resources.formulaText(tex)], range: r)
                     } else {
                         // Keep one UTF-16 unit for the semantic object, including in table cells.
                         missing.append(r)
                         s.replaceCharacters(in: r, with: "⚠")
                         s.addAttribute(.foregroundColor, value: theme.warningInk, range: r)
+                        s.addAttribute(.toolTip, value: Resources.formulaText(tex), range: r)
                     }
-                    s.addAttribute(.toolTip, value: Resources.formulaText(tex), range: r)
                     if tex.utf8.count >= Resources.formulaLimit { largeFormula = true }
                     hasFormula = true
                 }
@@ -1173,7 +1177,7 @@ final class RunView: Flipped, NSViewToolTipOwner {
     }
 
     private struct LinkAction {
-        enum Operation { case open, tab(URL), reveal(URL), address, text }
+        enum Operation { case open, tab(URL), reveal(URL), choose(URL), address, text }
         let operation: Operation
         let revision: UUID
         let span: Span
@@ -1187,6 +1191,7 @@ final class RunView: Flipped, NSViewToolTipOwner {
         case .open: reader.onLink?(path)
         case .tab(let url): reader.openInTab(url, path: path)
         case .reveal(let url): reader.onRevealLink?(url, path)
+        case .choose(let url): reader.onChooseApplication?(url, path)
         case .address: reader.copyString(path, as: .link)
         case .text: reader.copyRange(action.span.range)
         }
@@ -1229,7 +1234,12 @@ final class RunView: Flipped, NSViewToolTipOwner {
                 openItem()
                 if reader.onRevealLink != nil, path.utf8.first != 35 { revealItem(url) }
             case .reveal(let url):
-                if reader.onRevealLink != nil { revealItem(url) } else { openItem() }
+                if reader.onChooseApplication != nil && reader.allowsOpenWith?(url) == true {
+                    openItem()
+                    linkItem(theme.label("打开方式…", "Open With…"), .choose(url), "square.and.arrow.up")
+                }
+                if reader.onRevealLink != nil { revealItem(url) }
+                else if reader.onChooseApplication == nil { openItem() }
             case .system, .confirm: openItem()
             case .invalid, .remoteFile, .blocked: break
             }
@@ -1447,7 +1457,9 @@ final class RunView: Flipped, NSViewToolTipOwner {
         for span in spans where NSLocationInRange(p, span.range) {
             switch span.style {
             case .link, .footnote: reader.activateLink(span)
-            case .math(let tex): reader.copyFormula(tex)
+            case .math(let tex):
+                if let preview = formulaPreview(tex) { reader.onImage?(ImagePreview(preview)) }
+                else { reader.onShowFormula?(span.range.location) }
             default: continue
             }
             return

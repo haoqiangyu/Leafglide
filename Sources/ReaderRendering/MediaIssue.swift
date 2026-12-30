@@ -2,7 +2,7 @@ import AppKit
 import ReaderCore
 
 enum DiagramIssue: Equatable {
-    case limit, restricted, unsupported, busy, paused, timeout, service, render
+    case limit, restricted(line: Int, token: String), unsupported, busy, paused, timeout, service, render
 
     var canRetry: Bool {
         switch self {
@@ -15,7 +15,9 @@ enum DiagramIssue: Equatable {
         let text = style.label
         switch self {
         case .limit: return text("图表超出预览上限", "Diagram exceeds preview limits")
-        case .restricted: return text("图表含受限内容", "Restricted diagram content")
+        case .restricted(let line, let token):
+            return text("图表含受限内容", "Restricted diagram content") + " · "
+                + text("第 \(line) 行", "Line \(line)") + " · " + token
         case .unsupported: return text("当前版本不支持此图表", "Unsupported diagram type")
         case .busy: return text("绘图队列已满", "Diagram queue is full")
         case .paused: return text("多次失败，已暂停自动绘图", "Automatic rendering paused after repeated failures")
@@ -73,29 +75,34 @@ final class PictureControl: ReadingButton {
 }
 
 final class ImageNotice: Flipped {
-    private let line: ReadingLabel
+    private let line: NSTextView
     func retrying(_ style: ReadingStyle) {
-        line.update(style.label("正在重试…", "Retrying…"))
+        line.string = style.label("正在重试…", "Retrying…")
     }
     private let fill: NSColor
     init(issue: MediaIssue, name: String?, style: ReadingStyle, width: CGFloat, actions: [ReadingAction]) {
-        line = ReadingLabel(issue.title(style), font: .systemFont(ofSize: 13, weight: .medium),
-                                color: style.ink, truncation: .byTruncatingTail)
-        fill = style.tint
-        super.init(frame: .zero)
+        let title = issue.title(style)
+        let font = NSFont.systemFont(ofSize: 13, weight: .medium)
+        let detailFont = NSFont.systemFont(ofSize: 12)
         let available = max(1, width - 24)
         let controls = actions.reduce(CGFloat.zero) { $0 + $1.frame.width + 14 }
-        let separate = available - controls < line.frame.width + 50
+        let textWidth = max(title.size(withAttributes: [.font: font]).width,
+                            name?.size(withAttributes: [.font: detailFont]).width ?? 0)
+        let separate = available - controls < ceil(textWidth)
         let column = separate ? available : available - controls
-        line.frame = NSRect(x: 12, y: name == nil ? 12 : 8, width: column, height: 18)
+        line = NoticeText.make(title, font: font, color: style.ink, width: column)
+        fill = style.tint
+        super.init(frame: .zero)
+        line.setFrameOrigin(NSPoint(x: 12, y: name == nil ? 12 : 8))
         addSubview(line)
-        var height: CGFloat = name == nil ? 42 : 54
+        var height = line.frame.maxY + 12
         if let name {
-            let file = ReadingLabel(name, font: .systemFont(ofSize: 12),
-                                        color: style.ink.withAlphaComponent(0.74), truncation: .byTruncatingMiddle)
-            file.frame = NSRect(x: 12, y: 28, width: column, height: 17)
+            let file = NoticeText.make(name, font: detailFont, color: style.ink.withAlphaComponent(0.74),
+                                       width: column, minimum: 17)
+            file.setFrameOrigin(NSPoint(x: 12, y: line.frame.maxY + 2))
             file.toolTip = name
             addSubview(file)
+            height = file.frame.maxY + 9
         }
         var x: CGFloat = separate ? 12 : width - controls + 2
         var y: CGFloat = separate ? height - 5 : (height - 24) / 2

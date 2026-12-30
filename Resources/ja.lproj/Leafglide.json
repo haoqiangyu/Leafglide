@@ -161,7 +161,6 @@
   "Navigation history…": "移動履歴…",
   "Close": "閉じる",
   "Reading latest version…": "最新の内容を読み込み中…",
-  "Updated. Selection kept.": "更新されました。選択は維持されています。",
   "Clear the selection to refresh automatically": "選択を解除すると自動的に更新されます",
   "Show selection": "選択範囲を表示",
   "Showing the last readable version": "最後に読み込めた内容を表示中",
@@ -366,6 +365,8 @@
   "Next tab": "次のタブ",
   "Previous tab": "前のタブ",
   "Help": "ヘルプ",
+  "Allow and retry": "許可して再試行",
+  "To load “{0}”, allow access to this folder.": "「{0}」を読み込むには、このフォルダへのアクセスを許可してください。",
   "Select the folder containing linked documents or images.": "リンク先の書類や画像を含むフォルダを選択してください。",
   "Table header · Row 1": "表の見出し · 1行目",
   "Table · Row {0}": "表 · {0}行目",
@@ -527,5 +528,9 @@
   "Couldn’t open link": "リンクを開けませんでした",
   "No app can open this link": "このリンクを開けるアプリがありません",
   "Open this link in {0}?": "このリンクを「{0}」で開きますか？",
-  "Allow {0}: links in this tab until the document changes": "書類が変更されるまでこのタブで {0}: リンクを許可"
+  "Allow {0}: links in this tab until the document changes": "書類が変更されるまでこのタブで {0}: リンクを許可",
+  "Show and search TXT files in folders": "フォルダ内のTXTファイルを表示して検索する",
+  "Downsampled preview": "縮小プレビュー",
+  "Open With…": "このアプリケーションで開く…",
+  "Showing the previous version. Clear the selection to refresh.": "以前の版を表示中です。選択を解除すると更新されます。"
 }

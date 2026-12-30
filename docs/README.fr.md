@@ -36,7 +36,7 @@ Ouvrez le fichier dans votre éditeur avec `⇧⌘E`. Lorsque vous enregistrez, 
 
 Pour changer de langue, faites `⌘,` puis choisissez **Général → Langue**. Retrouvez le guide dans **Aide → Guide d’utilisation**.
 
-> **[v1.1.2](https://github.com/haoqiangyu/Leafglide/releases/tag/v1.1.2)** L’app charge les gros fichiers UTF-8 par sections à la demande. Un grand nombre de lignes ou de niveaux d’imbrication peut dépasser ses capacités. Coup d’œil charge les gros fichiers à la demande, estime la position de défilement et affiche le code des formules et diagrammes. La mise en page des tableaux et blocs de code peut varier entre deux parties.
+> **[v1.1.3](https://github.com/haoqiangyu/Leafglide/releases/tag/v1.1.3)** L’app charge les gros fichiers UTF-8 par sections à la demande. Un grand nombre de lignes ou de niveaux d’imbrication peut dépasser ses capacités. Coup d’œil charge les gros fichiers à la demande, estime la position de défilement et affiche les formules et les diagrammes Mermaid mis en forme lorsque c’est possible. La mise en page des tableaux et blocs de code peut varier entre deux parties.
 
 ## Homebrew · Mise à jour
 

@@ -161,7 +161,6 @@
   "Navigation history…": "নেভিগেশন ইতিহাস…",
   "Close": "বন্ধ করুন",
   "Reading latest version…": "সর্বশেষ সংস্করণ পড়া হচ্ছে…",
-  "Updated. Selection kept.": "আপডেট হয়েছে। নির্বাচন রাখা হয়েছে।",
   "Clear the selection to refresh automatically": "স্বয়ংক্রিয় রিফ্রেশের জন্য নির্বাচন সরান",
   "Show selection": "নির্বাচন দেখান",
   "Showing the last readable version": "সর্বশেষ পাঠযোগ্য সংস্করণ দেখানো হচ্ছে",
@@ -366,6 +365,8 @@
   "Next tab": "পরের ট্যাব",
   "Previous tab": "আগের ট্যাব",
   "Help": "সহায়তা",
+  "Allow and retry": "অনুমতি দিয়ে আবার চেষ্টা করুন",
+  "To load “{0}”, allow access to this folder.": "“{0}” লোড করতে এই ফোল্ডারে অ্যাক্সেসের অনুমতি দিন।",
   "Select the folder containing linked documents or images.": "লিঙ্ক করা নথি বা ছবির ফোল্ডার বাছুন।",
   "Table header · Row 1": "সারণির শিরোনাম · সারি ১",
   "Table · Row {0}": "সারণি · সারি {0}",
@@ -527,5 +528,9 @@
   "Couldn’t open link": "লিঙ্ক খোলা যায়নি",
   "No app can open this link": "এই লিঙ্কটি খোলার মতো কোনো অ্যাপ নেই",
   "Open this link in {0}?": "{0} দিয়ে এই লিঙ্কটি খুলবেন?",
-  "Allow {0}: links in this tab until the document changes": "নথি পরিবর্তন না হওয়া পর্যন্ত এই ট্যাবে {0}: লিঙ্কের অনুমতি দিন"
+  "Allow {0}: links in this tab until the document changes": "নথি পরিবর্তন না হওয়া পর্যন্ত এই ট্যাবে {0}: লিঙ্কের অনুমতি দিন",
+  "Show and search TXT files in folders": "ফোল্ডারে TXT ফাইল দেখান ও অনুসন্ধান করুন",
+  "Downsampled preview": "কম রেজোলিউশনের প্রিভিউ",
+  "Open With…": "যা দিয়ে খুলবেন…",
+  "Showing the previous version. Clear the selection to refresh.": "আগের সংস্করণ দেখানো হচ্ছে। রিফ্রেশ করতে নির্বাচন সরান।"
 }

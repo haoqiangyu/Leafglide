@@ -28,6 +28,7 @@ public enum Tree {
         let children: [Child]
     }
     public struct Index {
+        fileprivate var includeTXT = false
         fileprivate var listings = [URL: Listing]()
         public init() {}
         public private(set) var count = 0
@@ -54,7 +55,7 @@ public enum Tree {
         .isDirectoryKey, .isSymbolicLinkKey, .isPackageKey, .isHiddenKey, .isRegularFileKey,
     ]
 
-    private static func candidate(_ item: URL) throws -> Child? {
+    private static func candidate(_ item: URL, includeTXT: Bool) throws -> Child? {
         let name = item.lastPathComponent
         guard !skip.contains(name) else { return nil }
         let flags = try item.resourceValues(forKeys: keys)
@@ -62,7 +63,8 @@ public enum Tree {
         let folder = flags.isDirectory == true
         if folder {
             if flags.isPackage == true { return nil }
-        } else if flags.isRegularFile != true || !Paths.extensions.contains(item.pathExtension.lowercased()) {
+        } else if flags.isRegularFile != true || !Paths.extensions.contains(item.pathExtension.lowercased())
+            && !(includeTXT && item.pathExtension.lowercased() == "txt") {
             return nil
         }
         return Child(name: name, folder: folder, hidden: name.hasPrefix(".") || flags.isHidden == true)
@@ -71,7 +73,7 @@ public enum Tree {
     // Stream the same documents as the file tree, independent of expansion,
     // filename filters and the tree's visible row limit.
     static func walkDocuments(
-        _ root: URL, hidden: Bool, cancelled: () -> Bool, skipped: @escaping () -> Void,
+        _ root: URL, hidden: Bool, includeTXT: Bool = false, cancelled: () -> Bool, skipped: @escaping () -> Void,
         visit: (URL) throws -> Bool
     ) throws {
         if cancelled() { throw CancellationError() }
@@ -85,7 +87,7 @@ public enum Tree {
                 if cancelled() { throw CancellationError() }
                 guard let url = iterator.nextObject() as? URL else { return false }
                 let child: Child?
-                do { child = try candidate(url) } catch { skipped(); child = nil }
+                do { child = try candidate(url, includeTXT: includeTXT) } catch { skipped(); child = nil }
                 guard let child, hidden || !child.hidden else {
                     iterator.skipDescendants()
                     return true
@@ -139,7 +141,7 @@ public enum Tree {
             return a.name.localizedStandardCompare(b.name) == .orderedAscending
         }
     }
-    private static func listing(_ dir: URL, hidden: Bool, filter: String, exact: Bool, probe: Bool, cancelled: () -> Bool) throws -> (
+    private static func listing(_ dir: URL, hidden: Bool, includeTXT: Bool, filter: String, exact: Bool, probe: Bool, cancelled: () -> Bool) throws -> (
         children: [Child], complete: Bool, hasFile: Bool
     ) {
         var failure: Error?
@@ -165,7 +167,7 @@ public enum Tree {
                         more = false
                         break
                     }
-                    guard let child = try? candidate(item) else { continue }
+                    guard let child = try? candidate(item, includeTXT: includeTXT) else { continue }
                     if !child.folder && (hidden || !child.hidden) {
                         hasFile = true
                         if probe { return }
@@ -245,9 +247,10 @@ public enum Tree {
 
     public static func snapshot(
         _ url: URL, expanded: Set<URL>, hidden: Bool, filter: String, exact: Bool = false,
-        index: Index = Index(), willMonitor: (URL) -> Void = { _ in }, cancelled: () -> Bool
+        includeTXT: Bool = false, index: Index = Index(), willMonitor: (URL) -> Void = { _ in }, cancelled: () -> Bool
     ) throws -> Result {
         var result = Result()
+        result.index.includeTXT = includeTXT
         // Bound the result set, not the rank of a later filename. A better
         // match evicts the last entry of the worst tier, preserving ties.
         var tiers = Array(repeating: [Entry](), count: Rank.allCases.count)
@@ -279,13 +282,13 @@ public enum Tree {
             let children: [Child]
             let complete: Bool
             var hasFile: Bool
-            if let listing = index.listings[dir], listing.stamp == before {
+            if index.includeTXT == includeTXT, let listing = index.listings[dir], listing.stamp == before {
                 children = listing.children
                 complete = true
                 hasFile = children.contains { !$0.folder && (hidden || !$0.hidden) }
             } else {
                 (children, complete, hasFile) = try listing(
-                    dir, hidden: hidden, filter: filter, exact: exact, probe: probe, cancelled: cancelled)
+                    dir, hidden: hidden, includeTXT: includeTXT, filter: filter, exact: exact, probe: probe, cancelled: cancelled)
             }
             if complete, let before, before == Stamp(dir) { result.index.store(children, in: dir, at: before) }
             if probe && hasFile { return true }

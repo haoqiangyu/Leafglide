@@ -10,7 +10,7 @@ Without a folder open, **Files** lists the documents in this window. A book icon
 
 Press **⌘,** and choose **General → Language** to change the interface language or follow macOS. **Help → User guide** opens the guide in that language. Finder’s Quick Look extension follows the system language.
 
-With a folder open, **Files** hides folders that contain no visible Markdown documents. Click a file to open it in its own tab. Clicking an open file returns you to its tab. An angled arrow marks tabs from outside the folder.
+With a folder open, **Files** lists Markdown documents by default. Enable **Show and search TXT files in folders** in Reading settings → General to include text files. Click a file to open it in its own tab. Clicking an open file returns you to its tab. An angled arrow marks tabs from outside the folder.
 
 The start page suggests Leafglide only when another app opens `.md` files by default. Choose **Set up…** to change the default and see how to enable Quick Look. Dismiss the suggestion once to hide it for a week, or a second time to hide it permanently. You can always use **Leafglide → Default app & Quick Look…**.
 
@@ -31,7 +31,7 @@ Press Esc to return to the outline, search field or file list you were using bef
 
 Each press of **Esc** dismisses one layer. If folder search and Find are both open, Esc closes the search panel and keeps Find open. After you click back in the document, Esc closes the search you used most recently and keeps your reading position.
 
-With search closed, Esc clears a selection. Another press can cancel a pending copy, a batch of files being opened or a manual load. When no other action is pending, Esc stops following new content. Automatic updates and file monitoring continue.
+With search closed, Esc clears a selection. Use the Cancel button to stop copying or loading. Close the follow bar to stop following new content.
 
 Jumping to a line number highlights the entire source line for two seconds, including the line number on blank lines. A brief highlight marks other destinations. With Reduce Motion enabled in macOS, the highlight stays still for about a second. Reading, refreshing, preparing tabs and copying also use static icons.
 
@@ -79,7 +79,7 @@ These choices leave your files, folder permissions, editor preference and macOS 
 
 ## Global search
 
-Press **⇧⌘F** to search filenames and text together. After you open a folder with **⇧⌘O**, search covers Markdown documents in that folder and its subfolders. Otherwise it covers all open documents across all windows, including TXT files. Use **Aa** to match case.
+Press **⇧⌘F** to search filenames and text together. Search includes all documents open across windows, including TXT files. With a folder open, it also searches its Markdown files and subfolders, plus TXT files if enabled. Each file appears once. Use **Aa** to match case.
 
 Exact filenames appear first. Text matches are grouped by file. Click the arrow to collapse or expand a group. Use **↑ ↓** to choose a result and Return to open it. A text result takes you to the matching passage. A folder opens in the sidebar. Press Esc to close the panel.
 
@@ -125,7 +125,7 @@ Search shows up to 10,000 results. Stopping a scan keeps the results found so fa
 
 ## Search the document
 
-Press **⌘F** and use the menu on the left to switch between Text and Source. Choose **Search outline only** to move your query to the sidebar. Type `:12` to preview source line 12 and press Return to jump. Choose **Find literally** to search for those characters instead.
+Press **⌘F** and use the menu on the left to switch between Text and Source. Choose **Search outline only** to move your query to the sidebar. Find always treats `:12` as text. Press **⌘L**, type `12` and press Return to jump to source line 12.
 
 Select a word and press **⌘E** or choose Find selected text from the context menu. If you select the second of three occurrences, Find shows 2 / 3. Press ⌘G for the next match or ⇧⌘G for the previous one. Selecting text in front matter and using this command switches to Source.
 
@@ -139,11 +139,11 @@ The label next to Find shows whether you’re searching Text or Source. Text inc
 
 Find in Text matches image alt text. Copying an image without alt text gives you its filename. Once a standalone image loads, its placeholder filename disappears. Small icons next to text stay on the same line. Switch to Source to search filenames and image addresses.
 
-Search for “Equation” to locate inline and display math, or “diagram” or “Mermaid” to locate Mermaid diagrams. The Chinese interface uses “公式” and “图表”. Switch to Source to find variables and node names. Copying a selected equation or diagram gives you its TeX or Mermaid source.
+Search for “Equation” to locate inline and display math, or “diagram” or “Mermaid” to locate Mermaid diagrams. The Chinese interface uses “公式” and “图表”. Search directly for TeX expressions and node names to highlight the entire equation or diagram. Copying a selected equation or diagram gives you its TeX or Mermaid source.
 
 When you switch with ⌘/, Find follows the current occurrence or the closest match if it’s hidden. Counts can differ between views. Selections of any length carry over when the text and positions match exactly.
 
-When another editor saves the file, Find tries to keep the same occurrence selected. Switching back to an unchanged tab restores your text selection. Text and front matter have separate selections. If both contain a selection when the file changes, press Escape in each area or collapse front matter and clear the text selection to see the latest version.
+When another editor saves the file, Find tries to keep the same occurrence selected. Ordinary selections on unchanged lines move with the text when their position can be verified. Switching back to an unchanged tab restores your text selection. Text and front matter have separate selections. If both contain a selection when the file changes, press Escape in each area or collapse front matter and clear the text selection to see the latest version.
 
 If a file changes while you drag, the toolbar shows “Document updated”. After you release the mouse, you can still copy the original text. Show selection and Refresh now appear below the document. If you see “Reading latest version…” after another save, you can still copy the selection. Refresh now becomes available when the latest version is ready. Press Escape to clear the selection and read the latest version.
 
@@ -190,7 +190,7 @@ After an external save, click Changes next to the filename or press **⌥⌘R**.
 
 With a selection active, you can compare versions before refreshing. Choose Keep selection to continue copying or Refresh now to clear the selection and display the new version. If the file changes again, choose Show latest.
 
-Only the most recent update in the active tab is summarized. Switching tabs or closing the document clears the comparison. Nearby edits can be grouped into up to 12 ranges with a short excerpt for each.
+Each tab remembers its latest summary in memory. The comparison survives tab switches while the file is unchanged and clears when you close the tab. Nearby edits can be grouped into up to 12 ranges with a short excerpt for each.
 
 ## Read footnotes
 
@@ -198,11 +198,11 @@ Click a superscript number to visit a footnote. Click the number at the start of
 
 ## Diagrams and formulas
 
-Click a diagram to enlarge it. Choose View source above the diagram to inspect the original text. If rendering fails, the preview explains why. Choose Retry after a timeout or pause. You can still view or copy the full source for oversized, restricted or unsupported diagrams.
+Click a diagram to enlarge it. Diagram labels can include URLs as text. If rendering fails, select the message and press ⌘C to copy it. Line numbers in restriction messages count from the first line of Mermaid source. Choose View source to inspect the original text or Copy source to copy the entire diagram source. Choose Retry after a timeout or pause.
 
 When several inline formulas fail to render, match their circled numbers to the TeX below. View source takes you to the first formula in this group. Right-click a number and choose View formula source to go directly to that formula. Copying the group includes the full TeX without the numbers.
 
-Click a formula to copy its TeX. Right-click a formula and choose Zoom formula to inspect a long expression. Right-click the surrounding text and choose Copy formulas in paragraph to get all expressions in the paragraph in source order, one per line, including offscreen formulas. In a table, use Copy formulas in cell for just that cell.
+Click a formula to zoom in. Right-click and choose Copy TeX for its source. Right-click the surrounding text and choose Copy formulas in paragraph to get all expressions in the paragraph in source order, one per line, including offscreen formulas. In a table, use Copy formulas in cell for just that cell.
 
 ## Collapsed sections and HTML
 
@@ -212,7 +212,7 @@ Links in project documentation can lead straight to an API entry or table cell. 
 
 To read a reference alongside your original document, **⌘-click** a link within the document or to another local Markdown file. The destination opens in a new tab on the right. Press **⌘W** to return to your selection and search results. Web links still open in your browser.
 
-Local links can use relative paths, absolute paths or `file:///…` URLs. Click a Markdown link to read the document in Leafglide. Click a link to any other local file or folder to select it in Finder.
+Local links can use relative paths, absolute paths or `file:///…` URLs. Click a Markdown link to read the document in Leafglide. Click a local PDF, image or other common attachment to open it in its default app. Right-click to choose Open With… or Reveal in Finder. Folders, scripts and unsupported items are revealed in Finder.
 
 Hover over a link for half a second to see its label and destination. Email, phone and text links use your default apps. Review the app and address before opening other apps or connecting to servers. If you allow links in this tab, that choice applies to the same scheme and app until the document changes. Server links such as SMB and FTP always ask. Press Esc to cancel.
 
@@ -240,7 +240,7 @@ In a table, use accessibility actions to move between rows and columns or copy a
 
 Click an image or diagram to open the current preview. A sharper version replaces it when ready. Double-click to see detail and double-click again to fit. Drag or use the arrow keys to pan. Press Esc to close the preview.
 
-Use ⌘+ and ⌘− to zoom, ⌘9 to fit and ⌘0 to return to 100%. Large images are downsampled for display, so 100% refers to the preview size. Zooming the image leaves the document text size unchanged.
+Use ⌘+ and ⌘− to zoom, ⌘9 to fit and ⌘0 to return to 100%. At 100%, one original image pixel maps to one screen pixel. The toolbar flags downsampled previews of very large images, where fine detail may be lost. Zooming the image leaves the document text size unchanged.
 
 If an image is missing, check the filename and message. Restore or repair the file, then click **Retry**. Use **View source** to check the reference. You can locate a local SVG in Finder. Remote images require HTTPS and are off by default.
 
@@ -249,7 +249,8 @@ If an image is missing, check the filename and message. Restore or repair the fi
 - If a file disappears or becomes unreadable, choose **Save As…** to save the full Markdown from the last readable version. Once the new file loads, it opens in the same tab with your reading position and selection intact. If you cancel or the save fails, the original text stays visible. You can also choose **Copy source** to copy the Markdown to the clipboard.
 - Returning to the tab checks the disk first. If the read fails, a copy may still be available in memory. Save or copy important text promptly. Closing the tab, clearing the cache or running low on memory can discard that version.
 - If a file moves, you can still copy the displayed text. Choose **Locate…** and select the file at its new location. After a successful read, the same tab restores your reading position and watches the new file. Canceling or choosing an unreadable file leaves the original tab intact.
-- For a relative link or image, use **Allow folder…** or **Allow folder access…** and choose only the directory containing the required items. Retry the link if needed.
+- If an image says **Read access required**, use **Show in Finder** or **Copy path** to check its location. Choose **Allow folder access…** to open the image’s folder in the picker. Check the path and choose **Allow and retry** to reload the image.
+- For a relative link, use **Allow folder…** and choose only the directory containing the required items. Retry the link if needed.
 - **Forget folder grants** under Reading settings → General closes folder trees in all windows and forgets their directories. Open documents and individual file grants remain available. You can clear the recent list separately.
 
 ## Quick Look in Finder
@@ -260,7 +261,7 @@ Expand **Set by file extension** under **Markdown files** and use the menu on ea
 
 Choose Quick Look settings and enable Leafglide under Quick Look.
 
-Select a file in Finder and press Space. Click Open with Leafglide at the top right to keep reading. If another application is the default, choose File → Open With → Leafglide in Finder. Quick Look shows the source for diagrams and equations.
+Select a file in Finder and press Space. Click Open with Leafglide at the top right to keep reading. If another application is the default, choose File → Open With → Leafglide in Finder. Quick Look renders diagrams and equations when possible and shows source if rendering fails or exceeds the preview budget. The extension has the network client entitlement for WebKit. It renders Mermaid using a bundled script and blocks external connections and navigation from the page.
 
 Scroll through large files or drag the vertical scrollbar to jump. For files over 1 MiB and complex documents, Quick Look loads content on demand and estimates scroll positions. Very long lines and complex content may appear as source. Tables, code and references can look different across loading boundaries.
 

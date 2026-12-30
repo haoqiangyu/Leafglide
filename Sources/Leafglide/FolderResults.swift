@@ -10,7 +10,7 @@ struct FolderResults: View {
             HStack(spacing: 6) {
                 let root = d.folder.ref?.url
                 Image(systemName: root == nil ? "doc.on.doc" : "folder").accessibilityHidden(true)
-                Text(verbatim: root?.lastPathComponent ?? L("已打开的文档", "Open documents"))
+                Text(verbatim: (root.map { $0.lastPathComponent + " + " } ?? "") + L("已打开的文档", "Open documents"))
                     .lineLimit(1).truncationMode(.middle).help(d.folder.ref?.url.path ?? "")
                 Spacer(minLength: 8)
                 if matches.count > 0 {
@@ -135,8 +135,9 @@ final class MatchTable: NSTableView, NSTableViewDataSource, NSTableViewDelegate 
             cell.arrow.image = NSImage(systemSymbolName: icon, accessibilityDescription: nil)
             cell.count.stringValue = group.hits.isEmpty ? "" : String(group.hits.count)
             let name = group.url.lastPathComponent
-            let parent = desk.folder.ref.map {
-                group.url.pathComponents.dropFirst($0.url.pathComponents.count).dropLast().joined(separator: "/")
+            let parent = desk.folder.ref.flatMap { root -> String? in
+                guard group.url.pathComponents.starts(with: root.url.pathComponents) else { return nil }
+                return group.url.pathComponents.dropFirst(root.url.pathComponents.count).dropLast().joined(separator: "/")
             } ?? results.parents[group.url] ?? group.url.readerFolder()
             if group.nameMatch, let range = name.range(of: results.query,
                 options: results.exact ? [] : .caseInsensitive, locale: .current) {

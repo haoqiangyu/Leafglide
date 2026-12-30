@@ -36,7 +36,7 @@ brew install --cask haoqiangyu/tap/leafglide
 
 按 `⌘,`，在「一般 → 語言」選擇介面語言。從「輔助說明 → 使用手冊」開啟對應語言的手冊。
 
-> **[v1.1.2](https://github.com/haoqiangyu/Leafglide/releases/tag/v1.1.2)** 主程式會視需要分段載入大型 UTF-8 檔案。行數過多或巢狀結構過深時，可能無法顯示全文。快速查看會視需要載入大型檔案，捲軸顯示的是估計位置。跨越載入範圍的程式碼與表格可能有排版差異，公式和圖表則以原始碼顯示。
+> **[v1.1.3](https://github.com/haoqiangyu/Leafglide/releases/tag/v1.1.3)** 主程式會視需要分段載入大型 UTF-8 檔案。行數過多或巢狀結構過深時，可能無法顯示全文。快速查看會視需要載入大型檔案，捲軸顯示的是估計位置。跨越載入範圍的程式碼與表格可能有排版差異，快速查看會嘗試排版公式並繪製 Mermaid 圖表，失敗或超限時顯示原始碼。
 
 ## Homebrew · 更新
 

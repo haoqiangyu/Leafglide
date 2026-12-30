@@ -161,7 +161,6 @@
   "Navigation history…": "瀏覽記錄…",
   "Close": "關閉",
   "Reading latest version…": "正在讀取新版…",
-  "Updated. Selection kept.": "文件已更新，所選範圍已保留",
   "Clear the selection to refresh automatically": "清除所選範圍後將自動重新整理",
   "Show selection": "檢視所選範圍",
   "Showing the last readable version": "顯示上次可讀版本",
@@ -366,6 +365,8 @@
   "Next tab": "下一個分頁",
   "Previous tab": "上一個分頁",
   "Help": "輔助說明",
+  "Allow and retry": "允許並重試",
+  "To load “{0}”, allow access to this folder.": "若要載入「{0}」，請允許存取下列檔案夾。",
   "Select the folder containing linked documents or images.": "選擇包含相關圖片或文件的資料夾。",
   "Table header · Row 1": "表頭 · 第 1 列",
   "Table · Row {0}": "表格 · 第 {0} 列",
@@ -527,5 +528,9 @@
   "Couldn’t open link": "無法打開連結",
   "No app can open this link": "沒有可打開此連結的 App",
   "Open this link in {0}?": "允許使用「{0}」打開此連結嗎？",
-  "Allow {0}: links in this tab until the document changes": "在此標籤頁允許 {0}: 連結，直到文件變更"
+  "Allow {0}: links in this tab until the document changes": "在此標籤頁允許 {0}: 連結，直到文件變更",
+  "Show and search TXT files in folders": "在檔案夾中顯示並搜尋 TXT 檔案",
+  "Downsampled preview": "已降低解析度的預覽",
+  "Open With…": "打開方式…",
+  "Showing the previous version. Clear the selection to refresh.": "正在顯示舊版，清除選取範圍後自動重新整理。"
 }

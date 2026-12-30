@@ -14,7 +14,7 @@ extension ReadingCoordinates {
         excerpt(for: hit, language: chinese ? .chinese : .english)
     }
 
-    public func excerpt(for hit: NSRange, language: ReaderLanguage) -> FindExcerpt? {
+    public func excerpt(for hit: NSRange, language: ReaderLanguage, query: String = "", exactCase: Bool = false) -> FindExcerpt? {
         guard hit.location >= 0, hit.location < text.length,
             hit.length > 0, hit.length <= text.length - hit.location
         else { return nil }
@@ -50,6 +50,20 @@ extension ReadingCoordinates {
                 }
             } else {
                 section = language.text("正文", "Document")
+            }
+        }
+
+        // Show a matching node or TeX instead of a list of identical labels.
+        if !source, !query.isEmpty, !document.objects.isEmpty {
+            let objects = document.objects
+            let (range, content) = objects[objects.floorIndex(hit.location) { $0.0.location }]
+            if range == hit, content.utf8.count <= 65536 {
+                let body = content as NSString
+                let found = body.range(of: query, options: exactCase ? [] : .caseInsensitive)
+                if found.location != NSNotFound {
+                    let label = range.length == 1 ? language.text("公式", "Equation") : language.text("Mermaid 图表", "Mermaid diagram")
+                    return FindExcerpt(stream: body, range: found, section: section + " · " + label)
+                }
             }
         }
 

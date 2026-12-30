@@ -63,6 +63,7 @@ struct ReadingSettings: View {
     private var general: some View {
         VStack(alignment: .leading, spacing: 10) {
             Toggle(L("显示隐藏文件", "Show hidden files"), isOn: $library.options.hidden)
+            Toggle(L("在文件夹中显示并搜索 TXT 文件", "Show and search TXT files in folders"), isOn: $library.options.includeTXT)
             VStack(alignment: .leading, spacing: 4) {
                 Toggle(L("自动加载外部 HTTPS 图片", "Load remote HTTPS images"), isOn: $library.options.remote)
                 Text(L("开启后，图片服务器会收到请求并获知你的网络地址。",

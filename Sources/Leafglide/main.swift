@@ -430,7 +430,7 @@ extension Desk {
     func openFolder(_ url: URL) {
         openFolder(Reference(url))
     }
-    func panel(folder: Bool = false, grant: Bool = false, includingFolders: Bool = false) {
+    func panel(folder: Bool = false, grant: Bool = false, includingFolders: Bool = false, image: URL? = nil) {
         guard let window else { return }
         let p = NSOpenPanel()
         if folder {
@@ -440,7 +440,14 @@ extension Desk {
         } else {
             DocumentPicker.configure(p, multiple: true, directories: includingFolders)
         }
-        if grant {
+        if grant, let image, image.isFileURL {
+            let directory = image.deletingLastPathComponent()
+            let name = Paths.linkPreview(image.lastPathComponent)
+            p.directoryURL = directory
+            p.prompt = L("允许并重试", "Allow and retry")
+            p.message = L("要加载「\(name)」，请允许访问以下文件夹。", "To load “\(name)”, allow access to this folder.")
+                + "\n" + Paths.linkPreview(directory.path, limit: 1024)
+        } else if grant {
             p.directoryURL = active.url?.deletingLastPathComponent()
             p.message = L(
                 "选择包含相关图片或文档的文件夹。",

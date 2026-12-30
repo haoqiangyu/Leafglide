@@ -141,7 +141,7 @@ private struct Files: View {
                 FolderList(desk: d, visible: visible, version: tree.version, cursor: tree.cursor, active: d.active.url,
                            dark: d.library.dark, language: d.library.language)
                 if tree.rows.isEmpty && tree.ready && tree.error.isEmpty {
-                    Text(L("没有 Markdown 文件", "No Markdown files"))
+                    Text(d.library.options.includeTXT ? L("没有匹配的结果", "No matches") : L("没有 Markdown 文件", "No Markdown files"))
                         .foregroundStyle(.secondary).padding(.top, 14)
                 }
             }

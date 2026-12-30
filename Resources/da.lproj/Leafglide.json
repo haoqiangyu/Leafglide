@@ -161,7 +161,6 @@
   "Navigation history…": "Navigationshistorik…",
   "Close": "Luk",
   "Reading latest version…": "Læser seneste version…",
-  "Updated. Selection kept.": "Opdateret. Markeringen er bevaret.",
   "Clear the selection to refresh automatically": "Fjern markeringen for at opdatere automatisk",
   "Show selection": "Vis markering",
   "Showing the last readable version": "Viser seneste læsbare version",
@@ -366,6 +365,8 @@
   "Next tab": "Næste fane",
   "Previous tab": "Forrige fane",
   "Help": "Hjælp",
+  "Allow and retry": "Tillad og prøv igen",
+  "To load “{0}”, allow access to this folder.": "Giv adgang til denne mappe for at indlæse “{0}”.",
   "Select the folder containing linked documents or images.": "Vælg mappen med tilknyttede dokumenter eller billeder.",
   "Table header · Row 1": "Tabeloverskrift · Række 1",
   "Table · Row {0}": "Tabel · Række {0}",
@@ -527,5 +528,9 @@
   "Couldn’t open link": "Kunne ikke åbne linket",
   "No app can open this link": "Ingen app kan åbne dette link",
   "Open this link in {0}?": "Åbn dette link i {0}?",
-  "Allow {0}: links in this tab until the document changes": "Tillad {0}:-links i denne fane, indtil dokumentet ændres"
+  "Allow {0}: links in this tab until the document changes": "Tillad {0}:-links i denne fane, indtil dokumentet ændres",
+  "Show and search TXT files in folders": "Vis og søg i TXT-filer i mapper",
+  "Downsampled preview": "Visning i lavere opløsning",
+  "Open With…": "Åbn med…",
+  "Showing the previous version. Clear the selection to refresh.": "Viser den tidligere version. Fjern markeringen for at opdatere."
 }

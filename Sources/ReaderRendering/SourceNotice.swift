@@ -1,20 +1,51 @@
 import AppKit
 
+// Keep status, path and source independently selectable so copying one
+// never includes the warning icon, action titles or the other fields.
+enum NoticeText {
+    static func make(_ text: String, font: NSFont, color: NSColor, width: CGFloat,
+                     minimum: CGFloat = 18, inset: CGFloat = 0) -> NSTextView {
+        let label = NSTextView(usingTextLayoutManager: true)
+        label.isRichText = false
+        label.isEditable = false
+        label.isSelectable = true
+        label.enabledTextCheckingTypes = 0
+        label.drawsBackground = false
+        label.textContainerInset = NSSize(width: 0, height: inset)
+        label.textContainer?.lineFragmentPadding = 0
+        label.isVerticallyResizable = false
+        label.setFrameSize(NSSize(width: width, height: minimum))
+        label.textContainer?.size = NSSize(width: width, height: .greatestFiniteMagnitude)
+        label.font = font
+        label.textColor = color
+        label.string = text
+        if let manager = label.textLayoutManager {
+            manager.ensureLayout(for: manager.documentRange)
+            let height = ceil(manager.usageBoundsForTextContainer.height) + 2 * inset
+            label.setFrameSize(NSSize(width: width, height: max(minimum, height)))
+        }
+        return label
+    }
+}
+
 /// A selectable source preview stays available while the user retries a diagram.
 /// It shares the reader's colors and actions, including when the text is clipped.
 final class SourceNotice: Flipped {
     private let rail = MarkerRail()
-    private let status: ReadingLabel
+    let status: NSTextView
     let preview: NSTextView
-    var title: String { status.text }
+    var title: String { status.string }
 
     init(_ title: String, preview: NSTextView, style: ReadingStyle, actions: [ReadingAction],
          starts: [Int] = []) {
         self.preview = preview
         let font = NSFont.systemFont(ofSize: 13, weight: .medium)
-        status = ReadingLabel(title, font: font, color: style.ink, truncation: .byWordWrapping)
         let gutter: CGFloat = starts.isEmpty ? 0 : 22
         let width = preview.frame.width + gutter
+        let controls = actions.reduce(CGFloat.zero) { $0 + $1.frame.width } + CGFloat(max(0, actions.count - 1)) * 12
+        let inline = !actions.isEmpty && 22 + title.size(withAttributes: [.font: font]).width + 16 + controls <= width
+        let available = max(1, width - 22 - (inline ? controls + 16 : 0))
+        status = NoticeText.make(title, font: font, color: style.ink, width: available)
         super.init(frame: .zero)
         setAccessibilityElement(false)
         // Avoid allocating an additional full-size drawing surface for every
@@ -26,14 +57,7 @@ final class SourceNotice: Flipped {
         rail.warning = style.warningInk
         rail.setAccessibilityElement(false)
         addSubview(rail)
-        let controls = actions.reduce(CGFloat.zero) { $0 + $1.frame.width } + CGFloat(max(0, actions.count - 1)) * 12
-        let inline = !actions.isEmpty && 22 + status.frame.width + 16 + controls <= width
-        let available = max(1, width - 22 - (inline ? controls + 16 : 0))
-        let size = (title as NSString).boundingRect(
-            with: NSSize(width: available, height: .greatestFiniteMagnitude),
-            options: [.usesLineFragmentOrigin, .usesFontLeading], attributes: [.font: font])
-        let h = max(18, ceil(size.height) + 1)
-        status.frame = NSRect(x: 34, y: 11, width: available, height: h)
+        status.setFrameOrigin(NSPoint(x: 34, y: 11))
         addSubview(status)
         var y = status.frame.maxY + 4
         if !actions.isEmpty {
@@ -105,7 +129,7 @@ final class SourceNotice: Flipped {
 
     func retrying(_ style: ReadingStyle) {
         for case let action as ReadingAction in subviews where action !== toggle { action.isEnabled = false }
-        status.update(style.label("正在重试…", "Retrying…"))
+        status.string = style.label("正在重试…", "Retrying…")
         NSAccessibility.post(element: status, notification: .valueChanged)
     }
 

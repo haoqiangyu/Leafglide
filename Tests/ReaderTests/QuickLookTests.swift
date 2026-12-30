@@ -156,12 +156,13 @@ final class QuickLookTests: XCTestCase {
         let preview = LeafglidePreview()
         show(path, in: preview)
         let body = try body(preview).string
-        XCTAssertEqual(body.filter { $0 == "\u{fffc}" }.count, 5)
+        // Five local thumbnails and two rendered formulas.
+        XCTAssertEqual(body.filter { $0 == "\u{fffc}" }.count, 7)
         XCTAssertFalse(body.contains("item1"))
         XCTAssertTrue(body.contains("item6"))
-        XCTAssertTrue(body.contains("$x$"))
-        XCTAssertTrue(body.contains("TeX"))
-        XCTAssertTrue(body.contains("$$y^2$$"))
+        XCTAssertFalse(body.contains("$x$"))
+        XCTAssertFalse(body.contains("TeX"))
+        XCTAssertFalse(body.contains("$$y^2$$"))
         XCTAssertTrue(body.contains("FINAL"))
     }
 

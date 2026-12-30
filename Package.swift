@@ -22,7 +22,7 @@ let package = Package(
             ]),
         .target(name: "ReaderRendering", dependencies: ["ReaderCore", "SwiftMath"]),
         .executableTarget(name: "Leafglide", dependencies: ["ReaderRendering", "ReaderCore", "ReaderPreview"]),
-        .target(name: "ReaderPreview", dependencies: ["ReaderCore"]),
+        .target(name: "ReaderPreview", dependencies: ["ReaderCore", "ReaderRendering"]),
         .executableTarget(
             name: "QuickLook", dependencies: ["ReaderPreview"],
             linkerSettings: [

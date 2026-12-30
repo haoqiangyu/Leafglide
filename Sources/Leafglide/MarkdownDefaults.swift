@@ -160,13 +160,13 @@ struct MarkdownSetupHint: View {
 
     private func refresh() {
         now = Date()
-        guard now.timeIntervalSince1970 >= nextReminder, !desk.defaultsOpen else { return }
-        suggestDefault = MarkdownDefaults.shouldSuggestDefaultReader()
+        suggestDefault = now.timeIntervalSince1970 >= nextReminder && !desk.defaultsOpen
+            && MarkdownDefaults.shouldSuggestDefaultReader()
     }
 
     var body: some View {
         VStack(spacing: 0) {
-            if suggestDefault, now.timeIntervalSince1970 >= nextReminder {
+            if suggestDefault, !desk.defaultsOpen, now.timeIntervalSince1970 >= nextReminder {
                 HStack(spacing: 10) {
                     Image(systemName: "doc.text")
                         .foregroundStyle(desk.library.tint).accessibilityHidden(true)
@@ -188,7 +188,7 @@ struct MarkdownSetupHint: View {
         }
         .frame(maxWidth: .infinity)
         .onAppear(perform: refresh)
-        .onChange(of: desk.defaultsOpen) { _, open in if !open { refresh() } }
+        .onChange(of: desk.defaultsOpen) { _, _ in refresh() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             refresh()
         }

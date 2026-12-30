@@ -161,7 +161,6 @@
   "Navigation history…": "سجل التنقل…",
   "Close": "إغلاق",
   "Reading latest version…": "جارٍ قراءة أحدث نسخة…",
-  "Updated. Selection kept.": "تم التحديث مع إبقاء التحديد.",
   "Clear the selection to refresh automatically": "ألغِ التحديد للتحديث تلقائيًا",
   "Show selection": "إظهار التحديد",
   "Showing the last readable version": "تُعرض آخر نسخة مقروءة",
@@ -366,6 +365,8 @@
   "Next tab": "علامة التبويب التالية",
   "Previous tab": "علامة التبويب السابقة",
   "Help": "مساعدة",
+  "Allow and retry": "السماح وإعادة المحاولة",
+  "To load “{0}”, allow access to this folder.": "لتحميل «{0}»، اسمح بالوصول إلى هذا المجلد.",
   "Select the folder containing linked documents or images.": "اختر المجلد الذي يضم المستندات أو الصور المرتبطة.",
   "Table header · Row 1": "رأس الجدول · الصف 1",
   "Table · Row {0}": "جدول · الصف {0}",
@@ -527,5 +528,9 @@
   "Couldn’t open link": "تعذّر فتح الرابط",
   "No app can open this link": "لا يوجد تطبيق يمكنه فتح هذا الرابط",
   "Open this link in {0}?": "هل تريد فتح هذا الرابط في {0}؟",
-  "Allow {0}: links in this tab until the document changes": "السماح بروابط {0}: في علامة التبويب هذه حتى يتغير المستند"
+  "Allow {0}: links in this tab until the document changes": "السماح بروابط {0}: في علامة التبويب هذه حتى يتغير المستند",
+  "Show and search TXT files in folders": "عرض ملفات TXT والبحث فيها ضمن المجلدات",
+  "Downsampled preview": "معاينة بدقة مخفّضة",
+  "Open With…": "فتح باستخدام…",
+  "Showing the previous version. Clear the selection to refresh.": "تظهر النسخة السابقة. ألغِ التحديد للتحديث."
 }

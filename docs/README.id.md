@@ -36,7 +36,7 @@ Dokumen di Leafglide hanya bisa dibaca. Tekan `⇧⌘E` untuk mengedit di app la
 
 Pilih Bahasa Indonesia di **⌘, → Umum → Bahasa**. Anda bisa membuka panduan kapan saja lewat **Bantuan → Panduan pengguna**.
 
-> **[v1.1.2](https://github.com/haoqiangyu/Leafglide/releases/tag/v1.1.2)** App memuat file UTF-8 besar per bagian sesuai kebutuhan. Jumlah baris dan kedalaman struktur juga dibatasi. Lihat Cepat memuat file besar sesuai kebutuhan dan memperkirakan posisi gulir. Tata letak tabel atau kode bisa berbeda di batas antarbagian. Rumus dan diagram tampil sebagai kode sumber.
+> **[v1.1.3](https://github.com/haoqiangyu/Leafglide/releases/tag/v1.1.3)** App memuat file UTF-8 besar per bagian sesuai kebutuhan. Jumlah baris dan kedalaman struktur juga dibatasi. Lihat Cepat memuat file besar sesuai kebutuhan dan memperkirakan posisi gulir. Tata letak tabel atau kode bisa berbeda di batas antarbagian. Rumus dan diagram Mermaid dirender jika memungkinkan.
 
 ## Homebrew · Pembaruan
 

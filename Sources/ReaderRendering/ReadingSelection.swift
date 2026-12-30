@@ -20,6 +20,32 @@ public struct ReadingSelection {
                                 length: length, base: base, focus: focus, cell: cell)
     }
 
+    /// Only carry a selection across verified, unchanged lines. In particular,
+    /// never guess between two occurrences of the same selected word.
+    public func moved(from old: Snapshot, to next: Snapshot, changes: RevisionChanges) -> Self? {
+        guard belongs(to: old), url == next.source.url, changes.compares(old.source, next.source), cell == nil,
+            base != focus, abs(base - focus) <= 65536 else { return nil }
+        let left = min(base, focus), right = max(base, focus) - 1
+        let start = source ? left : old.sourcePosition(left)
+        let end = source ? right : old.sourcePosition(right)
+        let lines = old.source.lineOffsets, newLines = next.source.lineOffsets
+        let first = lines.floorIndex(start), last = lines.floorIndex(end)
+        guard first <= last, let target = changes.unchangedRow(first), newLines.indices.contains(target),
+            changes.unchangedRow(last) == target + last - first,
+            !changes.regions.contains(where: { $0.before.lowerBound > first && $0.before.lowerBound <= last })
+        else { return nil }
+        let shift = newLines[target] - lines[first]
+        let a = source ? left + shift : next.position(sourceOffset: start + shift)
+        let b = source ? right + shift : next.position(sourceOffset: end + shift)
+        let text = source ? next.source.text as NSString : next.body
+        let r = NSRange(location: left, length: right - left + 1)
+        let moved = NSRange(location: a, length: b - a + 1)
+        guard ReadingView.identical(source ? old.source.text as NSString : old.body, r, text, moved),
+            source || old.copy(r).utf8.elementsEqual(next.copy(moved).utf8) else { return nil }
+        return Self(url: url, digest: next.source.digest, source: source, preserve: preserve,
+                    length: text.length, base: base < focus ? a : b + 1, focus: base < focus ? b + 1 : a, cell: nil)
+    }
+
     public func belongs(to doc: Snapshot) -> Bool {
         doc.source.url == url && doc.source.digest == digest
     }

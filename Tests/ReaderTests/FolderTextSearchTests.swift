@@ -23,6 +23,31 @@ final class FolderTextSearchTests: XCTestCase {
                                   language: .english, limit: limit, cancelled: { false }) { batches.append($0) }
         return batches
     }
+    func testCombinedScopeAndTXTPreference() throws {
+        let root = try directory(), other = try directory()
+        try write(root, "one.md", "needle")
+        try write(root, "two.TXT", "needle")
+        try write(root, "three.md", "needle")
+        try write(other, "four.txt", "needle")
+        try write(other, "five.md", "needle")
+        let opened = [root.appendingPathComponent("one.md"), other.appendingPathComponent("four.txt")]
+            .map { FolderTextSearch.OpenDocument(Reference($0)) }
+        var index = Tree.Index()
+        for include in [false, true, false] {
+            let tree = try Tree.snapshot(root, expanded: [], hidden: false, filter: "",
+                                         includeTXT: include, index: index, cancelled: { false })
+            index = tree.index
+            XCTAssertEqual(tree.rows.count, include ? 3 : 2)
+            let scope = FolderTextSearch.Scope.folder(root, hidden: false, includeTXT: include, opened: opened)
+            var files = [String]()
+            try FolderTextSearch.scan(scope, query: "needle", exact: false, preserve: false,
+                                      language: .english, cancelled: { false }) { batch in
+                files += batch.groups.map { $0.url.lastPathComponent }
+            }
+            XCTAssertEqual(files.sorted(), ["four.txt", "one.md", "three.md"] + (include ? ["two.TXT"] : []))
+        }
+    }
+
     func testOpenDocumentsIncludeLiveSnapshotAndDormantTextWithoutSiblings() throws {
         let root = try directory()
         try write(root, "Leaf.md", "Leaf in the reader")

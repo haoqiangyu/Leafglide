@@ -161,7 +161,6 @@
   "Navigation history…": "Riwayat navigasi…",
   "Close": "Tutup",
   "Reading latest version…": "Membaca versi terbaru…",
-  "Updated. Selection kept.": "Diperbarui. Pilihan dipertahankan.",
   "Clear the selection to refresh automatically": "Batalkan pilihan untuk menyegarkan otomatis",
   "Show selection": "Tampilkan pilihan",
   "Showing the last readable version": "Menampilkan versi terakhir yang dapat dibaca",
@@ -366,6 +365,8 @@
   "Next tab": "Tab berikutnya",
   "Previous tab": "Tab sebelumnya",
   "Help": "Bantuan",
+  "Allow and retry": "Izinkan dan coba lagi",
+  "To load “{0}”, allow access to this folder.": "Untuk memuat “{0}”, izinkan akses ke folder ini.",
   "Select the folder containing linked documents or images.": "Pilih folder berisi dokumen atau gambar tertaut.",
   "Table header · Row 1": "Kepala tabel · Baris 1",
   "Table · Row {0}": "Tabel · Baris {0}",
@@ -527,5 +528,9 @@
   "Couldn’t open link": "Tidak dapat membuka tautan",
   "No app can open this link": "Tidak ada aplikasi yang dapat membuka tautan ini",
   "Open this link in {0}?": "Buka tautan ini di {0}?",
-  "Allow {0}: links in this tab until the document changes": "Izinkan tautan {0}: di tab ini sampai dokumen berubah"
+  "Allow {0}: links in this tab until the document changes": "Izinkan tautan {0}: di tab ini sampai dokumen berubah",
+  "Show and search TXT files in folders": "Tampilkan dan cari file TXT di folder",
+  "Downsampled preview": "Pratinjau resolusi rendah",
+  "Open With…": "Buka Dengan…",
+  "Showing the previous version. Clear the selection to refresh.": "Menampilkan versi sebelumnya. Hapus pilihan untuk memuat ulang."
 }

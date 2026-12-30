@@ -54,10 +54,8 @@ extension Desk {
         }
 
         if cancelReadingSelection() { return true }
-        if copying { Transfer.shared.cancel(for: self); return true }
-        if preparing { cancelOpening(); return true }
-        if loading && userInitiatedRead && parseJob != nil { cancel(); return true }
-        if active.followState.visible && doc != nil { setFollowing(false); return true }
+        // Background work and following have dedicated controls. Repeated
+        // Escape presses while dismissing a search must not stop either.
         return false
     }
 }

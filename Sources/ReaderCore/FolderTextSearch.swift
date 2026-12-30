@@ -36,7 +36,7 @@ public enum FolderTextSearch {
     }
 
     public enum Scope {
-        case folder(URL, hidden: Bool)
+        case folder(URL, hidden: Bool, includeTXT: Bool = false, opened: [OpenDocument] = [])
         case documents([OpenDocument])
     }
 
@@ -120,7 +120,7 @@ public enum FolderTextSearch {
                 var hits = [Hit]()
                 for range in matches.prefix(remaining) {
                     if cancelled() { throw CancellationError() }
-                    if let excerpt = coordinates.excerpt(for: range, language: language) {
+                    if let excerpt = coordinates.excerpt(for: range, language: language, query: query, exactCase: exact) {
                         hits.append(Hit(range: range, excerpt: excerpt))
                     }
                 }
@@ -143,14 +143,33 @@ public enum FolderTextSearch {
                 return true
             }
         }
+        let opened: [OpenDocument]
         switch scope {
-        case .folder(let root, let hidden):
+        case .documents(let documents): opened = documents
+        case .folder(_, _, _, let documents): opened = documents
+        }
+        // A tab grants access only to its own file. Never enumerate its parent.
+        for document in opened {
+            if cancelled() { throw CancellationError() }
+            let more = try autoreleasepool {
+                try visit(document.reference.url) {
+                    if let snapshot = document.snapshot { return try find(snapshot, cancelled) }
+                    var ref = document.reference
+                    let lease = ref.access()
+                    return try withExtendedLifetime(lease) { try search(read(ref.url), cancelled) }
+                }
+            }
+            if !more { break }
+        }
+        scanFolder: if case .folder(let root, let hidden, let includeTXT, _) = scope, !batch.truncated {
+            let seen = Set(opened.map { Paths.displayPath($0.reference.url) })
             let width = min(4, max(1, lanes))
             if width == 1 {
-                try Tree.walkDocuments(root, hidden: hidden, cancelled: cancelled, skipped: { batch.skipped += 1 }) { url in
-                    try visit(url) { try search(read(url), cancelled) }
+                try Tree.walkDocuments(root, hidden: hidden, includeTXT: includeTXT, cancelled: cancelled, skipped: { batch.skipped += 1 }) { url in
+                    if seen.contains(Paths.displayPath(url)) { return true }
+                    return try visit(url) { try search(read(url), cancelled) }
                 }
-                break
+                break scanFolder
             }
             let queue = OperationQueue()
             queue.qualityOfService = .utility
@@ -175,7 +194,8 @@ public enum FolderTextSearch {
                 skipped = 0
                 return true
             }
-            try Tree.walkDocuments(root, hidden: hidden, cancelled: cancelled, skipped: { skipped += 1 }) { url in
+            try Tree.walkDocuments(root, hidden: hidden, includeTXT: includeTXT, cancelled: cancelled, skipped: { skipped += 1 }) { url in
+                if seen.contains(Paths.displayPath(url)) { return true }
                 // Avoid reading a known large file while small trees are live.
                 let small = (Stamp(url)?.size ?? .max) < 512 << 10
                 if !small || remaining <= 1 {
@@ -199,20 +219,6 @@ public enum FolderTextSearch {
                 return true
             }
             if !batch.truncated { _ = try drain() }
-        case .documents(let documents):
-            // A tab grants access only to its own file. Never enumerate its parent.
-            for document in documents {
-                if cancelled() { throw CancellationError() }
-                let more = try autoreleasepool {
-                    try visit(document.reference.url) {
-                        if let snapshot = document.snapshot { return try find(snapshot, cancelled) }
-                        var ref = document.reference
-                        let lease = ref.access()
-                        return try withExtendedLifetime(lease) { try search(read(ref.url), cancelled) }
-                    }
-                }
-                if !more { break }
-            }
         }
         if cancelled() { throw CancellationError() }
         if !batch.groups.isEmpty || batch.skipped > 0 || batch.truncated { deliver(batch) }

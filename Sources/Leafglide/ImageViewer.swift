@@ -118,9 +118,20 @@ final class ImageViewer: NSView {
     private let line = NSBox()
     private(set) var autoFit = true
     private var lastSize = NSSize.zero
+    private var nativeScale: CGFloat {
+        preview.nativeScale(backing: window?.backingScaleFactor ?? 1)
+    }
+    override func viewDidChangeBackingProperties() {
+        super.viewDidChangeBackingProperties()
+        if autoFit { fitImage() } else { update() }
+    }
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        if window != nil && autoFit { fitImage() }
+    }
     private var fitScale: CGFloat {
         let room = scroll.contentSize
-        return min(1, max(1, room.width - 28) / canvas.frame.width, max(1, room.height - 28) / canvas.frame.height)
+        return min(nativeScale, max(1, room.width - 28) / canvas.frame.width, max(1, room.height - 28) / canvas.frame.height)
     }
 
     init(_ preview: ImagePreview, size: NSSize) {
@@ -219,7 +230,7 @@ final class ImageViewer: NSView {
         }
     }
     private func update() {
-        let number = Int((scroll.magnification * 100).rounded())
+        let number = Int((scroll.magnification / nativeScale * 100).rounded())
         percentage.title = "\(number)%"
         percentage.setAccessibilityLabel("\(number)% · " + (percentage.toolTip ?? ""))
         fit.contentTintColor = autoFit ? Library.shared.style.greenAccent : .labelColor
@@ -228,6 +239,11 @@ final class ImageViewer: NSView {
         let hint = L("双击切换缩放 · 拖动查看", "Double-click to zoom · Drag to pan")
         status.stringValue = preview.loading ? L("正在加载大图…", "Loading…")
             : preview.failed ? L("大图不可用，显示缩略图", "Showing thumbnail only") : hint
+        if let pixels = preview.originalPixels, !preview.loading && !preview.failed {
+            let dimensions = "\(Int(pixels.width)) × \(Int(pixels.height)) px"
+            status.stringValue = preview.reduced
+                ? L("已缩小采样", "Downsampled preview") + " · " + dimensions : dimensions + " · " + hint
+        }
         status.toolTip = status.stringValue
         window?.invalidateCursorRects(for: canvas)
     }
@@ -250,7 +266,7 @@ final class ImageViewer: NSView {
         switch key {
         case "plus": zoom(scroll.magnification * 1.25)
         case "minus": zoom(scroll.magnification / 1.25)
-        case "reset": zoom(1)
+        case "reset": zoom(nativeScale)
         case "fit": fitImage()
         default: return false
         }
@@ -260,13 +276,14 @@ final class ImageViewer: NSView {
         zoom(fitScale, around: NSPoint(x: canvas.frame.midX, y: canvas.frame.midY), fitting: true)
     }
     fileprivate func toggleSize(at point: NSPoint) {
-        if autoFit { zoom(fitScale < 0.99 ? 1 : 2, around: point) }
+        if autoFit { zoom(fitScale < nativeScale * 0.99 ? nativeScale : nativeScale * 2, around: point) }
         else { fitImage() }
     }
     private func zoom(_ scale: CGFloat, around point: NSPoint? = nil, fitting: Bool = false) {
         autoFit = fitting
         let visible = scroll.contentView.bounds
         let focus = point ?? NSPoint(x: visible.midX, y: visible.midY)
+        scroll.maxMagnification = max(6, nativeScale * 2)
         scroll.minMagnification = min(0.1, fitScale)
         scroll.magnification = max(scroll.minMagnification, min(scroll.maxMagnification, scale))
         let now = scroll.contentView.bounds

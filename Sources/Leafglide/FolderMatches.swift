@@ -84,44 +84,41 @@ final class FolderMatches: ObservableObject {
         preserve = library.options.preserve
         let language = library.language
         let scope: FolderTextSearch.Scope
-        if let root = desk.folder.ref?.url {
-            scope = .folder(root, hidden: library.options.hidden)
-        } else {
-            // Snapshot only tab identities and immutable inputs. Do not activate dormant tabs.
-            var documents = [FolderTextSearch.OpenDocument]()
-            var seen = Set<String>()
-            for owner in desk.searchWindows {
-                let active = owner.tabs.contains(where: { $0 === owner.active }) ? [owner.active] : []
-                for tab in active + owner.tabs {
-                    guard let ref = tab.place?.ref, seen.insert(Paths.displayPath(ref.url)).inserted else { continue }
-                    documentTabs[ref.url] = tab.id
-                    let current = tab === owner.active && owner.parsedBreaks == preserve ? owner.doc : nil
-                    documents.append(.init(ref, snapshot: current))
-                }
+        // Snapshot only tab identities and immutable inputs. Do not activate dormant tabs.
+        var documents = [FolderTextSearch.OpenDocument]()
+        var seen = Set<String>()
+        for owner in desk.searchWindows {
+            let active = owner.tabs.contains(where: { $0 === owner.active }) ? [owner.active] : []
+            for tab in active + owner.tabs {
+                guard let ref = tab.place?.ref, seen.insert(Paths.displayPath(ref.url)).inserted else { continue }
+                documentTabs[ref.url] = tab.id
+                let current = tab === owner.active && owner.parsedBreaks == preserve ? owner.doc : nil
+                documents.append(.init(ref, snapshot: current))
             }
+        }
+        if let root = desk.folder.ref?.url {
+            scope = .folder(root, hidden: library.options.hidden, includeTXT: library.options.includeTXT, opened: documents)
+        } else {
             scope = .documents(documents)
         }
-        op.addExecutionBlock { [weak self, weak op, lease = desk.folder.lease, preserve] in
+        op.addExecutionBlock { [weak self, weak op, lease = desk.folder.lease, preserve, documents, seen] in
             guard let op, !op.isCancelled else { return }
             defer { withExtendedLifetime(lease) {} }
             do {
-                let ranked: [Group]
-                let parents: [URL: String]
-                let incomplete: Bool
-                switch scope {
-                case .folder(let root, let hidden):
+                let urls = documents.map { $0.reference.url }
+                let parents = Paths.tabParents(urls)
+                let names = try Tree.matchingNames(urls, query: text, exact: matchCase, cancelled: { op.isCancelled })
+                var entries = names.prefix(Tree.rowLimit).map { Group(url: $0, folder: false, nameMatch: true) }
+                var partial = false
+                if case .folder(let root, let hidden, let includeTXT, _) = scope {
                     let result = try Tree.snapshot(root, expanded: [], hidden: hidden, filter: text,
-                                                   exact: matchCase, cancelled: { op.isCancelled })
-                    ranked = result.rows.map { Group(url: $0.url, folder: $0.folder, nameMatch: true) }
-                    incomplete = result.incomplete
-                    parents = [:]
-                case .documents(let documents):
-                    let urls = documents.map { $0.reference.url }
-                    let names = try Tree.matchingNames(urls, query: text, exact: matchCase, cancelled: { op.isCancelled })
-                    ranked = names.prefix(Tree.rowLimit).map { Group(url: $0, folder: false, nameMatch: true) }
-                    incomplete = false
-                    parents = Paths.tabParents(urls)
+                                                   exact: matchCase, includeTXT: includeTXT, cancelled: { op.isCancelled })
+                    for row in result.rows where entries.count < Tree.rowLimit && !seen.contains(Paths.displayPath(row.url)) {
+                        entries.append(Group(url: row.url, folder: row.folder, nameMatch: true))
+                    }
+                    partial = result.incomplete
                 }
+                let ranked = entries, incomplete = partial
                 var lookup = [String: Int]()
                 for (i, group) in ranked.enumerated() where !group.folder { lookup[group.url.path] = i }
                 DispatchQueue.main.async { [weak self, lookup] in
@@ -218,7 +215,7 @@ final class FolderMatches: ObservableObject {
 
 extension App {
     func refreshDocumentSearches() {
-        for desk in desks where desk.globalSearchVisible && desk.folder.ref == nil {
+        for desk in desks where desk.globalSearchVisible {
             if !desk.canSearchGlobally { desk.jump?.dismiss() }
             else if desk.jump?.query.isEmpty == false { desk.jump?.refreshGlobalSearch() }
         }
@@ -252,7 +249,7 @@ extension Desk {
         }
         let query = matches.query, exact = matches.exact, preserve = matches.preserve
         let target: Desk
-        if let root = folder.ref?.url {
+        if let root = folder.ref?.url, matches.documentTabs[group.url] == nil {
             let url = URL(fileURLWithPath: group.url.path, isDirectory: group.folder)
             guard url.resolvingSymlinksInPath().pathComponents.starts(with: root.resolvingSymlinksInPath().pathComponents),
                 let flags = try? url.resourceValues(forKeys: [.isRegularFileKey, .isDirectoryKey, .isSymbolicLinkKey]),
