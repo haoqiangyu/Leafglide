@@ -8,6 +8,9 @@ package struct StreamText {
     package let stamp: Stamp
     package let language: ReaderLanguage
     package let raw: Bool
+    // Rendered formula and diagram labels are localized, so offsets can
+    // change even when the on-disk bytes have not changed.
+    package var markRevision: String { raw ? stamp.markRevision : stamp.markRevision + ":" + language.code }
 
     package init(url: URL, stamp: Stamp, language: ReaderLanguage, raw: Bool) {
         self.url = url
@@ -34,7 +37,7 @@ package struct StreamText {
         }
     }
 
-    func text(_ slice: PreviewSlice, op: BlockOperation) throws -> String {
+    package func text(_ slice: PreviewSlice, op: BlockOperation) throws -> String {
         if raw { return slice.raw }
         let doc: Snapshot
         do {

@@ -64,9 +64,21 @@ Unter **Start und Verlauf** kannst du Fenster und Tabs wiederherstellen, die Sta
 
 Externe HTTPS-Bilder werden standardmäßig nicht geladen. Beim Laden erhält der Bildserver deine Netzwerkadresse. Erlaube bei lokalen Links und Bildern nur den Zugriff auf den benötigten Ordner. **Allgemein → Ordnerzugriffe widerrufen** schließt die Ordnerbäume und lässt die Dokumente geöffnet.
 
+Unter „Websites wählen…“ kannst du Bilder nur für dieses Dokument erlauben oder einer HTTPS-Website dauerhaft vertrauen. Die Liste verwaltest du in den allgemeinen Einstellungen. HTTP ist unverschlüsselt. Nur für dieses Dokument manuell erlauben.
+
 Wähle nach dem Verschieben einer Datei **Datei suchen…** und gib den neuen Speicherort an. Siehst du noch die letzte lesbare Version, kannst du sie mit **Quelltext kopieren** sichern, solange sie im Speicher ist. Die App lädt große UTF-8-Dateien bei Bedarf abschnittsweise. Teile sehr komplexe Dokumente bei Bedarf in kleinere Dateien auf.
 
 Mit **Sichern unter…** sicherst du eine Kopie der letzten lesbaren Version.
+
+## Lesezeichen und Notizen
+
+Mit **⌘D** setzt oder entfernst du ein Lesezeichen. Wähle Text aus, schreibe mit **⇧⌘N** eine Notiz und sichere sie mit **↩**. Mit **⌥⌘3** öffnest du „Marken“. Dort kannst du in einer oder allen Dateien suchen, Marken ausblenden und als Markdown exportieren. Dateipfade, Auszüge und Notizen bleiben auch nach dem Löschen des Verlaufs auf deinem Mac. Die Originale bleiben unverändert. Geänderte Textstellen kannst du unter „Ohne Bezug“ neu zuordnen.
+
+**⇧↩** · Neue Zeile
+
+Wenn du Text auswählst, kannst du in der Werkzeugleiste eine Notiz hinzufügen, Text kopieren oder ein Lesezeichen setzen oder entfernen. Um die Leiste auszublenden, deaktiviere **Werkzeugleiste bei Textauswahl anzeigen** unter **Leseeinstellungen**.
+
+Klicke auf gepunktet unterstrichenen Text, um die Notiz zu lesen. Links lassen sich wie gewohnt öffnen. Wähle per Rechtsklick „Notiz anzeigen“. Nach Änderungen an großen Dateien wird in Scrollpausen nach verschobenen Passagen gesucht.
 
 ## Vorschau im Finder
 

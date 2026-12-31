@@ -58,7 +58,19 @@ Di **⌘, → Awal & riwayat**, pilih untuk memulihkan jendela dan tab, menampil
 
 Gambar HTTPS daring tidak dimuat secara otomatis. Jika diaktifkan, server gambar menerima alamat jaringan Anda. Untuk gambar atau tautan lokal, beri izin hanya ke folder yang diperlukan. Pilih **Umum → Lupakan izin folder** untuk menutup folder di semua jendela dan membiarkan dokumen tetap terbuka. Jika file berpindah, pilih **Temukan file…** untuk menunjukkan lokasi barunya.
 
+Di “Pilih situs…”, izinkan gambar hanya di dokumen ini atau selalu percayai situs HTTPS tertentu. Kelola daftar di pengaturan umum. HTTP tidak terenkripsi. Izinkan secara manual hanya untuk dokumen ini.
+
 Pilih **Simpan Sebagai…** untuk menyimpan salinan versi terakhir yang dapat dibaca.
+
+## Penanda dan catatan
+
+Tekan **⌘D** untuk menambah atau menghapus penanda. Pilih teks, tulis catatan dengan **⇧⌘N** dan simpan dengan **↩**. Buka Tanda (**⌥⌘3**) untuk mencari di satu atau semua file, menyembunyikan tanda atau mengekspor ke Markdown. Jalur, kutipan dan catatan tetap ada di Mac meski riwayat dihapus. File asli tidak berubah. Jika teks berubah, tautkan kembali tanda yang belum tertaut.
+
+**⇧↩** · Baris baru
+
+Saat memilih teks, gunakan bilah alat untuk menambahkan catatan, menyalin teks, atau menambah atau menghapus penanda. Untuk menyembunyikannya, nonaktifkan **Tampilkan bilah alat saat memilih teks** di **Pengaturan baca**.
+
+Klik teks bergaris bawah titik-titik untuk membaca catatan. Tautan tetap terbuka seperti biasa. Klik kanan dan pilih Lihat catatan. Setelah berkas besar berubah, bagian yang berpindah dicari saat Anda berhenti menggulir.
 
 ## Lihat Cepat di Finder
 

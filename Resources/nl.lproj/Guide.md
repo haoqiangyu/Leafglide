@@ -64,9 +64,21 @@ Onder **Start en geschiedenis** kun je vensters en tabbladen herstellen, de star
 
 Externe afbeeldingen via HTTPS worden standaard niet geladen. Als je ze laadt, ontvangt de server je netwerkadres. Geef voor lokale links en afbeeldingen alleen toegang tot de benodigde map. Met **Algemeen → Trek maprechten in** sluit je de mapstructuren en houd je de documenten open.
 
+Met ‘Kies websites…’ sta je afbeeldingen toe voor dit document of vertrouw je een HTTPS-website voortaan altijd. Beheer de lijst in de algemene instellingen. HTTP is niet versleuteld. Sta dit alleen handmatig toe voor dit document.
+
 Kies **Zoek bestand…** als je een bestand hebt verplaatst en geef de nieuwe locatie op. Zie je de laatste leesbare versie nog? Gebruik **Kopieer bron** om die te bewaren zolang hij nog in het geheugen staat. De app laadt grote UTF-8-bestanden zo nodig in delen. Splits zeer complexe documenten zo nodig op in kleinere bestanden.
 
 Kies **Bewaar als…** om een kopie van de laatste leesbare versie te bewaren.
+
+## Bladwijzers en notities
+
+Gebruik **⌘D** om een bladwijzer te plaatsen of te verwijderen. Selecteer tekst, schrijf een notitie met **⇧⌘N** en bewaar met **↩**. In Markeringen (**⌥⌘3**) kun je in één of alle bestanden zoeken, markeringen verbergen of exporteren als Markdown. Paden, fragmenten en notities blijven op de Mac als je de geschiedenis wist. Het origineel blijft intact. Na een tekstwijziging kun je losse markeringen opnieuw koppelen.
+
+**⇧↩** · Nieuwe regel
+
+Als je tekst selecteert, kun je via de werkbalk een notitie toevoegen, tekst kopiëren of een bladwijzer toevoegen of verwijderen. Schakel **Toon werkbalk bij tekstselectie** uit onder **Leesinstellingen** om de werkbalk te verbergen.
+
+Klik op tekst met een gestippelde onderstreping om de notitie te lezen. Links openen zoals gewoonlijk. Klik met de rechtermuisknop en kies ‘Notitie bekijken’. Na wijzigingen in grote bestanden zoekt de lezer naar verplaatste passages zodra je stopt met scrollen.
 
 ## Snelle weergave in Finder
 

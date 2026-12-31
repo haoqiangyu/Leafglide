@@ -1289,6 +1289,8 @@ final class RunView: Flipped, NSViewToolTipOwner {
             formulaAction(title, .group(menuCell))
         }
         action(theme.label("全选", "Select all"), #selector(selectAll(_:)))
+        reader.markRail?.menu(menu, book: reader.bookmarkHit(at: position), note: reader.noteHit,
+                              hasSelection: reader.selection.length > 0, in: self, at: point)
         return menu
     }
     private struct FormulaTarget {
@@ -1431,13 +1433,13 @@ final class RunView: Flipped, NSViewToolTipOwner {
         return nil
     }
 
-    func activate(at point: NSPoint, newTab: Bool = false) {
-        guard bounds.contains(point), let reader, block >= 0 else { return }
+    @discardableResult func activate(at point: NSPoint, newTab: Bool = false) -> Bool {
+        guard bounds.contains(point), let reader, block >= 0 else { return false }
         if case .summary(let id) = reader.doc.blocks[block].kind {
             reader.toggle(id)
-            return
+            return true
         }
-        guard let span = interactiveSpan(at: point) else { return }
+        guard let span = interactiveSpan(at: point) else { return false }
         if case .link(let path) = span.style {
             if newTab, let url = reader.tabDestination(path) {
                 reader.openInTab(url, path: path)
@@ -1447,6 +1449,7 @@ final class RunView: Flipped, NSViewToolTipOwner {
         } else {
             activate(max(range.location, span.range.location))
         }
+        return true
     }
     func activate(_ p: Int) {
         guard let reader, block >= 0 else { return }

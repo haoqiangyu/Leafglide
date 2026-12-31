@@ -64,9 +64,21 @@ Kohdassa **⌘, → Käynnistys ja historia** voit palauttaa ikkunat ja välileh
 
 HTTPS-verkkokuvia ei oletuksena ladata automaattisesti. Jos otat latauksen käyttöön, kuvapalvelimet saavat verkko-osoitteesi. Anna pääsy vain paikallisten kuvien tai linkkien edellyttämiin kansioihin. **Yleiset → Unohda kansioiden käyttöoikeudet** sulkee kaikki kansiopuut, mutta jättää dokumentit auki.
 
+Valitse ”Valitse sivustot…”, jos haluat sallia kuvat vain tässä dokumentissa tai luottaa HTTPS-sivustoon aina. Muokkaa luetteloa yleisissä asetuksissa. HTTP on salaamaton. Salli se käsin vain tälle dokumentille.
+
 Jos siirrät tiedoston, valitse **Paikanna…** ja osoita uusi sijainti. Jos tiedostoa ei voi enää lukea, voit yrittää kopioida viimeksi luetun version valitsemalla **Kopioi lähde** ennen välilehden sulkemista tai välimuistin tyhjentämistä.
 
 Valitse **Tallenna nimellä…**, jos haluat tallentaa kopion viimeisimmästä luettavasta versiosta.
+
+## Kirjanmerkit ja muistiinpanot
+
+Lisää tai poista kirjanmerkki painamalla **⌘D**. Valitse tekstiä, kirjoita muistiinpano painamalla **⇧⌘N** ja tallenna painamalla **↩**. Merkit-näkymässä (**⌥⌘3**) voit etsiä yhdestä tai kaikista tiedostoista, kätkeä merkit ja viedä ne Markdown-muodossa. Polut, katkelmat ja muistiinpanot säilyvät Macissa historian tyhjennyksen jälkeenkin. Alkuperäinen tiedosto ei muutu. Jos teksti vaihtuu, voit linkittää merkin uudelleen.
+
+**⇧↩** · Uusi rivi
+
+Kun valitset tekstiä, voit lisätä muistiinpanon, kopioida tekstiä tai lisätä tai poistaa kirjanmerkin työkalupalkista. Piilota palkki poistamalla **Näytä työkalupalkki tekstiä valittaessa** käytöstä kohdassa **Lukuasetukset**.
+
+Lue muistiinpano klikkaamalla pisteviivalla alleviivattua tekstiä. Linkit avautuvat tavalliseen tapaan. Klikkaa hiiren oikealla painikkeella ja valitse Näytä muistiinpano. Kun suuri tiedosto muuttuu, siirrettyjä kohtia etsitään vieritystauoilla.
 
 ## Pikakatselu Finderissa
 

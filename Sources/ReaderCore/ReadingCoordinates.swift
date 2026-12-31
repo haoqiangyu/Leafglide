@@ -1,6 +1,47 @@
 import Foundation
 
+extension NSString {
+    /// Keep the user's selection intact. Paragraph separators picked up by
+    /// dragging through a margin belong to neither end of the quoted text.
+    package func markRange(_ input: NSRange, trimmingBreaks: Bool = false) -> NSRange? {
+        guard input.location >= 0, (1...4096).contains(input.length),
+              input.location <= length - input.length else { return nil }
+        var r = rangeOfComposedCharacterSequences(for: input)
+        guard r.length <= 4096,
+              rangeOfCharacter(from: CharacterSet.whitespacesAndNewlines.inverted, range: r).location != NSNotFound,
+              range(of: "\u{fffc}", options: .literal, range: r).location == NSNotFound else { return nil }
+        if trimmingBreaks {
+            let content = CharacterSet.newlines.inverted
+            let start = rangeOfCharacter(from: content, range: r).location
+            let end = NSMaxRange(rangeOfCharacter(from: content, options: .backwards, range: r))
+            r = NSRange(location: start, length: end - start)
+        }
+        return r
+    }
+}
+
 extension Anchor {
+    /// A line diff can map the suffix of two identical paragraphs to the
+    /// only survivor. Refuse that mapping if an identical neighbor vanished.
+    package func lostRepeatedNeighbor(at position: Int, in doc: Snapshot) -> Bool {
+        guard !doc.blocks.isEmpty else { return true }
+        let i = doc.block(at: position)
+        if before == fingerprint && (i == 0 || doc.blocks[i - 1].fingerprint != fingerprint) { return true }
+        if after == fingerprint && (i + 1 == doc.blocks.count || doc.blocks[i + 1].fingerprint != fingerprint) { return true }
+        return false
+    }
+
+    package func lostMarkRow(_ row: Int, in doc: Snapshot, changes: RevisionChanges) -> Bool {
+        guard changes.previousDigest == digest,
+              changes.revision == doc.source.revision || changes.revision == doc.revision else { return false }
+        return changes.regions.contains { $0.before.contains(row) && $0.after.isEmpty }
+    }
+
+    package func markRow(_ row: Int, in doc: Snapshot, changes: RevisionChanges) -> Int? {
+        guard changes.previousDigest == digest,
+              changes.revision == doc.source.revision || changes.revision == doc.revision else { return nil }
+        return changes.unchangedRow(row)
+    }
     /// Use only an exact source position from the displayed revision.
     /// History labels must never trigger relocation or a source index build.
     public func sourceLine(in source: Source) -> Int? {

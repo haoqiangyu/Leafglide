@@ -116,7 +116,18 @@ struct PreviewLayout {
 }
 
 final class PreviewTextView: NSTextView {
+    override func menu(for event: NSEvent) -> NSMenu? {
+        let menu = super.menu(for: event)
+        guard let stream = superview as? PreviewStream, let rail = stream.markRail else { return menu }
+        let result = menu ?? NSMenu()
+        let p = convert(event.locationInWindow, from: nil)
+        rail.menu(result, book: stream.bookmark(at: convert(p, to: stream)), note: stream.selectedMark,
+                  hasSelection: stream.entire || selectedRange().length > 0, in: self, at: p)
+        return result
+    }
     var map = StreamMap()
+    var cachedMarkText: NSString?
+    var cachedMarkRects = [NSRange: [NSRect]]()
     var markedResult: NSTextRange?
     private(set) var breaks = IndexSet()
     private var tables = [PreviewTable]()
@@ -129,6 +140,7 @@ final class PreviewTextView: NSTextView {
     }
 
     override func setFrameSize(_ size: NSSize) {
+        if size.width != frame.width { cachedMarkRects.removeAll() }
         super.setFrameSize(size)
         fitTables()
     }
@@ -207,6 +219,8 @@ final class PreviewTextView: NSTextView {
     func present(_ layout: PreviewLayout, notice: PreviewNotice? = nil, retry: NSButton? = nil) {
         clearNotice()
         tables = []
+        cachedMarkText = nil
+        cachedMarkRects.removeAll()
         map = layout.map
         breaks = layout.breaks
         textStorage?.setAttributedString(layout.display)
@@ -258,8 +272,34 @@ final class PreviewTextView: NSTextView {
     }
 
     override func mouseDown(with event: NSEvent) {
-        flow?.clearDocumentSelection()
+        guard let flow, let rail = flow.markRail else {
+            self.flow?.clearDocumentSelection()
+            super.mouseDown(with: event)
+            return
+        }
+        flow.clearDocumentSelection()
+        rail.cancelNoteClick()
+        rail.clearHighlight()
+        let hit = rail.noteIDs(at: rail.convert(event.locationInWindow, from: nil))
+        flow.trackingTextSelection = true
         super.mouseDown(with: event)
+        flow.trackingTextSelection = false
+        guard self.flow === flow, flow.markRail === rail, window != nil else { return }
+        flow.refreshMarks(force: true)
+        if selectedRange().length > 0 {
+            let release = NSApp.currentEvent.flatMap {
+                $0.type == .leftMouseUp && $0.window === window ? $0.locationInWindow : nil
+            }
+            let dragged = release.map { hypot($0.x - event.locationInWindow.x, $0.y - event.locationInWindow.y) > 3 } ?? false
+            flow.showSelectionToolbar(for: self, at: release ?? event.locationInWindow, multiClick: event.clickCount > 1 && !dragged)
+            return
+        }
+        guard !hit.isEmpty,
+              hit == rail.noteIDs(at: rail.convert(event.locationInWindow, from: nil)) else { return }
+        if let release = NSApp.currentEvent, release.type == .leftMouseUp,
+           hypot(release.locationInWindow.x - event.locationInWindow.x,
+                 release.locationInWindow.y - event.locationInWindow.y) > 3 { return }
+        rail.openNote(after: event)
     }
 
     override func keyDown(with event: NSEvent) {
@@ -279,6 +319,8 @@ final class PreviewTextView: NSTextView {
         tables.removeAll()
         wrapped = false
         highlight(nil)
+        cachedMarkText = nil
+        cachedMarkRects.removeAll()
         map = StreamMap()
         breaks.removeAll()
         string = ""

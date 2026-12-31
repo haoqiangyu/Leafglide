@@ -64,9 +64,21 @@ Dans **Démarrage et historique**, choisissez de restaurer les fenêtres et ongl
 
 Les images distantes en HTTPS sont désactivées par défaut. Leur chargement communique votre adresse réseau au serveur. Pour les images et liens locaux, autorisez uniquement le dossier nécessaire. **Général → Oublier les accès aux dossiers** ferme les arborescences tout en gardant les documents ouverts.
 
+Dans « Choisir les sites… », autorisez les images pour ce document ou approuvez un site HTTPS pour tous les documents. Gérez la liste dans les réglages généraux. HTTP n’est pas chiffré. Autorisez-le manuellement pour ce document uniquement.
+
 Si un fichier a été déplacé, choisissez **Localiser…** et indiquez son nouvel emplacement. Si la dernière version lisible est encore affichée, utilisez **Copier le code source** pour la récupérer tant qu’elle est en mémoire. L’app charge les gros fichiers UTF-8 par sections à la demande. Pour les documents très complexes, essayez de les diviser en plusieurs fichiers.
 
 Choisissez **Enregistrer sous…** pour enregistrer une copie de la dernière version lisible.
+
+## Signets et notes
+
+**⌘D** ajoute ou retire un signet. Sélectionnez du texte, écrivez une note avec **⇧⌘N** et enregistrez-la avec **↩**. Dans Repères (**⌥⌘3**), recherchez dans un ou tous les fichiers, masquez les repères ou exportez-les en Markdown. Les chemins, extraits et notes restent sur ce Mac après effacement de l’historique. Le fichier original reste intact. Si le texte change, réassociez les repères sans lien.
+
+**⇧↩** · Nouvelle ligne
+
+Lorsque vous sélectionnez du texte, la barre d’outils permet d’ajouter une note, de copier le texte ou d’ajouter ou retirer un signet. Pour la masquer, désactivez **Afficher la barre d’outils à la sélection de texte** dans **Réglages de lecture**.
+
+Cliquez sur le texte souligné en pointillés pour lire la note. Les liens gardent leur action habituelle. Faites un clic droit et choisissez « Afficher la note ». Après modification d’un gros fichier, la recherche des passages déplacés reprend quand le défilement s’arrête.
 
 ## Coup d’œil dans le Finder
 

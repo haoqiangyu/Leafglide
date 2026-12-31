@@ -64,9 +64,21 @@ Under **⌘, → Start och historik** kan du återställa fönster och flikar, v
 
 Externa HTTPS-bilder läses inte in automatiskt som förval. Om du aktiverar dem får bildservrarna din nätverksadress. Ge bara tillgång till mappar som behövs för lokala bilder eller länkar. **Allmänt → Glöm mappbehörigheter** stänger alla mappträd men lämnar dokumenten öppna.
 
+Välj ”Välj webbplatser…” för att tillåta bilder i dokumentet eller alltid lita på en HTTPS-webbplats. Hantera listan i de allmänna inställningarna. HTTP är okrypterat. Tillåt det manuellt bara i det här dokumentet.
+
 Om en fil flyttas väljer du **Leta upp…** och anger den nya platsen. Om filen inte längre går att läsa kan du använda **Kopiera källa** för att rädda den senaste läsbara versionen innan du stänger fliken eller rensar cachen.
 
 Välj **Spara som…** för att spara en kopia av den senaste läsbara versionen.
+
+## Bokmärken och anteckningar
+
+Lägg till eller ta bort ett bokmärke med **⌘D**. Markera text, skriv en anteckning med **⇧⌘N** och spara med **↩**. I Märken (**⌥⌘3**) kan du söka i en eller alla filer, dölja märken och exportera till Markdown. Sökvägar, utdrag och anteckningar finns kvar på datorn när du rensar historiken. Originalet förblir oförändrat. Om texten ändras kan du länka märken på nytt.
+
+**⇧↩** · Ny rad
+
+När du markerar text kan du använda verktygsfältet för att lägga till en anteckning, kopiera text eller lägga till eller ta bort ett bokmärke. Dölj verktygsfältet genom att stänga av **Visa verktygsfältet när text markeras** under **Läsinställningar**.
+
+Klicka på text med prickad understrykning för att läsa anteckningen. Länkar öppnas som vanligt. Högerklicka och välj Visa anteckning. När en stor fil ändras söker läsaren efter flyttade avsnitt när du slutar rulla.
 
 ## Överblick i Finder
 

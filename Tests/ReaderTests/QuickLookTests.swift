@@ -122,6 +122,7 @@ final class QuickLookTests: XCTestCase {
         var items = PreviewImages(document: url)
         for _ in 0..<100 {
             guard case .remote = items.item("https://example.invalid/p.png") else { return XCTFail() }
+            guard case .remote = items.item("http://example.invalid/p.png") else { return XCTFail() }
         }
         XCTAssertEqual(items.probes, 0)
         for _ in 0..<100 {

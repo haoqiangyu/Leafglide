@@ -135,6 +135,9 @@ final class App: NSObject, NSApplicationDelegate {
             NSApp.terminate(nil)
         }
     }
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        desks.allSatisfy { $0.marks.mayClose(nil) } ? .terminateNow : .terminateCancel
+    }
     func applicationWillTerminate(_ notification: Notification) {
         Desk.recoveryWrites.sync {}
         Library.shared.flush()
@@ -262,6 +265,8 @@ final class App: NSObject, NSApplicationDelegate {
         item(edit, L("全选", "Select all"), "a", "selectAll:")
         item(edit, L("选择整个文档", "Select entire document"), "a", "all", [.command, .shift])
         item(edit, L("复制原始 Markdown", "Copy original Markdown"), "", "raw")
+        toolbarItem(edit, L("切换书签", "Toggle bookmark"), .bookmark, "markBook")
+        toolbarItem(edit, L("添加批注", "Add note"), .note, "markNote")
         let table = ReadingView.tableMenu(language: Library.shared.language)
         edit.addItem(withTitle: table.title, action: nil, keyEquivalent: "").submenu = table
         edit.addItem(.separator())
@@ -279,6 +284,7 @@ final class App: NSObject, NSApplicationDelegate {
         view.items.last?.isHidden = true
         toolbarItem(view, L("目录", "Outline"), .outline, "outlinePane")
         toolbarItem(view, L("文件", "Files"), .files, "filesPane")
+        toolbarItem(view, L("标记", "Marks"), .marks, "markPane")
         toolbarItem(view, L("查找结果侧栏", "Find results sidebar"), .results, "resultsPane")
         view.addItem(.separator())
         toolbarItem(view, L("阅读 / 源码", "Reader / source"), .source, "source")
@@ -371,6 +377,9 @@ final class App: NSObject, NSApplicationDelegate {
             d.sidebar = true
             d.files = false
         case "filesPane": d.showFolder()
+        case "markPane": d.showMarks()
+        case "markBook": d.marks.bookmark()
+        case "markNote": d.marks.annotate()
         case "resultsPane": d.toggleResults()
         case "outlineSearch": d.openOutlineSearch()
         case "sourceLine": d.beginLineInput()

@@ -7,13 +7,15 @@ struct Sidebar: View {
     @State private var mountedOutline = false
     var body: some View {
         VStack(spacing: 0) {
-            Picker(L("侧栏", "Sidebar"), selection: $d.files) {
-                Text(L("目录", "Outline")).tag(false)
-                Text(L("文件", "Files")).tag(true)
+            Picker(L("侧栏", "Sidebar"), selection: $d.sidebarMode) {
+                Text(L("目录", "Outline")).tag(0)
+                Text(L("文件", "Files")).tag(1)
+                Text(L("标记", "Marks")).tag(2)
             }
             .pickerStyle(.segmented).labelsHidden().sidebarModeHints()
+            .controlSize(d.library.compactSettings ? .regular : .small)
             .padding(.horizontal, 12).frame(height: 52)
-            if !d.files && d.hasHeadings {
+            if d.sidebarMode == 0 && d.hasHeadings {
                 outlineSearch
                     .background(.primary.opacity(0.055), in: RoundedRectangle(cornerRadius: 7))
                     .padding(.horizontal, 12).padding(.bottom, 8)
@@ -25,7 +27,8 @@ struct Sidebar: View {
                         .presented(showFiles)
                         .hideHints(!showFiles)
                 }
-                let show = visible && !d.files && !d.outline.isEmpty
+                if visible && d.marksVisible { MarkList(owner: d.marks, desk: d) }
+                let show = visible && d.sidebarMode == 0 && !d.outline.isEmpty
                 if show || mountedOutline {
                     OutlineList(desk: d, visible: show, version: d.outlineVersion,
                                 active: show ? d.outlineRow : nil, cursor: d.outlineCursor, focus: d.outlineFocus,
@@ -34,12 +37,12 @@ struct Sidebar: View {
                         .allowsHitTesting(!d.filteringOutline)
                         .onAppear { mountedOutline = true }
                 }
-                if visible && !d.files && d.hasHeadings && d.outline.isEmpty {
+                if visible && d.sidebarMode == 0 && d.hasHeadings && d.outline.isEmpty {
                     Text(d.filteringOutline ? L("正在查找…", "Searching…") : L("没有匹配的标题", "No matching headings"))
                         .foregroundStyle(.secondary).multilineTextAlignment(.center)
                         .padding(14).frame(maxHeight: .infinity, alignment: .top)
                 }
-                if visible && !d.files && !d.hasHeadings {
+                if visible && d.sidebarMode == 0 && !d.hasHeadings {
                     VStack {
                         Spacer()
                         Image(systemName: "list.bullet.indent").font(.title).foregroundStyle(.tertiary)

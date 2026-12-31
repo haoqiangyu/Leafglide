@@ -58,19 +58,14 @@ struct ReadingSettings: View {
             Divider()
             Toggle(L("保留源码换行", "Preserve soft breaks"), isOn: $library.options.preserve)
             Toggle(L("代码自动折行", "Wrap code"), isOn: $library.options.wrap)
+            Toggle(L("选中文字时显示工具栏", "Show toolbar when selecting text"), isOn: $library.options.showSelectionToolbar)
         }
     }
     private var general: some View {
         VStack(alignment: .leading, spacing: 10) {
             Toggle(L("显示隐藏文件", "Show hidden files"), isOn: $library.options.hidden)
             Toggle(L("在文件夹中显示并搜索 TXT 文件", "Show and search TXT files in folders"), isOn: $library.options.includeTXT)
-            VStack(alignment: .leading, spacing: 4) {
-                Toggle(L("自动加载外部 HTTPS 图片", "Load remote HTTPS images"), isOn: $library.options.remote)
-                Text(L("开启后，图片服务器会收到请求并获知你的网络地址。",
-                    "Image servers receive requests and your network address when enabled."))
-                    .font(.callout).foregroundStyle(.secondary).padding(.leading, 22)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
+            RemoteImageSettings(policy: $library.options.imagePolicy)
             Picker(L("语言", "Language"), selection: $library.options.language) {
                 Text(L("系统", "System")).tag(0)
                 ForEach(ReaderLanguage.allCases, id: \.self) { language in

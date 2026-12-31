@@ -47,12 +47,19 @@ struct StreamPage: NSViewControllerRepresentable {
         }
         document.viewer = viewer
         viewer.display(document.page, url: document.url, language: document.language)
+        viewer.bindMarks(document.language) { [weak desk, id = document.id] action, view, rect in
+            guard let desk, desk.stream?.id == id else { return }
+            desk.marks.handle(action, in: view, at: rect)
+        }
+        viewer.setSelectionToolbarEnabled(desk.library.options.showSelectionToolbar)
+        desk.marks.apply()
         viewer.bindCopy { [weak desk, id = document.id] in
             guard let desk, desk.stream?.id == id else { return }
             desk.copyStream(raw: desk.stream?.page.rawMode == true)
         }
         DispatchQueue.main.async { [weak viewer] in
             guard desk.stream === document else { return }
+            desk.marks.followPending()
             if document.pendingSelection { viewer?.selectDocument(); document.pendingSelection = false }
             else if !desk.find && desk.jump == nil { viewer?.focusStream() }
         }

@@ -201,7 +201,7 @@ extension RenderingTests {
         let doc = try fixture("C11")
         let service = try stubResources(doc)
         let cases: [(String, MediaIssue)] = [
-            ("https://image.invalid/photo", .remoteOff), ("http://image.invalid/photo", .invalid),
+            ("https://image.invalid/photo", .remoteOff), ("http://image.invalid/photo", .remoteOff),
             ("javascript:alert(1)", .invalid), ("//example.org/x.png", .invalid), ("", .invalid),
         ]
         var events = [MediaIssue]()
@@ -212,5 +212,155 @@ extension RenderingTests {
         }
         XCTAssertEqual(events, cases.map { $0.1 })
         XCTAssertTrue(ImageStub.log.isEmpty)
+    }
+}
+
+extension RenderingTests {
+    func testRemoteImageSitesAndPolicy() throws {
+        func site(_ raw: String) throws -> RemoteImageSite {
+            try XCTUnwrap(URL(string: raw).flatMap(RemoteImageSite.init))
+        }
+        let photo = try site("https://IMG.Example.test:443/photo?file=1#sample")
+        let http = try site("http://img.example.test/photo")
+        XCTAssertEqual(photo.address, "img.example.test")
+        XCTAssertEqual(photo, try site("https://img.example.test/elsewhere"))
+        XCTAssertEqual(RemoteImageSite.trustedAddress("  BüCHER.de  "), "xn--bcher-kva.de")
+        XCTAssertEqual(RemoteImageSite.trustedAddress("cdn.test:8443"), "cdn.test:8443")
+        for input in ["", "*.example.test", "foo/path", "foo?token", "https://foo", "u@foo",
+                      "foo:0", "foo:65536", "foo:", "foo bar", ".foo", "foo..com", "%65xample.test"] {
+            XCTAssertNil(RemoteImageSite.trustedAddress(input), input)
+        }
+        var style = ReadingStyle()
+        XCTAssertFalse(style.allowsImage(photo))
+        style.imagePolicy.trust("IMG.example.test")
+        let stored = try JSONEncoder().encode(style.imagePolicy)
+        style.imagePolicy = try JSONDecoder().decode(RemoteImagePolicy.self, from: stored)
+        XCTAssertEqual(style.imagePolicy.mode, .trusted)
+        XCTAssertTrue(style.allowsImage(photo))
+        XCTAssertFalse(style.allowsImage(http))
+        for host in ["a.img.example.test", "img.example.test.evil.test", "img.example.test:444", "example.test"] {
+            XCTAssertFalse(style.allowsImage(try site("https://" + host)))
+        }
+        style.imagePolicy.mode = .manual
+        XCTAssertFalse(style.allowsImage(photo))
+        style.remote = true
+        XCTAssertFalse(style.allowsImage(http))
+        style.allowedImageSites.insert(http)
+        XCTAssertTrue(style.allowsImage(http))
+        XCTAssertFalse(style.allowsImage(try site("http://img.example.test:8080")))
+        XCTAssertFalse(style.allowsImage(try site("http://another.test")))
+    }
+
+    func testImageCatalogCountsOnlyParsedImages() throws {
+        let doc = try parse("""
+            ![one](https://A.test/1) ![two](https://a.test/2)
+            ![local](foo.png) [link](https://link.test) ![http](http://a.test/3)
+            `![not a photo](https://code.test/4)`
+
+            <img src="https://example.test/5">
+
+            ![bad](https://user:password@example.test/6)
+            """)
+        let catalog = try XCTUnwrap(RemoteImageCatalog(doc))
+        XCTAssertEqual(catalog.sites.map(\.address), ["a.test", "example.test", "a.test"])
+        XCTAssertEqual(catalog.sites.map(\.secure), [true, true, false])
+        XCTAssertEqual(catalog.sites.compactMap { catalog.counts[$0] }, [2, 1, 1])
+        XCTAssertNil(RemoteImageCatalog(doc, cancelled: { true }))
+    }
+
+    @MainActor func testTrustedImagesRequirePermissionEvenOnCacheHits() async throws {
+        let doc = try fixture("C11")
+        let service = try stubResources(doc)
+        var style = ReadingStyle()
+        let url = "https://img.example.test/photo"
+        style.imagePolicy.trust("img.example.test")
+        let ready = expectation(description: "Trusted site")
+        service.request(url, document: doc, style: style, width: 340, diagram: false) { value in
+            XCTAssertNotNil(value)
+            ready.fulfill()
+        }
+        await fulfillment(of: [ready], timeout: 3)
+        style.imagePolicy.trusted.removeAll()
+        var blocked = false
+        service.requestResult(url, document: doc, style: style, width: 340, diagram: false) { result in
+            if case .failure(.remoteOff) = result { blocked = true }
+        }
+        XCTAssertTrue(blocked)
+        XCTAssertEqual(ImageStub.log.count, 1)
+    }
+
+    @MainActor func testBlockedPlaceholderShowsOnlySiteAndOpensChoice() throws {
+        let doc = try parse("![picture](http://example.test/path?q=secret)")
+        let view = reader()
+        defer { view.closeDocument() }
+        var clicked: RemoteImageSite?
+        view.onRemote = { clicked = $0 }
+        view.show(doc, source: false, style: ReadingStyle(), anchor: nil)
+        let action = try XCTUnwrap(view.tiles.values.flatMap(\.subviews).compactMap { $0 as? ReadingAction }.first)
+        XCTAssertTrue(action.title.contains("HTTP"))
+        XCTAssertTrue(action.title.contains("example.test"))
+        XCTAssertFalse(action.title.contains("secret"))
+        XCTAssertTrue(action.accessibilityPerformPress())
+        XCTAssertEqual(clicked?.secure, false)
+        XCTAssertEqual(clicked?.address, "example.test")
+    }
+
+    // Exercise the actual system HTTP transport, not a URLProtocol replacement.
+    // Bind only to loopback and let the kernel choose the port.
+    @MainActor func testManualHTTPImageAndRevocation() async throws {
+        let doc = try fixture("C11")
+        let picture = try Data(contentsOf: doc.source.url.deletingLastPathComponent().appendingPathComponent("good.png"))
+        let listener = socket(AF_INET, SOCK_STREAM, 0)
+        guard listener >= 0 else { throw XCTSkip("Loopback sockets unavailable") }
+        defer { close(listener) }
+        var address = sockaddr_in()
+        address.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
+        address.sin_family = sa_family_t(AF_INET)
+        address.sin_addr.s_addr = inet_addr("127.0.0.1")
+        var size = socklen_t(MemoryLayout<sockaddr_in>.size)
+        try withUnsafeMutablePointer(to: &address) { ptr in
+            try ptr.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+                guard Darwin.bind(listener, $0, size) == 0, listen(listener, 1) == 0,
+                    getsockname(listener, $0, &size) == 0 else { throw XCTSkip("Loopback binding unavailable") }
+            }
+        }
+        let url = "http://127.0.0.1:\(UInt16(bigEndian: address.sin_port))/photo?x=1#private"
+        let service = Resources()
+        var style = ReadingStyle()
+        style.remote = true
+        var refused = 0
+        func assertBlocked() {
+            service.requestResult(url, document: doc, style: style, width: 340, diagram: false) { result in
+                if case .failure(.remoteOff) = result { refused += 1 }
+            }
+        }
+        assertBlocked()
+        XCTAssertEqual(refused, 1)
+        let served = expectation(description: "Only an explicit tap fetches the image")
+        DispatchQueue.global().async {
+            var poller = pollfd(fd: listener, events: Int16(POLLIN), revents: 0)
+            guard poll(&poller, 1, 3000) > 0 else { return }
+            let socket = accept(listener, nil, nil)
+            guard socket >= 0 else { return }
+            let connection = FileHandle(fileDescriptor: socket, closeOnDealloc: true)
+            let request = String(decoding: connection.availableData, as: UTF8.self)
+            XCTAssertTrue(request.hasPrefix("GET /photo?x=1 HTTP/"))
+            for header in ["Cookie:", "Authorization:", "Referer:", "private"] {
+                XCTAssertFalse(request.contains(header))
+            }
+            let headers = "HTTP/1.1 200 OK\r\nContent-Type: image/png\r\nContent-Length: \(picture.count)\r\nConnection: close\r\n\r\n"
+            try? connection.write(contentsOf: Data(headers.utf8) + picture)
+            served.fulfill()
+        }
+        style.allowedImageSites.insert(try XCTUnwrap(URL(string: url).flatMap(RemoteImageSite.init)))
+        let ready = expectation(description: "Decoded HTTP image")
+        service.request(url, document: doc, style: style, width: 340, diagram: false) {
+            XCTAssertNotNil($0)
+            ready.fulfill()
+        }
+        await fulfillment(of: [served, ready], timeout: 5)
+        style.allowedImageSites.removeAll()
+        assertBlocked()
+        XCTAssertEqual(refused, 2)
     }
 }

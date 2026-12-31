@@ -20,8 +20,10 @@ let package = Package(
                 .product(name: "cmark-gfm-extensions", package: "swift-cmark"),
                 .product(name: "Yams", package: "Yams"),
             ]),
-        .target(name: "ReaderRendering", dependencies: ["ReaderCore", "SwiftMath"]),
-        .executableTarget(name: "Leafglide", dependencies: ["ReaderRendering", "ReaderCore", "ReaderPreview"]),
+        .target(name: "CImageHTTP", linkerSettings: [.linkedLibrary("curl")]),
+        .target(name: "ReaderRendering", dependencies: ["ReaderCore", "SwiftMath", "CImageHTTP"]),
+        .target(name: "ReaderMarks", dependencies: ["ReaderCore"]),
+        .executableTarget(name: "Leafglide", dependencies: ["ReaderRendering", "ReaderCore", "ReaderPreview", "ReaderMarks"]),
         .target(name: "ReaderPreview", dependencies: ["ReaderCore", "ReaderRendering"]),
         .executableTarget(
             name: "QuickLook", dependencies: ["ReaderPreview"],
@@ -30,5 +32,5 @@ let package = Package(
             ]),
         .executableTarget(name: "LeafglideParser", dependencies: ["ReaderCore"]),
         .executableTarget(name: "Measure", dependencies: ["ReaderCore"]),
-        .testTarget(name: "ReaderTests", dependencies: ["ReaderCore", "ReaderRendering", "ReaderPreview"]),
+        .testTarget(name: "ReaderTests", dependencies: ["ReaderCore", "ReaderRendering", "ReaderPreview", "ReaderMarks"]),
     ])

@@ -104,6 +104,7 @@ public final class ReaderScroller: NSScrollView {
     public var documentView: NSView? { surface?.documentView }
 
     let page = Page()
+    var markRail: MarkRail?
     var linkHover: LinkHover?
     var doc: Snapshot!
     public private(set) var coordinates: ReadingCoordinates?
@@ -364,6 +365,8 @@ public final class ReaderScroller: NSScrollView {
     public private(set) var navigationVersion: UInt = 0
     func navigated(leaveEnd: Bool = true) {
         linkHover?.dismiss()
+        markRail?.cancelNoteClick()
+        markRail?.clearHighlight()
         clearSourceRow()
         navigationVersion &+= 1
         if leaveEnd { onBrowse?() }
@@ -387,7 +390,7 @@ public final class ReaderScroller: NSScrollView {
     public var onWrap: (() -> Void)?
     public var onShowSource: ((Int) -> Void)?
     public var onShowFormula: ((Int) -> Void)?
-    public var onRemote: (() -> Void)?
+    public var onRemote: ((RemoteImageSite) -> Void)?
     public var onRevealImage: ((URL) -> Void)?
     public var onGrant: ((URL) -> Void)?
     public var onImage: ((ImagePreview) -> Void)?
@@ -483,13 +486,25 @@ public final class ReaderScroller: NSScrollView {
         restore: Bool = false, preserveBreaks: Bool = false
     ) {
         if surface == nil { attach(nil) }
+        markRail?.dismissSelectionToolbar()
         let sameRevision = doc?.revision == snapshot.revision
         let switching = sameRevision && source != modelSource
         let changed = !sameRevision || switching
         let transfer = switching ? modeSelection() : nil
         let saved = switching ? (savedSelection(preserve: preserveBreaks) ?? parkedSelection) : nil
         if !sameRevision { expandedPreviews.removeAll() }
-        if changed { parkedSelection = nil }
+        if changed {
+            parkedSelection = nil
+            if let rail = markRail {
+                rail.cancelNoteClick()
+                rail.clearHighlight()
+                rail.set([])
+                if rail.hasContent {
+                    rail.begin(rail.frame, inset: rail.pageInsets)
+                    rail.finish()
+                }
+            }
+        }
         if changed || style.language != self.style.language { page.documentElement.reset() }
         let preserving = !changed && !restore
         let hit = preserving ? visibleMatchAnchor() : nil
@@ -537,6 +552,12 @@ public final class ReaderScroller: NSScrollView {
     // particularly when the final section is shorter than the window.
     private var destination: (anchor: Anchor, block: Int, index: Int, top: CGFloat)?
     public func closeDocument() {
+        markRail?.cancelNoteClick()
+        markRail?.clearHighlight()
+        markRail?.removeFromSuperview()
+        markRail?.set([])
+        markRail?.begin(.zero, inset: 0)
+        markRail?.finish()
         linkHover?.dismiss()
         clearSourceRow()
         invalidatePointer()
@@ -572,7 +593,7 @@ public final class ReaderScroller: NSScrollView {
     public func takeFocus() { window?.makeFirstResponder(page) }
     fileprivate func resize(to newSize: NSSize, apply: () -> Void) {
         let old = frame.size
-        if newSize != old { linkHover?.dismiss() }
+        if newSize != old { linkHover?.dismiss(); markRail?.dismissSelectionToolbar() }
         // A status bar or find field can take the last line out of view.
         // Remember only an endpoint that the reader can actually see.
         let edge = !rebuilding && old.width == newSize.width && newSize.height > 0 && newSize.height < old.height
@@ -914,6 +935,7 @@ public final class ReaderScroller: NSScrollView {
     }
     @objc func scrolled() {
         linkHover?.dismiss()
+        markRail?.dismissSelectionToolbar()
         fillViewport(margin: 96)
     }
 
@@ -1111,6 +1133,7 @@ public final class ReaderScroller: NSScrollView {
             approachHeader(from: y > previous ? end - 1 : start, by: y > previous ? 1 : -1)
         }
         lastViewportY = y
+        refreshMarks()
         scheduleHeader()
         if target == nil { reportPosition() }
     }
@@ -1309,6 +1332,8 @@ public final class ReaderScroller: NSScrollView {
     }
 
     func changedSelection() {
+        markRail?.dismissSelectionToolbar()
+        refreshMarks()
         parkedSelection = nil
         for tile in tiles.values { tile.updateSelection(onlySelection: true) }
         if cell != nil { updateCellOutline() }
@@ -1653,11 +1678,14 @@ public final class ReaderScroller: NSScrollView {
         pointer = gesture
         let visible = window.isVisible
         let key = window.isKeyWindow
+        var release: NSPoint?
+        var dragged = false
         defer {
             if pointer === gesture {
                 pointer = nil
                 interacting = false
                 changedSelection()
+                if let release { showSelectionToolbar(at: release, multiClick: event.clickCount > 1 && !dragged) }
             }
         }
         navigated(leaveEnd: false)
@@ -1690,7 +1718,6 @@ public final class ReaderScroller: NSScrollView {
         // Keep the original selection when opening a reference separately.
         // If the gesture becomes a drag, select from the actual pointer-down.
         if openSeparately { onBusy?(true) } else { beginSelection() }
-        var dragged = false
         var point = event.locationInWindow
         NSEvent.startPeriodicEvents(afterDelay: 0.25, withPeriod: 1 / 60)
         defer { NSEvent.stopPeriodicEvents() }
@@ -1702,8 +1729,11 @@ public final class ReaderScroller: NSScrollView {
                     autoreleasepool { drag(at: page.convert(e.locationInWindow, from: nil)) }
                 } else if event.clickCount == 1, openSeparately || selection.length == 0,
                           let t, t.reader === self, t.window === window {
-                    t.activate(at: t.convert(start, from: page), newTab: openSeparately)
+                    if !t.activate(at: t.convert(start, from: page), newTab: openSeparately) {
+                        markRail?.openNote(after: event)
+                    }
                 }
+                if !openSeparately || dragged { release = e.locationInWindow }
                 return
             }
             if e.type == .leftMouseDragged {

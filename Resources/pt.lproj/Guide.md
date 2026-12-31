@@ -64,9 +64,21 @@ Em **Início e histórico**, você pode restaurar janelas e abas ao iniciar, exi
 
 O carregamento de imagens externas via HTTPS vem desativado. Ao carregá-las, o servidor recebe seu endereço de rede. Para links ou imagens locais, autorize apenas a pasta necessária. **Geral → Esquecer acessos às pastas** fecha as árvores de pastas e mantém os documentos abertos.
 
+Em “Escolher sites…”, permita imagens só neste documento ou confie sempre em um site HTTPS. Gerencie a lista nos ajustes gerais. HTTP não tem criptografia. Autorize manualmente só para este documento.
+
 Se mover um arquivo, escolha **Localizar…** e indique o novo local. Se a última versão legível ainda estiver visível, use **Copiar código-fonte** para recuperá-la enquanto estiver na memória. O app carrega arquivos UTF-8 grandes por partes, conforme necessário. Para documentos muito complexos, experimente dividi-los em arquivos menores.
 
 Escolha **Salvar como…** para salvar uma cópia da última versão legível.
+
+## Marcadores e notas
+
+Use **⌘D** para adicionar ou remover um marcador. Selecione texto, escreva uma nota com **⇧⌘N** e salve com **↩**. Em Marcas (**⌥⌘3**), pesquise em um ou em todos os arquivos, oculte marcas ou exporte para Markdown. Caminhos, trechos e notas ficam no Mac após limpar o histórico. O original não muda. Se o texto mudar, vincule novamente as marcas sem vínculo.
+
+**⇧↩** · Nova linha
+
+Ao selecionar texto, use a barra de ferramentas para adicionar uma nota, copiar ou adicionar ou remover um marcador. Para ocultar a barra, desative **Mostrar barra de ferramentas ao selecionar texto** em **Ajustes de leitura**.
+
+Clique no texto sublinhado com pontos para ler a nota. Os links abrem como de costume. Clique com o botão direito e escolha Ver nota. Após alterações em arquivos grandes, a busca por trechos movidos continua quando você para de rolar.
 
 ## Visualização Rápida no Finder
 

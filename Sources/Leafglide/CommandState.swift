@@ -57,8 +57,9 @@ extension App: NSMenuItemValidation {
             menuItem.state = (desk?.jump?.exact ?? desk?.exact) == true && enabled(command, in: desk) ? .on : .off
         } else if command == "resultsPane" {
             menuItem.state = desk?.showingResults == true ? .on : .off
-        } else if command == "outlinePane" || command == "filesPane" {
-            let selected = desk?.sidebar == true && desk?.showingResults == false && desk?.files == (command == "filesPane")
+        } else if command == "outlinePane" || command == "filesPane" || command == "markPane" {
+            let selected = desk?.sidebar == true && desk?.showingResults == false &&
+                desk?.sidebarMode == (command == "markPane" ? 2 : command == "filesPane" ? 1 : 0)
             menuItem.state = selected && enabled(command, in: desk) ? .on : .off
         } else if command == "side" {
             menuItem.state = (desk?.sidebar == true || desk?.showingResults == true) && enabled("side", in: desk) ? .on : .off
@@ -120,6 +121,10 @@ extension App: NSMenuItemValidation {
             return desk.headings.indices.contains(index)
         case "all": return desk.stream != nil || (desk.doc.map { desk.source ? !$0.source.text.isEmpty : $0.body.length > 0 } ?? false)
         case "findSelection": return desk.canFindSelection
+        case "markPane": return true
+        case "markBook", "markNote":
+            if let text = desk.window?.firstResponder as? NSTextView, text.isEditable { return false }
+            return desk.displayedURL != nil && (key == "markBook" || desk.marks.selection != nil)
         case "source", "raw", "find": return desk.displayedURL != nil
         case "follow", "sourceLine": return desk.doc != nil
         default: return false

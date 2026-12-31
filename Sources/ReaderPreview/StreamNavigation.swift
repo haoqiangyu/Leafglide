@@ -50,7 +50,7 @@ struct StreamMap {
 }
 
 extension PreviewTextView {
-    private func withBreaks(_ offset: Int) -> Int {
+    func withBreaks(_ offset: Int) -> Int {
         var result = offset
         for cut in breaks {
             if cut > result { break }

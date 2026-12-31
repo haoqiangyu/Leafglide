@@ -14,6 +14,21 @@ final class Desk: NSObject, ObservableObject, NSWindowDelegate {
     }
     let folder = Folder()
     let library = Library.shared
+    lazy var marks = MarkController(self)
+    let markUndo = UndoManager()
+    @Published var marksVisible = false
+    var sidebarMode: Int {
+        get { marksVisible ? 2 : files ? 1 : 0 }
+        set {
+            if newValue == 2 { showMarks() } else { files = newValue == 1 }
+        }
+    }
+    func showMarks() {
+        active.findResults = false
+        sidebar = true
+        marksVisible = true
+        marks.search()
+    }
     var openings = [OpenBatch]()
     var drops = [DropRequest]()
     var openingIntent = UUID()
@@ -49,7 +64,7 @@ final class Desk: NSObject, ObservableObject, NSWindowDelegate {
     // The sidebar belongs to the window. A new start tab can still list
     // documents from sibling tabs, unlike an entirely empty window.
     var sidebarAvailable: Bool {
-        active.url != nil || folder.ref != nil || tabs.contains { $0.url != nil }
+        marksVisible || active.url != nil || folder.ref != nil || tabs.contains { $0.url != nil }
     }
     @Published var sidebar = true
     // Edge previews accept navigation without reserving reader space or entering the session.
@@ -63,13 +78,15 @@ final class Desk: NSObject, ObservableObject, NSWindowDelegate {
     // A start page has no outline. Show files without overwriting the
     // document pane selection when switching back to the reader.
     var files: Bool {
-        get { active.url == nil ? startFiles : documentFiles }
+        get { !marksVisible && (active.url == nil ? startFiles : documentFiles) }
         set {
+            marksVisible = false
             if active.url == nil { startFiles = newValue }
             else { documentFiles = newValue }
         }
     }
     func setFolderPane(open: Bool) {
+        marksVisible = false
         documentFiles = open
         startFiles = true
     }
@@ -150,9 +167,17 @@ final class Desk: NSObject, ObservableObject, NSWindowDelegate {
     @Published var notice: Notice?
     var toast: String { notice?.text ?? "" }
     private var pendingDocumentAction: ((Desk) -> Void)?
-    @Published var doc: Snapshot?
+    @Published var imagePanel = false
+    var focusedImageSite: RemoteImageSite?
+    @Published var doc: Snapshot? {
+        didSet {
+            if imagePanel && oldValue?.revision != doc?.revision { imagePanel = false }
+            if oldValue?.revision != doc?.revision { marks.changedDocument() }
+        }
+    }
     @Published private(set) var stream: StreamDocument? {
         willSet { stream?.indexJob?.cancel() }
+        didSet { if oldValue !== stream { marks.changedDocument() } }
     }
     var resultCount: Int { stream?.matches.count ?? hits.count }
     var resultsReady: Bool { !searching || stream != nil }
@@ -270,7 +295,7 @@ final class Desk: NSObject, ObservableObject, NSWindowDelegate {
     private var outlineMoves = [NavigationMovement]()
     var filteringOutline: Bool { outlineJob != nil }
     var hasHeadings: Bool { !headings.isEmpty }
-    var outlineVisible: Bool { sidebarVisible && !files && !showingResults }
+    var outlineVisible: Bool { sidebarVisible && !files && !marksVisible && !showingResults }
     var outlineSearchVisible: Bool { outlineSearchOpen && outlineVisible && hasHeadings }
     var outlineCursor: Int? {
         guard outlineSearchOpen, !filteringOutline else { return nil }
@@ -552,6 +577,7 @@ final class Desk: NSObject, ObservableObject, NSWindowDelegate {
     // In-place removal also supports pending batch opens and reader reuse benchmarks.
     func close(_ tab: Tab) {
         guard let i = tabs.firstIndex(where: { $0 === tab }) else { return }
+        guard marks.mayClose(tab.url) else { return }
         if let place = tab.place {
             if library.remembersReading {
                 if tab === active { rememberMatch() }
@@ -629,6 +655,7 @@ final class Desk: NSObject, ObservableObject, NSWindowDelegate {
         tab.lease = place.ref.access()
         tab.place = place
         if savedURL != place.ref.url {
+            tab.resetImageAccess()
             migrateLocation(savedURL, to: place.ref)
             // A bookmark can resolve a path alias on first activation. Look up
             // the canonical URL only for a normal open, never link/history jumps.
@@ -665,6 +692,11 @@ final class Desk: NSObject, ObservableObject, NSWindowDelegate {
         reader.takeFocus()
     }
     func bind() {
+        reader.bindMarks { [weak self, weak reader] event, view, rect in
+            guard let self, self.reader === reader else { return }
+            self.marks.handle(event, in: view, at: rect)
+        }
+        reader.setSelectionToolbarEnabled(library.options.showSelectionToolbar)
         bindFindSelection(reader)
         reader.onShowFormula = { [weak self] position in
             guard let self, let doc = self.doc else { return }
@@ -674,7 +706,7 @@ final class Desk: NSObject, ObservableObject, NSWindowDelegate {
             guard let self, !self.source, let doc = self.doc, doc.blocks.indices.contains(block) else { return }
             self.revealSource(doc.source.utf16(doc.blocks[block].source.lowerBound))
         }
-        reader.onRemote = { [weak self] in self?.loadRemote() }
+        reader.onRemote = { [weak self] site in self?.showImageSites(site) }
         reader.onFootnote = { [weak self] span in
             guard let self, let doc = self.doc, !self.source,
                 let pos = self.active.notes.follow(span, in: doc)
@@ -1134,7 +1166,7 @@ final class Desk: NSObject, ObservableObject, NSWindowDelegate {
         let ref = Reference(lease.url)
         active.lease = lease
         if old != lease.url {
-            active.remote = false
+            active.resetImageAccess()
             active.follow = false
             if !savedCopy { active.folded = [] }
         }
@@ -1193,6 +1225,7 @@ final class Desk: NSObject, ObservableObject, NSWindowDelegate {
 
     func streamPosition(_ fraction: Double, id: UUID) {
         guard stream?.id == id else { return }
+        if active.place?.anchor?.progress != fraction { marks.streamDidMove() }
         if let document = stream, !document.index.headings.isEmpty {
             DispatchQueue.main.async { [weak self] in
                 guard let self, self.stream?.id == id else { return }
@@ -1353,11 +1386,12 @@ final class Desk: NSObject, ObservableObject, NSWindowDelegate {
     func render() {
         guard let doc else { return }
         var s = library.style
-        s.remote = s.remote || active.remote
+        s.allowedImageSites = active.imageSites
         if lastStyle == s && lastMode == source { return }
         let relabel = find && !source && lastStyle.map { $0.language != s.language } == true
         if relabel { rememberMatch() }
         lastStyle = s
+        if lastMode != source { marks.changedDocument() }
         lastMode = source
         reader.show(
             doc, source: source, style: s, anchor: active.place?.anchor,
@@ -1923,12 +1957,13 @@ final class Desk: NSObject, ObservableObject, NSWindowDelegate {
         library.remember(here)
         active.place = next
         if next.ref.url != here.ref.url {
-            active.remote = false
+            active.resetImageAccess()
             updateTabNames()
         }
         if next.ref.url == here.ref.url, let doc {
             if here.source != next.source {
                 prepareModeChange()
+                marks.changedDocument()
                 lastMode = next.source
                 reader.show(
                     doc, source: next.source, style: lastStyle ?? library.style, anchor: next.anchor,
@@ -2020,11 +2055,18 @@ final class Desk: NSObject, ObservableObject, NSWindowDelegate {
         active.follow = false
         active.place = Place(ref: Reference(resolved))
         updateTabNames()
-        active.remote = false
+        active.resetImageAccess()
         activate(active, force: true, fragment: fragment)
     }
-    func loadRemote() {
-        active.remote = true
+    func showImageSites(_ site: RemoteImageSite? = nil) {
+        guard doc != nil else { return }
+        focusedImageSite = site
+        imagePanel = true
+    }
+    func setImageAccess(_ sites: Set<RemoteImageSite>, for revision: UUID) {
+        guard doc?.revision == revision else { return }
+        objectWillChange.send()
+        active.imageSites = sites
         render()
     }
     func notify(

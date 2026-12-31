@@ -64,9 +64,21 @@ Under **Start og historik** kan du gendanne vinduer og faner ved start eller vis
 
 Eksterne HTTPS-billeder er som standard slået fra. Når du indlæser dem, modtager billedserveren din netværksadresse. Giv kun adgang til den mappe, du har brug for til lokale billeder og links. **Generelt → Glem mappetilladelser** lukker mappetræerne. Åbne dokumenter er stadig tilgængelige.
 
+Under “Vælg websteder…” kan du tillade billeder i dette dokument eller altid stole på et HTTPS-websted. Administrer listen i de generelle indstillinger. HTTP er ikke krypteret. Tillad det manuelt kun i dette dokument.
+
 Vælg **Find arkiv…**, hvis et arkiv er flyttet. Hvis du stadig kan se den seneste læsbare version, skal du vælge **Kopiér kilde**, før du lukker fanen. Appen indlæser store UTF-8-arkiver i dele efter behov. Meget komplekse dokumenter kan kræve opdeling i mindre arkiver.
 
 Vælg **Gem som…** for at gemme en kopi af den seneste læsbare version.
+
+## Bogmærker og noter
+
+Tilføj eller fjern et bogmærke med **⌘D**. Vælg tekst, skriv en note med **⇧⌘N**, og gem med **↩**. I Mærker (**⌥⌘3**) kan du søge i et eller alle arkiver, skjule mærker og eksportere til Markdown. Stier, uddrag og noter bliver på Mac’en, selv om du rydder historikken. Originalen ændres ikke. Hvis teksten ændres, kan du tilknytte mærker uden link igen.
+
+**⇧↩** · Ny linje
+
+Når du vælger tekst, kan du bruge værktøjslinjen til at tilføje en note, kopiere tekst eller tilføje eller fjerne et bogmærke. Slå **Vis værktøjslinje ved tekstvalg** fra under **Læseindstillinger** for at skjule den.
+
+Klik på tekst med prikket understregning for at læse noten. Links åbnes som før. Højreklik, og vælg Vis note. Når en stor fil er ændret, leder læseren efter flyttede afsnit, når du holder op med at rulle.
 
 ## Vis i Finder
 

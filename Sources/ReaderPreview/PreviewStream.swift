@@ -1,5 +1,6 @@
 import AppKit
 import ReaderCore
+import ReaderRendering
 
 /// The native knob operates in document coordinates. Wheel, momentum and
 /// page gestures operate in actual typeset points, even for very large files.
@@ -17,6 +18,10 @@ final class PreviewScrollView: NSScrollView {
 /// Keep a fixed native scroll range for the lifetime of the document.
 /// Only the current slice and its immediate neighbours have text views.
 final class PreviewStream: NSView {
+    var markRail: MarkRail?
+    var markPages = [Int: MarkInkIndex]()
+    var markUpdateScheduled = false
+    var trackingTextSelection = false
     override var isFlipped: Bool { true }
     private let count: Int
     private let units: CGFloat
@@ -39,7 +44,7 @@ final class PreviewStream: NSView {
     private var deferred: CGFloat = 0
     var copyAll: (() -> Void)?
     private(set) var entire = false
-    private var destination: (page: Int, byte: Int?, hit: NSRange?)?
+    private var destination: (page: Int, byte: Int?, hit: NSRange?, mark: Bool)?
     private var results: StreamMatches?
     private var selected = -1
 
@@ -59,6 +64,9 @@ final class PreviewStream: NSView {
     deinit { NotificationCenter.default.removeObserver(self) }
 
     func stop() {
+        markRail?.removeFromSuperview()
+        markRail = nil
+        markPages.removeAll()
         onProgress = nil
         request = nil
         pending = nil
@@ -179,11 +187,13 @@ final class PreviewStream: NSView {
         updating = true
         let size = NSSize(width: viewport.width, height: extent + viewport.height)
         if frame.size != size {
+            markRail?.dismissSelectionToolbar()
             if frame.width != size.width { for view in views.values { measure(view) } }
             setFrameSize(size)
             moveClip()
         } else if viewport.minY != clipY {
             // Native scroller drag, accessibility or a programmatic seek.
+            cancelMarkInteraction()
             destination = nil
             clipY = viewport.minY
             position = min(extent, max(0, clipY))
@@ -192,6 +202,7 @@ final class PreviewStream: NSView {
         let i = index
         place(i)
         updating = false
+        if markRail != nil { refreshMarks() }
         if views[i] != nil { onProgress?(progress) }
         // Finish a nearby read when the gesture briefly reverses direction.
         let margin = max(2400, 5 * viewport.height)
@@ -210,6 +221,7 @@ final class PreviewStream: NSView {
     }
 
     func advance(by delta: CGFloat) {
+        cancelMarkInteraction()
         destination = nil
         let i = index
         let carry = deferred.sign == delta.sign ? deferred : 0
@@ -280,7 +292,13 @@ final class PreviewStream: NSView {
         changed()
     }
 
+    private func cancelMarkInteraction() {
+        markRail?.cancelNoteClick()
+        markRail?.clearHighlight()
+    }
+
     func scrollTo(_ y: CGFloat) {
+        cancelMarkInteraction()
         destination = nil
         deferred = 0
         seek(y)
@@ -305,7 +323,7 @@ extension PreviewStream {
     func show(_ matches: StreamMatches?, index: Int, jump: Bool) {
         results = matches
         selected = index
-        if destination?.hit != nil { destination = nil }
+        if destination?.hit != nil && destination?.mark == false { destination = nil }
         for (page, view) in views { view.highlight(matches?.highlight(index, on: page)) }
         if jump, let matches, index >= 0, index < matches.count {
             let hit = matches[index]
@@ -313,11 +331,12 @@ extension PreviewStream {
         }
     }
 
-    func go(page: Int, byte: Int? = nil, hit: NSRange? = nil) {
+    func go(page: Int, byte: Int? = nil, hit: NSRange? = nil, mark: Bool = false) {
         guard page >= 0, page < count else { return }
+        cancelMarkInteraction()
         clearDocumentSelection()
         deferred = 0
-        destination = (page, byte, hit)
+        destination = (page, byte, hit, mark)
         if views[page] == nil { seek(top(page)) } else { reveal() }
     }
 
@@ -325,6 +344,7 @@ extension PreviewStream {
         guard let target = destination, let view = views[target.page] else { return }
         destination = nil
         let i = target.page
+        if target.mark, let hit = target.hit { markRail?.highlight(hit, page: i) }
         let offset = target.byte.map { view.map.offset(byte: $0) } ?? view.map.display(target.hit?.location ?? 0)
         let padding = target.byte == nil ? min(64, viewport.height * 0.20) : 8
         let y = view.lineY(offset) - padding

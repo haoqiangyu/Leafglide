@@ -168,6 +168,10 @@ struct MoreActions: NSViewRepresentable {
             }
             addItem(.separator())
             command(L("跳转历史…", "Navigation history…"), enabled: tab.hasJumpHistory) { $0.openJumpHistory() }
+            command(L("切换书签", "Toggle bookmark"), needsDocument: true, supportsStream: true) { $0.marks.bookmark() }
+            command(L("添加批注", "Add note"), enabled: tab === desk.active && desk.marks.selection != nil, needsDocument: true, supportsStream: true) { $0.marks.annotate() }
+            command(L("标记", "Marks")) { $0.showMarks() }
+            command(desk.marks.hidden ? L("显示正文标记", "Show marks in text") : L("隐藏正文标记", "Hide marks in text")) { $0.marks.hidden.toggle() }
             command(L("在新窗口打开", "Open in new window")) { desk in
                 if let ref = desk.active.place?.ref { app.make().open(ref) }
             }
@@ -186,7 +190,7 @@ struct MoreActions: NSViewRepresentable {
             command(L("在 Finder 中显示", "Reveal in Finder")) { $0.reveal() }
             addItem(.separator())
             command(L("允许访问文件夹…", "Allow folder access…")) { $0.panel(folder: true, grant: true) }
-            command(L("加载本篇外链图片", "Load remote images"), needsDocument: true) { $0.loadRemote() }
+            command(L("外链图片…", "Remote images…"), needsDocument: true) { $0.showImageSites() }
             command(L("刷新", "Reload")) { $0.load(manual: true) }
             command(tab.followTitle, checked: tab.follow, needsDocument: true) { $0.setFollowing(!$0.active.follow) }
         }

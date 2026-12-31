@@ -182,15 +182,20 @@ final class Resources: NSObject {
             resolved = nil
         } else {
             guard value.utf8.count <= 16384,
-                let url = Paths.resolve(value, relativeTo: document.source.url),
-                url.isFileURL || url.scheme?.lowercased() == "https"
+                let url = Paths.resolve(value, relativeTo: document.source.url)
             else {
                 completion(.failure(.invalid))
                 return nil
             }
-            guard url.isFileURL || style.remote else {
-                completion(.failure(.remoteOff))
-                return nil
+            if !url.isFileURL {
+                guard let site = RemoteImageSite(url) else {
+                    completion(.failure(.invalid))
+                    return nil
+                }
+                guard style.allowsImage(site) else {
+                    completion(.failure(.remoteOff))
+                    return nil
+                }
             }
             resolved = url
         }

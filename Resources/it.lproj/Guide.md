@@ -64,9 +64,21 @@ In **Avvio e cronologia** puoi ripristinare finestre e pannelli all’avvio, mos
 
 Il caricamento di immagini remote via HTTPS è disattivato di default. Quando le carichi, il server riceve il tuo indirizzo di rete. Per link e immagini locali, autorizza solo la cartella necessaria. **Generali → Revoca accesso alle cartelle** chiude gli alberi delle cartelle e lascia aperti i documenti.
 
+In “Scegli siti…” puoi consentire le immagini per questo documento oppure rendere attendibile un sito HTTPS. Gestisci l’elenco nelle impostazioni generali. HTTP non è cifrato. Consentilo manualmente solo per questo documento.
+
 Se sposti un file, scegli **Individua…** e specifica la nuova posizione. Se vedi ancora l’ultima versione leggibile, usa **Copia sorgente** per recuperarla finché rimane in memoria. L’app carica i file UTF-8 di grandi dimensioni a sezioni, su richiesta. Per documenti molto complessi, prova a dividerli in più file.
 
 Scegli **Salva con nome…** per salvare una copia dell’ultima versione leggibile.
+
+## Segnalibri e note
+
+Premi **⌘D** per aggiungere o rimuovere un segnalibro. Seleziona il testo, scrivi una nota con **⇧⌘N** e salvala con **↩**. In Segni (**⌥⌘3**) puoi cercare in un file o in tutti, nascondere i segni ed esportarli in Markdown. Percorsi, estratti e note restano sul Mac anche dopo aver cancellato la cronologia. Il file originale resta invariato. Se il testo cambia, puoi ricollegare i segni scollegati.
+
+**⇧↩** · A capo
+
+Quando selezioni del testo, puoi usare la barra per aggiungere una nota, copiare il testo o aggiungere o rimuovere un segnalibro. Per nasconderla, disattiva **Mostra la barra quando selezioni il testo** in **Impostazioni di lettura**.
+
+Fai clic sul testo sottolineato con una linea tratteggiata per leggere la nota. I link si aprono come sempre. Fai clic con il tasto destro e scegli Mostra nota. Dopo una modifica a un file di grandi dimensioni, la ricerca dei brani spostati riprende quando smetti di scorrere.
 
 ## Visualizzazione rapida nel Finder
 

@@ -75,6 +75,9 @@ struct Root: View {
                     if d.doc == nil && d.needsBanner {
                         Banner(d: d)
                     }
+                    if let doc = d.doc {
+                        RemoteImageBar(desk: d, library: library, document: doc)
+                    }
                     documentArea
                     if d.doc != nil && d.needsBanner && !d.statusInTitle {
                         Banner(d: d)
@@ -106,6 +109,16 @@ struct Root: View {
         }
         .onChange(of: library.options) { old, new in
             d.window?.appearance = new.theme == 0 ? nil : NSAppearance(named: new.theme == 1 ? .aqua : .darkAqua)
+            if old.showSelectionToolbar != new.showSelectionToolbar {
+                d.reader.setSelectionToolbarEnabled(new.showSelectionToolbar)
+                d.stream?.viewer?.setSelectionToolbarEnabled(new.showSelectionToolbar)
+            }
+            if old.imagePolicy != new.imagePolicy {
+                // Don't let a superseded one-time grant survive revoking trust.
+                for tab in d.tabs where !tab.imageSites.isEmpty {
+                    tab.imageSites = tab.imageSites.filter { !old.imagePolicy.allows($0) && !new.imagePolicy.allows($0) }
+                }
+            }
             if old.preserve != new.preserve { d.load(reparse: true) }
             if old.hidden != new.hidden || old.includeTXT != new.includeTXT { d.folder.schedule() }
             if d.globalSearchVisible && (old.hidden != new.hidden || old.includeTXT != new.includeTXT || old.preserve != new.preserve || old.language != new.language) {

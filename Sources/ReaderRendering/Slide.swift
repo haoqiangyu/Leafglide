@@ -137,7 +137,9 @@ final class Slide: NSClipView {
         updateEdges()
         let x = bounds.minX
         guard owner.horizontal[block] != x else { return }
+        owner.markRail?.dismissSelectionToolbar()
         owner.didPan(block, x: x, width: bounds.width)
+        defer { if owner.markRail?.hasInk == true || owner.markRail?.hasContent == true { owner.refreshMarks() } }
         guard let doc = owner.doc, doc.blocks.indices.contains(block), case .table = doc.blocks[block].kind else { return }
         for other in owner.tiles.values where other.piece.block == block {
             if other.slide !== self { other.slide?.sync(x) }

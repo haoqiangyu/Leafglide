@@ -64,9 +64,21 @@ En **Inicio e historial** puedes restaurar ventanas y pestañas al iniciar, most
 
 Las imágenes externas HTTPS están desactivadas por omisión. Al cargarlas, el servidor recibe tu dirección de red. Para enlaces o imágenes locales, autoriza solo la carpeta necesaria. **General → Olvidar permisos de carpetas** cierra los árboles de carpetas y mantiene disponibles los documentos abiertos.
 
+En «Elegir sitios…» puedes autorizar imágenes solo en este documento o confiar siempre en un sitio HTTPS. Gestiona la lista en los ajustes generales. HTTP no está cifrado. Permítelo manualmente solo para este documento.
+
 Si mueves un archivo, elige **Localizar…** e indica su nueva ubicación. Si aún ves la última versión legible, **Copiar código** permite recuperarla mientras siga en memoria. La app carga los archivos UTF-8 grandes por secciones según se necesitan. Para documentos muy complejos, prueba a dividirlos en archivos más pequeños.
 
 Elige **Guardar como…** para guardar una copia de la última versión legible.
+
+## Marcadores y notas
+
+Pulsa **⌘D** para añadir o quitar un marcador. Selecciona texto, escribe una nota con **⇧⌘N** y guárdala con **↩**. En Marcas (**⌥⌘3**) puedes buscar en un archivo o en todos, ocultar las marcas y exportarlas a Markdown. Las rutas, los fragmentos y las notas permanecen en el Mac aunque borres el historial. El archivo original no cambia. Si cambia el texto, vuelve a vincular las marcas sin vincular.
+
+**⇧↩** · Nueva línea
+
+Al seleccionar texto, usa la barra para añadir una nota, copiar o poner o quitar un marcador. Para ocultarla, desactiva **Mostrar barra al seleccionar texto** en **Ajustes de lectura**.
+
+Haz clic en el texto con subrayado de puntos para leer la nota. Los enlaces siguen abriéndose como antes. Haz clic derecho y elige «Ver nota». Si cambia un archivo grande, se buscan los pasajes movidos cuando dejas de desplazarte.
 
 ## Vista rápida en el Finder
 

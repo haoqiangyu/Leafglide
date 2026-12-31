@@ -85,6 +85,20 @@ Exact filenames appear first. Text matches are grouped by file. Click the arrow 
 
 Search shows up to 10,000 results. Stopping a scan keeps the results found so far. Click Refresh to search again. Choose **… → Close folder** to keep the tabs open.
 
+## Bookmarks and notes
+
+Click in the left margin or press **⌘D** to toggle a bookmark at the selection or current reading position. Press **⌘Z** to undo.
+
+Drag to select text or double-click a word to show a toolbar next to the selection. Use it to add a note, copy text, or toggle a bookmark. To hide it, turn off **Show toolbar when selecting text** under **Reading settings → Reading**.
+
+Notes can span paragraphs. You can also right-click and choose **Add note**, click the bubble in the right margin, or press **⇧⌘N**. Press **Return** to save or **Shift + Return** for a new line. **⌘↩** also saves. Esc keeps the draft available in Marks. Cancel discards it.
+
+Press **⌥⌘3** to open Marks. Search this file or all files by name, excerpt or note. Select a result to jump and press **⌘[** to return within the document. Use the eye to hide marks in the text, right-click an entry to copy or delete it, or use the sidebar menu to export marks as a separate Markdown file.
+
+Click text with a dotted underline to read its note. Links, footnotes and formulas keep their usual click actions. Right-click the text and choose View note, or click the margin bubble. After a large file changes, the reader looks for moved passages when scrolling pauses. If several locations match equally well, relink the mark manually.
+
+File paths, excerpts and notes stay on this Mac independently of reading history. The original files are unchanged. In streamed documents, select text within one loaded section. If an edit makes a location uncertain, open the unlinked entry, choose Relink, select the new text and confirm. Finder Quick Look does not show your marks.
+
 ## Shortcuts
 
 | Action | Shortcut |
@@ -242,7 +256,16 @@ Click an image or diagram to open the current preview. A sharper version replace
 
 Use ⌘+ and ⌘− to zoom, ⌘9 to fit and ⌘0 to return to 100%. At 100%, one original image pixel maps to one screen pixel. The toolbar flags downsampled previews of very large images, where fine detail may be lost. Zooming the image leaves the document text size unchanged.
 
-If an image is missing, check the filename and message. Restore or repair the file, then click **Retry**. Use **View source** to check the reference. You can locate a local SVG in Finder. Remote images require HTTPS and are off by default.
+If an image is missing, check the filename and message. Restore or repair the file, then click **Retry**. Use **View source** to check the reference. You can locate a local SVG in Finder.
+
+### Remote images
+
+External images are off by default. The bar above the document counts blocked images and sites. **Load remote images** allows the listed HTTPS sites for this document. To choose individual sites, click **Choose sites…** or the site name beside a blocked image. After dismissing the bar, use **More actions → Remote images…** to review or revoke access.
+
+- **Allow for document** applies to this file in this tab until you navigate to another file, close the tab, or quit. HTTP is unencrypted and always requires this per-site choice.
+- **Always trust** allows the HTTPS site in other documents. Subdomains and nonstandard ports require separate permission. Under **Reading settings → General → Remote images**, choose **Manual**, **Trusted sites only**, or **All HTTPS sites**. Expand **Trusted sites** to add or remove hosts such as `images.example.com` or `images.example.com:8443`.
+
+Image servers receive your network address when images load. Finder Quick Look never loads remote images.
 
 ## Moved files and folder access
 

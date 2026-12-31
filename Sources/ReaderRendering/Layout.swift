@@ -13,7 +13,15 @@ public struct ReadingStyle: Equatable {
         get { language == .chinese }
         set { language = newValue ? .chinese : .english }
     }
-    public var remote = false
+    public var imagePolicy = RemoteImagePolicy()
+    public var allowedImageSites = Set<RemoteImageSite>()
+    public var remote: Bool {
+        get { imagePolicy.mode == .allHTTPS }
+        set { imagePolicy.mode = newValue ? .allHTTPS : .manual }
+    }
+    public func allowsImage(_ site: RemoteImageSite) -> Bool {
+        imagePolicy.allows(site) || allowedImageSites.contains(site)
+    }
     public init() {}
     var green: NSColor {
         dark
@@ -70,7 +78,7 @@ private struct LayoutScanner {
         return nil
     }
 
-    mutating func codeCounts(from start: Int, to end: Int) -> (lines: Int, bytes: Int) {
+    mutating func codeCounts(from start: Int, to end: Int, lineStart: inout Int) -> (lines: Int, bytes: Int) {
         var lines = 0
         var bytes = 0
         var cursor = start
@@ -80,6 +88,10 @@ private struct LayoutScanner {
             for i in (cursor - base)..<(stop - base) {
                 let unit = page[i]
                 if unit == 10 { lines += 1 }
+                // Match CharacterSet.newlines, including Unicode separators.
+                if (10...13).contains(unit) || unit == 0x85 || unit == 0x2028 || unit == 0x2029 {
+                    lineStart = base + i + 1
+                }
                 // Valid UTF-16 from the parser. Each surrogate pair
                 // contributes four UTF-8 bytes, even across two pages.
                 if unit < 0x80 { bytes += 1 }
@@ -114,16 +126,19 @@ struct Piece {
     var softWrap: Bool { flags & 4 != 0 }
     var block: Int { Int(index) }
     var range: NSRange { NSRange(location: Int(start), length: Int(length)) }
-    var row: Int { Int(number) }
+    // Rendered code has no table or source row. Use that same word for
+    // the start of the line entering this slice, including soft wraps.
+    var codeLineStart: Int? { block >= 0 && metric == .code ? Int(number) : nil }
+    var row: Int { codeLineStart == nil ? Int(number) : 0 }
     init(
         block: Int, range: NSRange, row: Int = 0, first: Bool = true, last: Bool = true,
         softWrap: Bool = false, stackedColumn: Int? = nil,
-        metric: Metric = .text, lines: Int = 0
+        metric: Metric = .text, lines: Int = 0, codeLineStart: Int? = nil
     ) {
         index = Int32(block)
         start = UInt32(range.location)
         length = UInt32(range.length)
-        number = UInt32(row)
+        number = UInt32(codeLineStart ?? row)
         cellNumber = stackedColumn.map { UInt16($0) } ?? .max
         precondition(lines < 1024)
         let bits: UInt16 = (first ? 1 : 0) | (last ? 2 : 0) | (softWrap ? 4 : 0)
@@ -296,6 +311,7 @@ struct Layout {
             scanner.blockEnd = NSMaxRange(range)
             let firstPiece = pieces.count
             var codeBytes = 0
+            var lineStart = range.location
             var breaks = 0
             repeat {
                 // Bound TextKit backing surfaces during simultaneous scroll,
@@ -370,10 +386,11 @@ struct Layout {
                 let last = end >= NSMaxRange(range)
                 var lines = 0
                 var softWrap = false
+                let enteringLine = lineStart
                 if code {
                     lines = 1
                     if r.length > 0 {
-                        let counts = scanner.codeCounts(from: start, to: end)
+                        let counts = scanner.codeCounts(from: start, to: end, lineStart: &lineStart)
                         lines = max(1, counts.lines)
                         codeBytes += counts.bytes
                         breaks += counts.lines
@@ -390,7 +407,8 @@ struct Layout {
                     Piece(
                         block: index, range: r, row: row, first: first, last: last,
                         softWrap: softWrap, stackedColumn: column,
-                        metric: code ? .code : (picture ? .picture : .text), lines: lines))
+                        metric: code ? .code : (picture ? .picture : .text), lines: lines,
+                        codeLineStart: code ? enteringLine : nil))
                 // A single giant block can dwarf the entire block count.
                 // Estimate from the first 32 real slices (including wraps).
                 // Cap speculation when the prefix is unusually dense.

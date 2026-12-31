@@ -23,6 +23,9 @@ struct ToolbarKey: Equatable {
     static let tab = Self("t")
     static let outline = Self("1", [.option, .command])
     static let files = Self("2", [.option, .command])
+    static let marks = Self("3", [.option, .command])
+    static let bookmark = Self("d")
+    static let note = Self("n", [.shift, .command])
     static let outlineSearch = Self("j")
     static let outlineCase = Self("c", [.control, .command])
     static let clearFilter = Self("\u{7f}", [.option, .command])
@@ -142,7 +145,7 @@ extension View {
 
 private struct SidebarModeHints: ViewModifier {
     @Environment(\.layoutDirection) private var direction
-    @State private var files: Bool?
+    @State private var files: Int?
     @State private var width: CGFloat = 0
 
     func body(content: Content) -> some View {
@@ -151,18 +154,19 @@ private struct SidebarModeHints: ViewModifier {
             .onContinuousHover { [binding = $files, width, direction] phase in
                 switch phase {
                 case .active(let point):
-                    let value = (point.x >= width / 2) != (direction == .rightToLeft)
+                    let index = min(2, max(0, Int(point.x * 3 / max(1, width))))
+                    let value = direction == .rightToLeft ? 2 - index : index
                     if binding.wrappedValue != value { binding.wrappedValue = value }
                 case .ended: binding.wrappedValue = nil
                 }
             }
             .overlay {
                 HStack(spacing: 0) {
-                    ForEach([false, true], id: \.self) { mode in
+                    ForEach(0..<3, id: \.self) { mode in
                         Color.clear.anchorPreference(key: HintPreference.self, value: .bounds) { bounds in
                             guard files == mode else { return nil }
-                            return HoverHint(title: mode ? L("文件", "Files") : L("目录", "Outline"),
-                                             shortcut: (mode ? ToolbarKey.files : .outline).label, bounds: bounds)
+                            return HoverHint(title: [L("目录", "Outline"), L("文件", "Files"), L("标记", "Marks")][mode],
+                                             shortcut: [ToolbarKey.outline, .files, .marks][mode].label, bounds: bounds)
                         }
                     }
                 }.allowsHitTesting(false)

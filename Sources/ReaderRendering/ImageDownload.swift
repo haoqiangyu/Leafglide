@@ -1,3 +1,4 @@
+import CImageHTTP
 import Foundation
 
 /// Each download occupies one of the three decoding slots. Stream chunks
@@ -8,7 +9,7 @@ final class ImageDownload: NSObject, URLSessionDataDelegate, @unchecked Sendable
     private let done = DispatchSemaphore(value: 0)
     private var task: URLSessionDataTask?
     private var stopped = false
-    // Only the serial delegate queue touches these until completion signals.
+    // One writer per transfer: the HTTPS delegate queue or the synchronous HTTP worker.
     private var buffer = Data()
     private var accepted = false
     private var complete = false
@@ -21,9 +22,26 @@ final class ImageDownload: NSObject, URLSessionDataDelegate, @unchecked Sendable
         active?.cancel()
     }
     func fetch(_ url: URL, configuration: URLSessionConfiguration) -> Data? {
-        guard url.scheme?.lowercased() == "https", url.host != nil,
-            url.user == nil, url.password == nil
-        else { return nil }
+        guard let site = RemoteImageSite(url) else { return nil }
+        if !site.secure {
+            // Rebuild the authority from the validated origin so Foundation and
+            // the HTTP client cannot disagree about which site was approved.
+            guard let parts = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return nil }
+            let target = "http://" + site.address + parts.percentEncodedPath
+                + (parts.percentEncodedQuery.map { "?" + $0 } ?? "")
+            let context = Unmanaged.passUnretained(self).toOpaque()
+            let ok = leaf_image_http(target, limit, context, { context, bytes, count in
+                guard let context, let bytes else { return false }
+                let job = Unmanaged<ImageDownload>.fromOpaque(context).takeUnretainedValue()
+                job.buffer.append(bytes.assumingMemoryBound(to: UInt8.self), count: count)
+                return true
+            }, { context in
+                guard let context else { return true }
+                let job = Unmanaged<ImageDownload>.fromOpaque(context).takeUnretainedValue()
+                return job.lock.withLock { job.stopped }
+            })
+            return ok ? buffer : nil
+        }
         configuration.httpShouldSetCookies = false
         configuration.httpCookieStorage = nil
         configuration.urlCache = nil

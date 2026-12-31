@@ -198,7 +198,7 @@
             desk.reader.escapeForCheck()
             position(true)
             desk.query = "GLIDE-END"
-            desk.active.remote = true
+            desk.active.imageSites = [RemoteImageSite(URL(string: "https://images.invalid")!)!]
             desk.active.follow = true
             desk.record()
             desk.reconnect(next, replacing: path, tab: tab.id)
@@ -210,7 +210,7 @@
             try await opened()
             require(tab === desk.active && desk.active.url == next && desk.tabs.count == 1)
             require(desk.doc?.source.digest == old && desk.doc?.revision != saved)
-            require(!tab.remote && !tab.follow && desk.query == "GLIDE-END")
+            require(tab.imageSites.isEmpty && !tab.follow && desk.query == "GLIDE-END")
             require(tab.back.last?.ref.url == next && !desk.busy && !desk.pending)
             try await wait { previous == nil }
             require(library.recent.count == 1 && library.recent.first?.url == next)

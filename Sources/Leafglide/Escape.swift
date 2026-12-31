@@ -27,9 +27,11 @@ extension Desk {
         let editor = responder as? NSTextView
         guard editor?.hasMarkedText() != true else { return false }
 
+        if marks.notePreview != nil { marks.dismissCard(); return true }
         if settings { cancelSettings(); return true }
         if review != nil { review = nil; return true }
         if let jump { jump.dismiss(); return true }
+        if marks.repair != nil { marks.repair = nil; return true }
 
         let field = (editor?.delegate as? NSTextField) ?? (responder as? NSTextField)
         if let query = field?.delegate as? QueryField.Coordinator, query.current === self {

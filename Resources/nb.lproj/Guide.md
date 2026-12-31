@@ -64,9 +64,21 @@ Under **Oppstart og logg** kan du gjenopprette vinduer og faner ved oppstart ell
 
 Eksterne HTTPS-bilder er slått av som standard. Når du laster dem inn, får bildeserveren nettverksadressen din. For lokale bilder og lenker bør du bare gi tilgang til mappen du trenger. **Generelt → Glem mappetilganger** lukker mappetrærne. Åpne dokumenter er fortsatt tilgjengelige.
 
+Med «Velg nettsteder…» kan du tillate bilder i dette dokumentet eller alltid stole på et HTTPS-nettsted. Administrer listen i generelle innstillinger. HTTP er ukryptert. Tillat det manuelt bare i dette dokumentet.
+
 Velg **Finn fil…** hvis en fil er flyttet. Hvis du fremdeles ser den siste lesbare versjonen, velger du **Kopier kilde** før du lukker fanen. Appen laster inn store UTF-8-filer i deler etter behov. Komplekse dokumenter kan måtte deles opp.
 
 Velg **Arkiver som…** for å arkivere en kopi av den siste lesbare versjonen.
+
+## Bokmerker og notater
+
+Legg til eller fjern et bokmerke med **⌘D**. Velg tekst, skriv et notat med **⇧⌘N** og lagre med **↩**. I Merker (**⌥⌘3**) kan du søke i én eller alle filer, skjule merker og eksportere til Markdown. Filbaner, utdrag og notater blir på Macen selv om du tømmer loggen. Originalfilen forblir uendret. Hvis teksten endres, kan du koble til merker på nytt.
+
+**⇧↩** · Ny linje
+
+Når du markerer tekst, kan du bruke verktøylinjen til å legge til et notat, kopiere tekst eller legge til eller fjerne et bokmerke. Slå av **Vis verktøylinjen når tekst markeres** under **Leseinnstillinger** for å skjule den.
+
+Klikk på tekst med stiplet understreking for å lese notatet. Lenker åpnes som før. Høyreklikk og velg Vis notat. Når en stor fil endres, søker leseren etter flyttede avsnitt når du slutter å rulle.
 
 ## Hurtigvisning i Finder
 

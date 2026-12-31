@@ -1,4 +1,5 @@
 import ReaderCore
+import ReaderMarks
 import ReaderRendering
 import SwiftUI
 
@@ -34,7 +35,21 @@ struct Options: Codable, Equatable {
         get { folderTextFiles ?? false }
         set { folderTextFiles = newValue }
     }
-    var wrap = false, preserve = false, hidden = false, remote = false
+    var wrap = false, preserve = false, hidden = false
+    // Preferences saved before the selection toolbar have no value here.
+    private var selectionTools: Bool?
+    var showSelectionToolbar: Bool {
+        get { selectionTools ?? true }
+        set { selectionTools = newValue }
+    }
+    // Existing preferences only have the HTTPS switch. No old value can
+    // opt a user into cleartext traffic. Per-document grants are never saved.
+    private var remote: Bool?
+    private var savedImagePolicy: RemoteImagePolicy?
+    var imagePolicy: RemoteImagePolicy {
+        get { savedImagePolicy ?? RemoteImagePolicy(mode: remote == true ? .allHTTPS : .manual) }
+        set { savedImagePolicy = newValue; remote = nil }
+    }
 }
 // Keep bookmarks in the recent list and open sessions only. The reading
 // history needs no access grants and never stores a second copy of an anchor.
@@ -135,6 +150,14 @@ private struct Archive: Codable {
 final class Library: ObservableObject {
     static let shared = Library()
     private let file: URL
+    lazy var markStore: MarkStore = {
+        #if LEAF_BENCH
+        return MarkStore(file: file.deletingPathExtension().appendingPathExtension("marks.sqlite"))
+        #else
+        return MarkStore(file: file.deletingLastPathComponent().appendingPathComponent("marks-v1.sqlite"))
+        #endif
+    }()
+    var confirmedPrivateMarks = false
     private var canSave = true
     private var data: Archive
     private var saving: DispatchWorkItem?
@@ -220,7 +243,7 @@ final class Library: ObservableObject {
         s.wrap = options.wrap
         s.dark = dark
         s.language = language
-        s.remote = options.remote
+        s.imagePolicy = options.imagePolicy
         return s
     }
     init() {
@@ -300,6 +323,12 @@ final class Library: ObservableObject {
         menuUpdate?()
     }
     func moved(_ old: URL, to ref: Reference) {
+        if old != ref.url {
+            do {
+                try markStore.move(old, to: ref.url)
+                for desk in app.desks { desk.marks.moved(old, to: ref.url) }
+            } catch { app.current?.marks.failed() }
+        }
         let previous = Archive.key(old), path = Archive.key(ref.url)
         if previous != path, let anchor = data.positions.removeValue(forKey: previous) {
             data.positions[path] = anchor
@@ -544,7 +573,13 @@ final class Tab: Identifiable {
     var lease: Scope?
     var url: URL? { place?.ref.url }
     var name: String { url?.lastPathComponent ?? L("起始页", "Start") }
-    var query = "", exact = false, find = false, remote = false
+    var query = "", exact = false, find = false
+    var imageSites = Set<RemoteImageSite>()
+    var imageBarHidden = false
+    func resetImageAccess() {
+        imageSites.removeAll()
+        imageBarHidden = false
+    }
     var followState: FollowState = .off
     var follow: Bool {
         get { followState.following }

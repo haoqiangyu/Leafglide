@@ -948,6 +948,14 @@ final class Tile: Flipped {
     private func imageNotice(_ issue: MediaIssue, value: String, index: Int, owner: ReadingView, imageWidth: Int?) -> NSView {
         let s = owner.style
         let url = value.utf8.count <= 16384 ? Paths.resolve(value, relativeTo: owner.doc.source.url) : nil
+        if case .remoteOff = issue, let url, let site = RemoteImageSite(url) {
+            let label = issue.title(s) + " · " + (site.secure ? "" : "HTTP · ") + site.address
+            let control = ReadingAction(label) { [weak self] in self?.reader?.onRemote?(site) }
+            control.color = s.green
+            control.toolTip = label
+            control.setFrameSize(NSSize(width: min(frame.width, control.frame.width), height: 24))
+            return control
+        }
         // Do not display query strings or credentials for external resources.
         let label = url.flatMap { url in
             url.isFileURL ? Paths.linkPreview(url.path, limit: 1024) : url.host.map { Paths.linkPreview($0) }
@@ -966,8 +974,6 @@ final class Tile: Flipped {
         }
         let actions: [ReadingAction]
         switch issue {
-        case .remoteOff:
-            actions = [ReadingAction(s.label("加载本篇外链图片", "Load remote images")) { [weak self] in self?.reader?.onRemote?() }]
         case .local(.permission):
             if let url, url.isFileURL {
                 let grant = ReadingAction(s.label("允许访问文件夹…", "Allow folder access…")) { [weak self] in

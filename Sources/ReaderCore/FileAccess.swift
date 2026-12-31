@@ -56,6 +56,8 @@ public enum Paths {
     }
 }
 public struct Stamp: Equatable {
+    package var markFileID: String { "\(device):\(id)" }
+    package var markRevision: String { "\(markFileID):\(size):\(sec):\(nano):\(changeSec):\(changeNano)" }
     let regular: Bool
     let device: dev_t, id: ino_t, size: Int64, sec: Int, nano: Int, changeSec: Int, changeNano: Int
     public init?(_ url: URL) {
