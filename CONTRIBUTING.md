@@ -1,6 +1,19 @@
-# Help translate Leafglide
+# Contributing to Leafglide
 
-[简体中文](#参与翻译)
+[简体中文](#贡献者许可协议) · [参与翻译](#参与翻译) · [构建与测试](#构建与测试)
+
+## Contributor license agreement
+
+By submitting a pull request with code, translations, documentation or other contributions, you agree to the Leafglide CLA v1. You retain your copyright and confirm that you can grant both licenses below.
+
+1. You license your contributions to the public under [GPL-3.0-only](LICENSE).
+2. You also grant [haoqiangyu](https://github.com/haoqiangyu) a non-exclusive, worldwide, perpetual, irrevocable, royalty-free copyright license to use, reproduce, modify, distribute and sublicense your contributions and derivative works as part of official Leafglide builds and updates for the Mac App Store under [separate commercial terms](COPYING.md#dual-licensing).
+
+List the source and license of any third-party material separately. Before merging, each contributor should confirm agreement in the pull request description or a comment.
+
+> I agree to the Leafglide CLA v1 for my contributions to this pull request.
+
+## Help translate Leafglide
 
 A wording fix can be a one-line pull request. For a new language, use Python 3.9 or later from the repository root. The translation tools use only the standard library.
 
@@ -30,9 +43,20 @@ The code can include a script, as in `zh-Hant`. macOS supplies text direction. T
 
 English and Simplified Chinese are paired in the Swift sources. If you change an English key, run `sync`, move the existing translations to the new key and review the wording before removing the old key.
 
+## 贡献者许可协议
+
+通过 PR 提交代码、翻译、文档等贡献，即表示你同意本协议（Leafglide CLA v1）。你保留自己的著作权，并确认有权授予以下两项许可。
+
+1. 你按 [GPL-3.0-only](LICENSE) 将自己的贡献授权给公众。
+2. 你同时授权 [haoqiangyu](https://github.com/haoqiangyu) 按[独立的商业许可条款](COPYING.md#dual-licensing)，在 Leafglide 的 Mac App Store 官方版本及更新中使用、复制、修改、分发你的贡献及其衍生作品，并可为此向他人再许可。这项著作权许可在全球范围内有效，非独占、永久、不可撤销且免许可费。
+
+如有第三方材料，请在 PR 中注明来源和许可。合并前，请每位贡献者在 PR 描述或评论中分别确认。
+
+> 我同意 Leafglide CLA v1 适用于我在此 PR 中提交的贡献。
+
 ## 参与翻译
 
-修正一处文案也欢迎直接提 PR。检查工具只需要 Python 3.9 或更高版本，在项目根目录运行。
+修正一处文案也欢迎直接提 PR，请在 PR 中[确认贡献者许可协议](#贡献者许可协议)。检查工具只需要 Python 3.9 或更高版本，在项目根目录运行。
 
 - **修改已有翻译**　以德语为例，编辑 [Leafglide.json](Resources/de.lproj/Leafglide.json) 右侧的译文，保留左侧英文键。如果菜单名称有变化，请同步修改[手册](Resources/de.lproj/Guide.md)和 [README](docs/README.de.md)。运行 `python3 Scripts/localizations.py check de` 检查。
 - **补齐新增文案**　运行 `python3 Scripts/localizations.py sync de`。脚本会追加空白词条，列出需要手工确认的旧键，保留已有翻译。省略语言代码可同步或检查全部语言。
