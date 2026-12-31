@@ -2,7 +2,7 @@
 
 Baca Markdown lokal di Mac. Tekan Spasi di Finder untuk melihat pratinjau.
 
-[Unduh untuk macOS dan periksa checksum](https://github.com/haoqiangyu/Leafglide/releases/latest) · [Panduan pengguna](../Resources/id.lproj/Guide.md) · [Bahasa lain](../README.md#languages)
+[Situs web](https://leafglide.app/id/) · [Unduh untuk macOS dan periksa checksum](https://github.com/haoqiangyu/Leafglide/releases/latest) · [Panduan pengguna](../Resources/id.lproj/Guide.md) · [Bahasa lain](../README.md#languages)
 
 ## Instalasi
 

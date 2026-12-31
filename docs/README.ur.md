@@ -2,7 +2,7 @@
 
 اپنے Mac پر مقامی Markdown فائلیں پڑھیں اور Finder میں اسپیس دبا کر فوری جائزہ لیں۔
 
-[ڈاؤن لوڈ اور ریلیز کی تفصیل](https://github.com/haoqiangyu/Leafglide/releases/latest) · [صارف رہنما](../Resources/ur.lproj/Guide.md) · [دیگر زبانیں](../README.md#languages)
+[ویب سائٹ](https://leafglide.app/ur/) · [ڈاؤن لوڈ اور ریلیز کی تفصیل](https://github.com/haoqiangyu/Leafglide/releases/latest) · [صارف رہنما](../Resources/ur.lproj/Guide.md) · [دیگر زبانیں](../README.md#languages)
 
 ## تنصیب
 

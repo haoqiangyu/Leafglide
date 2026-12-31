@@ -2,7 +2,7 @@
 
 Mac पर स्थानीय Markdown फ़ाइलें पढ़ें। Finder में पूर्वावलोकन के लिए Space दबाएँ।
 
-[macOS के लिए डाउनलोड और चेकसम](https://github.com/haoqiangyu/Leafglide/releases/latest) · [उपयोगकर्ता गाइड](../Resources/hi.lproj/Guide.md) · [अन्य भाषाएँ](../README.md#languages)
+[वेबसाइट](https://leafglide.app/hi/) · [macOS के लिए डाउनलोड और चेकसम](https://github.com/haoqiangyu/Leafglide/releases/latest) · [उपयोगकर्ता गाइड](../Resources/hi.lproj/Guide.md) · [अन्य भाषाएँ](../README.md#languages)
 
 ## इंस्टॉल करें
 

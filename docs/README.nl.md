@@ -2,7 +2,7 @@
 
 Lees Markdown op je Mac en druk in Finder op de spatiebalk voor een voorvertoning.
 
-[Download voor macOS](https://github.com/haoqiangyu/Leafglide/releases/latest) · [Gebruikershandleiding](../Resources/nl.lproj/Guide.md) · [Andere talen](../README.md#languages)
+[Website](https://leafglide.app/nl/) · [Download voor macOS](https://github.com/haoqiangyu/Leafglide/releases/latest) · [Gebruikershandleiding](../Resources/nl.lproj/Guide.md) · [Andere talen](../README.md#languages)
 
 ## Installatie
 

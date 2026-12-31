@@ -2,7 +2,7 @@
 
 **Mac 上的 Markdown 阅读器，带访达快速查看扩展。** 直接打开本地文件或整个文件夹，无需导入，也不用注册账号。
 
-[下载 macOS 通用版](https://github.com/haoqiangyu/Leafglide/releases/latest) · [使用指南](Resources/使用指南.md) · [English](docs/README.en.md) · [其他语言](#languages)
+[官网与在线预览](https://leafglide.app/) · [下载 macOS 通用版](https://github.com/haoqiangyu/Leafglide/releases/latest) · [使用指南](Resources/使用指南.md) · [English](docs/README.en.md) · [其他语言](#languages)
 
 ## 安装
 

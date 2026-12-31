@@ -2,7 +2,7 @@
 
 Mac에서 로컬 Markdown 문서를 읽고 Finder에서 스페이스 바로 미리 보세요.
 
-[macOS용 다운로드](https://github.com/haoqiangyu/Leafglide/releases/latest) · [사용 설명서](../Resources/ko.lproj/Guide.md) · [다른 언어](../README.md#languages)
+[공식 웹사이트](https://leafglide.app/ko/) · [macOS용 다운로드](https://github.com/haoqiangyu/Leafglide/releases/latest) · [사용 설명서](../Resources/ko.lproj/Guide.md) · [다른 언어](../README.md#languages)
 
 ## 설치
 

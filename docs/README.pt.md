@@ -2,7 +2,7 @@
 
 Leia Markdown no Mac e pressione Espaço para ver uma prévia no Finder.
 
-[Baixar para macOS](https://github.com/haoqiangyu/Leafglide/releases/latest) · [Guia de uso](../Resources/pt.lproj/Guide.md) · [Outros idiomas](../README.md#languages)
+[Site oficial](https://leafglide.app/pt/) · [Baixar para macOS](https://github.com/haoqiangyu/Leafglide/releases/latest) · [Guia de uso](../Resources/pt.lproj/Guide.md) · [Outros idiomas](../README.md#languages)
 
 ## Instalação
 

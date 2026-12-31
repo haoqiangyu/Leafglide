@@ -1,0 +1,20 @@
+{
+  "name": "leafglide-website",
+  "private": true,
+  "type": "module",
+  "devDependencies": {
+    "cf": "1.4.0",
+    "lucide-static": "1.98.0",
+    "marked": "18.4.5",
+    "simple-icons": "16.42.0"
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "preview": "npm run build && python3 -m http.server 4173 --bind 127.0.0.1 --directory dist",
+    "deploy": "npm run build && cf deploy dist && npm run indexnow",
+    "indexnow": "node --use-env-proxy indexnow.mjs",
+    "test": "npm run build && node --check public/site.js && node --check indexnow.mjs && node verify.mjs",
+    "verify-live": "node --use-env-proxy verify.mjs --live",
+    "verify-release": "node --use-env-proxy verify.mjs --release"
+  }
+}

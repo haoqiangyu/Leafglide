@@ -2,7 +2,7 @@
 
 Macで手元のMarkdownを読む。Finderではスペースキーでプレビュー。
 
-[macOS版をダウンロード](https://github.com/haoqiangyu/Leafglide/releases/latest) · [ユーザガイド](../Resources/ja.lproj/Guide.md) · [ほかの言語](../README.md#languages)
+[公式サイト](https://leafglide.app/ja/) · [macOS版をダウンロード](https://github.com/haoqiangyu/Leafglide/releases/latest) · [ユーザガイド](../Resources/ja.lproj/Guide.md) · [ほかの言語](../README.md#languages)
 
 ## インストール
 

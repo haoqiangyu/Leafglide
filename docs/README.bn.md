@@ -2,7 +2,7 @@
 
 Mac-এ স্থানীয় Markdown ফাইল পড়ুন। Finder-এ প্রিভিউ দেখতে Space চাপুন।
 
-[macOS-এর জন্য ডাউনলোড ও চেকসাম](https://github.com/haoqiangyu/Leafglide/releases/latest) · [ব্যবহার নির্দেশিকা](../Resources/bn.lproj/Guide.md) · [অন্যান্য ভাষা](../README.md#languages)
+[ওয়েবসাইট](https://leafglide.app/bn/) · [macOS-এর জন্য ডাউনলোড ও চেকসাম](https://github.com/haoqiangyu/Leafglide/releases/latest) · [ব্যবহার নির্দেশিকা](../Resources/bn.lproj/Guide.md) · [অন্যান্য ভাষা](../README.md#languages)
 
 ## ইনস্টল করুন
 

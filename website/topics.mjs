@@ -1,0 +1,116 @@
+// High-intent bilingual topic landing pages (/quick-look/ and /workflow/).
+
+export const TOPICS = {
+  'quick-look': {
+    'zh-Hans': {
+      slug: 'quick-look/',
+      title: 'macOS 访达空格预览 Markdown（支持 Mermaid 图表与 LaTeX 公式）· Leafglide',
+      description: '解决新版 macOS 访达按空格无法渲染 Markdown 的痛点。Leafglide 内置离线沙盒 Quick Look 扩展，支持 .md/.markdown/.mkd/.mdown、Mermaid 流程图、LaTeX 数学公式与 1 MiB+ 大文件预览，且无需更改默认编辑器。',
+      eyebrow: 'macOS Finder Quick Look 扩展专题',
+      h1: '在 Mac 访达按空格，直接预览排版后的 <em>Markdown</em>',
+      subtitle: '无需双击打开庞大编辑器，也不用改变原有的默认打开方式。选中文档按下空格，离线渲染标题、表格、代码、LaTeX 公式与 Mermaid 图表。',
+      stepsHeading: '30 秒开启访达快速查看',
+      steps: [
+        ['安装并首次启动 Leafglide', '通过 Homebrew 运行 <code>brew install --cask haoqiangyu/tap/leafglide</code>，或下载通用版 DMG 并将 Leafglide 拖入「应用程序」文件夹后启动一次，让 macOS 注册内置的 <code>ReaderPreview</code> 扩展。'],
+        ['打开「默认应用与快速查看」向导', '在屏幕顶部菜单栏选择「Leafglide → 默认应用与快速查看…」。你可以保持 VS Code、Cursor 或 Obsidian 作为双击打开的默认编辑器，预览扩展与之完全独立。'],
+        ['在系统设置中勾选快速查看扩展', '点击「打开系统设置…」，在「通用 → 登录项与扩展 → 快速查看」中开启 Leafglide。回到访达选中任意 Markdown 文件按空格即可预览，点击预览窗右上角「通过 Leafglide 打开」可无缝转入完整阅读器。'],
+      ],
+      specsHeading: '针对开发者文档打磨的预览细节',
+      specs: [
+        ['完整覆盖 4 种扩展名', '独立声明并支持 <code>.md</code>、<code>.markdown</code>、<code>.mkd</code> 与 <code>.mdown</code>。即使其他软件只接管了常见扩展名，冷门后缀在访达中依然能稳定触发排版预览。'],
+        ['离线渲染 Mermaid 与 LaTeX', '内置脚本在本地沙盒中直接绘制 Mermaid 图表与数学公式，严禁任何外部网络连接与页面跳转；遇到语法错误或超出预览预算时自动优雅回退显示源码。'],
+        ['默认拦截外链追踪图片', '访达快速查看从不请求网络外链图片（仅读取系统授权的最多 5 张本地缩略图），杜绝预览陌生 README 或邮件附件时泄露 IP 地址。'],
+        ['大文件按需加载与窄窗表格自适应', '超过 1 MiB 的大文档按需分段读取并支持连续滚动；缩窄预览窗口时宽表自动紧凑列距或用 <code>│</code> 分隔续行，复制时依然保留标准制表符（TSV），可直接粘贴至 Excel 或 Numbers。'],
+      ],
+      faqHeading: '访达快速查看常见排障',
+      faq: [
+        ['为什么在 macOS 按空格看 .md 文件只显示文件图标或纯文本源码？', '自 macOS Catalina 起系统不再内置 Markdown 富文本预览，且当多个应用同时注册了 Markdown UTI 时，macOS 可能回退为纯文本或选用其他扩展。启动一次 Leafglide 并在「系统设置 → 快速查看」中启用 Leafglide（必要时关闭冲突的旧预览扩展）即可恢复富文本渲染。'],
+        ['开启 Leafglide 快速查看后，双击 .md 文件会被改成用 Leafglide 打开吗？', '不会。macOS 访达的「双击默认打开方式」与「空格键快速查看扩展」是两套完全独立的机制。你可以继续用 VS Code、Cursor、Zed 或 Obsidian 双击编辑，只把空格预览交给 Leafglide。'],
+        ['快速查看窗口里可以直接复制文字或表格吗？', '可以。预览正文支持直接选中复制；复制宽表单元格时会自动按制表符（Tab）分隔，粘贴到电子表格软件即可保持行列结构；超长折行复制时也不会混入多余的视觉换行符。'],
+      ],
+    },
+    en: {
+      slug: 'quick-look/',
+      title: 'macOS Finder Quick Look for Markdown (Mermaid Diagrams & LaTeX Math) · Leafglide',
+      description: 'Preview rendered Markdown in macOS Finder by pressing Space. Leafglide includes a native, offline Quick Look extension supporting .md/.markdown/.mkd/.mdown, Mermaid diagrams, LaTeX math, and 1 MiB+ streaming without changing your default editor.',
+      eyebrow: 'macOS Finder Quick Look Extension Guide',
+      h1: 'Press Space in Finder to preview rendered <em>Markdown</em>',
+      subtitle: 'Skip launching a heavy editor just to skim a README or spec. Preview formatted headings, tables, syntax-highlighted code, LaTeX equations, and Mermaid diagrams right in Finder.',
+      stepsHeading: 'Enable Finder Quick Look in 30 seconds',
+      steps: [
+        ['Install and launch Leafglide once', 'Run <code>brew install --cask haoqiangyu/tap/leafglide</code> in Terminal, or open the Universal DMG, drag Leafglide to Applications, and launch it once so macOS registers the bundled <code>ReaderPreview</code> extension.'],
+        ['Open Default app & Quick Look settings', 'In the menu bar, choose <strong>Leafglide → Default app &amp; Quick Look…</strong>. Finder’s double-click default app and Spacebar Quick Look are independent—you can keep VS Code, Cursor, Neovim, or Obsidian as your default editor.'],
+        ['Enable Leafglide under System Settings → Quick Look', 'Click <strong>Quick Look settings</strong> and toggle on Leafglide. Select any Markdown file in Finder and press Space to preview, or click <strong>Open with Leafglide</strong> at the top right for full folder search and tab memory.'],
+      ],
+      specsHeading: 'Engineered for technical documentation in Finder',
+      specs: [
+        ['All 4 Markdown extensions covered', 'Handles <code>.md</code>, <code>.markdown</code>, <code>.mkd</code>, and <code>.mdown</code> uniformly with explicit UTType declarations so Finder previews work reliably even alongside other developer tools.'],
+        ['Offline Mermaid diagrams & LaTeX math', 'Renders flowcharts, sequence diagrams, and TeX equations using bundled scripts inside an offline sandboxed WebKit view that blocks all external connections and navigation, falling back cleanly to source if over budget.'],
+        ['Zero remote image tracking in Finder', 'Finder Quick Look never fetches remote HTTP/HTTPS images—showing up to five permitted local thumbnails and alt text explanations for remote assets so previewing untrusted files never leaks your IP.'],
+        ['1 MiB+ on-demand scrolling & spreadsheet-ready tables', 'Files over 1 MiB load on demand as you scroll. Narrow Quick Look windows compact wide tables gracefully with <code>│</code> column markers while copying cells preserves clean TSV tabs for Excel or Numbers.'],
+      ],
+      faqHeading: 'Finder Quick Look Troubleshooting',
+      faq: [
+        ['Why does pressing Space on a .md file in macOS show only an icon or raw plain text?', 'Modern macOS versions do not ship a rich Markdown Quick Look renderer, or another installed app may claim the Markdown UTI without providing a previewer. Launch Leafglide once from Applications, open System Settings → Quick Look, enable Leafglide, and disable conflicting Markdown preview extensions if needed.'],
+        ['Will enabling Leafglide Quick Look hijack double-clicking .md files from VS Code or Obsidian?', 'No. macOS manages Quick Look preview extensions separately from File → Open With defaults. You only change your default opener if you explicitly click “Set as default” in Leafglide.'],
+        ['What happens if a Markdown file is huge (30 MB or 100 MB)?', 'Quick Look streams files over 1 MiB on demand for fast Spacebar inspection. Clicking “Open with Leafglide” hands the file to the main reader, which streams UTF-8 documents over 32 MiB in chunks with background outline and full-text search.'],
+      ],
+    },
+  },
+  workflow: {
+    'zh-Hans': {
+      slug: 'workflow/',
+      title: '搭配外部编辑器与 AI 编程工具阅读本地项目 Markdown · Leafglide',
+      description: '为 Cursor、Claude Code、VS Code 与 Neovim 用户打造的 macOS 本地 Markdown 阅读伴侣：只读防误改、⇧⌘F 文件夹全文检索、⌥⌘L 实时跟随新增内容、⌥⌘R 核对保存改动与 32 MiB+ 大文档流畅阅读。',
+      eyebrow: '开发者与 AI 编程文档工作流',
+      h1: '代码编辑器与 AI Agent 身边的专用 <em>Markdown</em> 阅读窗',
+      subtitle: '把写代码留给终端与 IDE，把读方案、查架构图、看实时生成报告交给独立、安静、零误改的原生阅读器。',
+      stepsHeading: '三步融入日常开发与 AI 协作流',
+      steps: [
+        ['打开整个工程目录并秒搜全文（⇧⌘O / ⇧⌘F）', '拖入项目文件夹或按 <code>⇧⌘O</code> 打开，侧栏自动过滤并展示目录树中的 Markdown（可选包含 TXT）。按 <code>⇧⌘F</code> 同时检索文件名与正文（最高 10,000 项），点击匹配段落直达上下文。'],
+        ['实时跟随 AI Agent 输出与核对改动（⌥⌘L / ⌥⌘R）', '当 Claude Code、Cursor 或自动化脚本正在向本地写入设计方案、研究报告或日志时，按 <code>⌥⌘L</code> 开启「跟随新增内容」自动滚动阅读最新段落；外部保存修改后，按 <code>⌥⌘R</code> 查看减号/加号改动摘要并一键定位源码行。'],
+        ['一键唤起常用编辑器修改并原位续读（⇧⌘E）', '发现需要修改的细节时，按 <code>⇧⌘E</code> 直接交给 VS Code、Cursor、Sublime Text 或任意外部编辑器。保存瞬间 Leafglide 自动刷新排版，并尽量恢复到你刚才读到的同一段落与选区。'],
+      ],
+      specsHeading: '为什么比在 IDE 分屏预览更顺手？',
+      specs: [
+        ['彻底杜绝误触改脏 Git 工作区', '全文严格只读，无论你在文档中如何点击、拖拽选词、折叠章节或按 Esc 退出查找，都绝不会在仓库里产生意外的空格或字符改动。'],
+        ['面向技术长文的高效键盘导航', '<code>⌘J</code> 模糊搜索章节目录、<code>⌘L</code> 直达源码行号、<code>⌘Y</code> 检索标签跳转历史、<code>⌘[</code> / <code>⌘]</code> 在脚注与交叉引用间瞬时往返，<code>⌘ 点击</code> 本地相对链接在右侧新标签对照阅读。'],
+        ['公式、Mermaid 与宽表开箱即用', '单击放大检视复杂 Mermaid 架构图与数学公式，右键一键复制整段 TeX 源码或将跨屏大表格复制为 TSV（直粘 Excel / Numbers）与标准 Markdown 表格。'],
+        ['32 MiB+ 超大日志与规范不卡顿', '基于原生 Swift 与分段流式加载引擎，打开数十兆的导出文档、基准报告或巨型 CHANGELOG 依然响应迅速，告别 Electron 预览器常见的内存暴涨。'],
+      ],
+      faqHeading: '开发工作流常见问题',
+      faq: [
+        ['开启「跟随新增内容（⌥⌘L）」时，如果我想往上翻看前面的章节会怎样？', '只要你向上滚动、点击目录、跳转查找结果或查看脚注，跟随就会自动暂停并在底栏提示「暂停后有更新」，绝不强行抢夺你的视线；读完前文后按 <code>⌥⌘L</code> 或点「回到文末并跟随」即可恢复。'],
+        ['外部编辑器保存文件时，我正在拖选复制一段文字会被打断吗？', '不会。Leafglide 会暂存你正在选择的原版内容并提示「文档已更新」，等你完成复制并按 <code>Esc</code> 清除选区或点击「立即刷新」后才切换为新版内容。'],
+        ['按 ⇧⌘E 打开外部编辑器会改变 Finder 的默认打开方式吗？', '不会。「阅读设置 → 通用 → 外部编辑器」仅保存在 Leafglide 内部，你可以随时通过「文件 → 选择其他编辑器…」临时切换。'],
+      ],
+    },
+    en: {
+      slug: 'workflow/',
+      title: 'Read Local Project Markdown Alongside Cursor, Claude Code & Neovim · Leafglide',
+      description: 'A native macOS read-only Markdown companion for developers and AI coding workflows: ⇧⌘F folder search, ⌥⌘L live file following, ⌥⌘R external save diffs, ⇧⌘E editor handoff, and 32 MiB+ UTF-8 streaming.',
+      eyebrow: 'Developer & AI Coding Documentation Workflow',
+      h1: 'A dedicated <em>Markdown</em> reading companion beside your IDE &amp; AI agents',
+      subtitle: 'Keep coding in Cursor, Claude Code, Neovim, or VS Code—while reading architecture diagrams, RFCs, and live-generated plans in a calm, native, read-only macOS window.',
+      stepsHeading: 'Fit Leafglide into your daily dev loop',
+      steps: [
+        ['Open a repo folder & search everything (⇧⌘O / ⇧⌘F)', 'Drop any project directory into Leafglide or press <code>⇧⌘O</code>. The sidebar filters cleanly to Markdown files (with optional TXT support), while <code>⇧⌘F</code> searches filenames and passages across up to 10,000 matches.'],
+        ['Live-tail AI agent outputs & review diffs (⌥⌘L / ⌥⌘R)', 'When Claude Code, Cursor, Codex, or a build script writes a Markdown plan or report on disk, press <code>⌥⌘L</code> (Follow new content) to stream incoming paragraphs live. After an external edit, press <code>⌥⌘R</code> to inspect grouped <code>-</code> / <code>+</code> change excerpts.'],
+        ['Hand off edits with ⇧⌘E without losing your place', 'Spot something to fix? Press <code>⇧⌘E</code> to open the file in your chosen editor without changing Finder defaults. As soon as you save, Leafglide reloads and restores your reading position.'],
+      ],
+      specsHeading: 'Why developers pair Leafglide with their editor',
+      specs: [
+        ['Zero accidental edits in your Git working tree', 'Documents are strictly read-only. Select text, expand details blocks, copy tables, or dismiss panels with Esc knowing stray keystrokes can never dirty your repository.'],
+        ['Keyboard-first navigation built for long specs', 'Filter headings with <code>⌘J</code>, jump to a source line with <code>⌘L</code>, search tab jump history with <code>⌘Y</code>, bounce back with <code>⌘[</code>, and <code>⌘-click</code> relative Markdown links to compare docs side-by-side in tabs.'],
+        ['Inspect Mermaid diagrams, LaTeX math & wide tables', 'Click any Mermaid architecture diagram or equation to zoom in, copy TeX per formula or paragraph, and export wide data tables as TSV straight into Excel or Numbers.'],
+        ['Streams 32 MiB+ logs and generated docs effortlessly', 'Built natively in Swift for Apple silicon and Intel Macs, Leafglide loads UTF-8 files over 32 MiB in chunks on demand—staying fast where WebView/Electron tabs bog down.'],
+      ],
+      faqHeading: 'Workflow FAQ',
+      faq: [
+        ['What happens if I scroll up while live-following a growing file (⌥⌘L)?', 'Scrolling up, clicking an outline heading, or running a search automatically pauses live following so your viewport never jumps unexpectedly. A subtle bottom bar notes “Updated while paused” so you can resume at the end with <code>⌥⌘L</code> whenever you are ready.'],
+        ['Will an external save wipe out text I am actively selecting or copying?', 'No. If a file updates on disk while you have an active selection, Leafglide preserves your current view so you can finish copying, then lets you compare changes or click Refresh now (or press Esc) to load the latest version.'],
+        ['Does choosing an external editor for ⇧⌘E alter macOS Finder defaults?', 'Never. Your <code>⇧⌘E</code> editor preference is scoped strictly to Leafglide and can be changed or overridden per file under File → Choose another editor.'],
+      ],
+    },
+  },
+}

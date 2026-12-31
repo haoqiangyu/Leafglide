@@ -2,7 +2,7 @@
 
 Lisez vos fichiers Markdown sur Mac et appuyez sur Espace pour les prévisualiser dans le Finder.
 
-[Télécharger pour macOS](https://github.com/haoqiangyu/Leafglide/releases/latest) · [Guide d’utilisation](../Resources/fr.lproj/Guide.md) · [Autres langues](../README.md#languages)
+[Site web](https://leafglide.app/fr/) · [Télécharger pour macOS](https://github.com/haoqiangyu/Leafglide/releases/latest) · [Guide d’utilisation](../Resources/fr.lproj/Guide.md) · [Autres langues](../README.md#languages)
 
 ## Installation
 

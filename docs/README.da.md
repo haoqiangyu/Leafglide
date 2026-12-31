@@ -2,7 +2,7 @@
 
 Læs lokale Markdown-arkiver på din Mac, og se en forhåndsvisning med mellemrumstasten i Finder.
 
-[Hent til macOS](https://github.com/haoqiangyu/Leafglide/releases/latest) · [Brugervejledning](../Resources/da.lproj/Guide.md) · [Andre sprog](../README.md#languages)
+[Websted](https://leafglide.app/da/) · [Hent til macOS](https://github.com/haoqiangyu/Leafglide/releases/latest) · [Brugervejledning](../Resources/da.lproj/Guide.md) · [Andre sprog](../README.md#languages)
 
 ## Installation
 

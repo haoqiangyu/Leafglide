@@ -2,7 +2,7 @@
 
 在 Mac 上閱讀本機的 Markdown 檔案。在 Finder 按下空白鍵即可預覽。
 
-[下載 macOS 通用版](https://github.com/haoqiangyu/Leafglide/releases/latest) · [使用手冊](../Resources/zh-Hant.lproj/Guide.md) · [其他語言](../README.md#languages)
+[官方網站](https://leafglide.app/zh-hant/) · [下載 macOS 通用版](https://github.com/haoqiangyu/Leafglide/releases/latest) · [使用手冊](../Resources/zh-Hant.lproj/Guide.md) · [其他語言](../README.md#languages)
 
 ## 安裝
 

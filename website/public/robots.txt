@@ -1,0 +1,32 @@
+# Leafglide Official Website - Search & Generative Engine Crawlers Welcome
+# LLM Reference: https://leafglide.app/llms.txt
+# Full LLM Documentation: https://leafglide.app/llms-full.txt
+
+User-agent: *
+Allow: /
+
+User-agent: OAI-SearchBot
+Allow: /
+
+User-agent: ChatGPT-User
+Allow: /
+
+User-agent: GPTBot
+Allow: /
+
+User-agent: ClaudeBot
+Allow: /
+
+User-agent: Claude-SearchBot
+Allow: /
+
+User-agent: PerplexityBot
+Allow: /
+
+User-agent: Google-Extended
+Allow: /
+
+User-agent: Applebot-Extended
+Allow: /
+
+Sitemap: https://leafglide.app/sitemap.xml

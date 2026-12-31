@@ -2,7 +2,7 @@
 
 اقرأ ملفات Markdown المحلية على Mac وعاينها في فايندر بضغطة على مفتاح المسافة.
 
-[تنزيل التطبيق وملاحظات الإصدار](https://github.com/haoqiangyu/Leafglide/releases/latest) · [دليل الاستخدام](../Resources/ar.lproj/Guide.md) · [اللغات الأخرى](../README.md#languages)
+[الموقع الرسمي](https://leafglide.app/ar/) · [تنزيل التطبيق وملاحظات الإصدار](https://github.com/haoqiangyu/Leafglide/releases/latest) · [دليل الاستخدام](../Resources/ar.lproj/Guide.md) · [اللغات الأخرى](../README.md#languages)
 
 ## التثبيت
 

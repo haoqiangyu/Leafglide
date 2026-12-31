@@ -2,7 +2,7 @@
 
 Lue paikallisia Markdown-tiedostoja Macilla. Esikatsele painamalla välilyöntiä Finderissa.
 
-[Lataa macOS:lle](https://github.com/haoqiangyu/Leafglide/releases/latest) · [Käyttöopas](../Resources/fi.lproj/Guide.md) · [Muut kielet](../README.md#languages)
+[Verkkosivusto](https://leafglide.app/fi/) · [Lataa macOS:lle](https://github.com/haoqiangyu/Leafglide/releases/latest) · [Käyttöopas](../Resources/fi.lproj/Guide.md) · [Muut kielet](../README.md#languages)
 
 ## Asennus
 

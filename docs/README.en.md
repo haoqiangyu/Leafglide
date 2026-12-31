@@ -2,7 +2,7 @@
 
 **A Markdown reader for Mac with Quick Look in Finder.** Open local files or a whole folder without importing anything or creating an account.
 
-[Download for macOS](https://github.com/haoqiangyu/Leafglide/releases/latest) · [User guide](../Resources/Getting%20Started.md) · [Other languages](../README.md#languages)
+[Website](https://leafglide.app/en/) · [Download for macOS](https://github.com/haoqiangyu/Leafglide/releases/latest) · [User guide](../Resources/Getting%20Started.md) · [Other languages](../README.md#languages)
 
 ## Install
 

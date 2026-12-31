@@ -2,7 +2,7 @@
 
 Lee Markdown en tu Mac y pulsa la barra espaciadora para previsualizarlo en el Finder.
 
-[Descargar para macOS](https://github.com/haoqiangyu/Leafglide/releases/latest) · [Guía de uso](../Resources/es.lproj/Guide.md) · [Otros idiomas](../README.md#languages)
+[Sitio web](https://leafglide.app/es/) · [Descargar para macOS](https://github.com/haoqiangyu/Leafglide/releases/latest) · [Guía de uso](../Resources/es.lproj/Guide.md) · [Otros idiomas](../README.md#languages)
 
 ## Instalación
 
